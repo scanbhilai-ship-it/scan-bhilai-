@@ -1,0 +1,250 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared security primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'scanbhilai@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidCategory(category) {
+      return category in [
+        'property',
+        'hotels',
+        'industrial',
+        'shops',
+        'repair',
+        'education',
+        'health',
+        'electronics',
+        'transport',
+        'food',
+        'wedding',
+        'gym',
+        'auto',
+        'beauty',
+        'more'
+      ];
+    }
+
+    function isValidPlan(plan) {
+      return plan in ['starter', 'premium', 'vip'];
+    }
+
+    function isValidPlanAmount(plan, amount) {
+      return amount is number && (
+        (plan == 'starter' && amount == 999) ||
+        (plan == 'premium' && amount == 2499) ||
+        (plan == 'vip' && amount == 4999)
+      );
+    }
+
+    function isValidPaymentStatus(status) {
+      return status in ['pending', 'paid', 'expired'];
+    }
+
+    function isValidBusiness(data, expectedId) {
+      return data.keys().hasAll([
+        'id', 'name', 'category', 'phone', 'whatsapp', 'location', 'address',
+        'timings', 'description', 'descriptionHi', 'offerTitle', 'offerBadge',
+        'image', 'rating', 'reviews', 'isVerified', 'isFeatured', 'isActive',
+        'plan', 'planAmount', 'paymentStatus', 'paymentRef', 'validUntil',
+        'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'name', 'category', 'phone', 'whatsapp', 'location', 'address',
+        'timings', 'description', 'descriptionHi', 'offerTitle', 'offerBadge',
+        'image', 'rating', 'reviews', 'isVerified', 'isFeatured', 'isActive',
+        'plan', 'planAmount', 'paymentStatus', 'paymentRef', 'validUntil',
+        'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id == expectedId &&
+      isValidId(data.id) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+      data.category is string && isValidCategory(data.category) &&
+      data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20 && data.phone.matches('^[0-9+\\-\\s()]{7,20}$') &&
+      data.whatsapp is string && data.whatsapp.size() >= 7 && data.whatsapp.size() <= 20 && data.whatsapp.matches('^[0-9+\\-\\s()]{7,20}$') &&
+      data.location is string && data.location.size() <= 500 &&
+      data.address is string && data.address.size() <= 250 &&
+      data.timings is string && data.timings.size() <= 100 &&
+      data.description is string && data.description.size() <= 1500 &&
+      data.descriptionHi is string && data.descriptionHi.size() <= 1500 &&
+      data.offerTitle is string && data.offerTitle.size() <= 120 &&
+      data.offerBadge is string && data.offerBadge.size() <= 40 &&
+      data.image is string && data.image.size() <= 1000 &&
+      data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+      data.reviews is number && data.reviews >= 0 && data.reviews <= 1000000 &&
+      data.isVerified is bool &&
+      data.isFeatured is bool &&
+      data.isActive is bool &&
+      data.plan is string && isValidPlan(data.plan) &&
+      isValidPlanAmount(data.plan, data.planAmount) &&
+      data.paymentStatus is string && isValidPaymentStatus(data.paymentStatus) &&
+      data.paymentRef is string && data.paymentRef.size() <= 120 &&
+      data.validUntil is string && data.validUntil.size() <= 40 &&
+      data.ownerId is string && isValidId(data.ownerId) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidNetworkSettings(data) {
+      return data.keys().hasAll([
+        'initialized', 'masterTitle', 'masterTitleHi', 'masterSubtitle',
+        'masterSubtitleHi', 'upiId', 'paymentPhone', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'initialized', 'masterTitle', 'masterTitleHi', 'masterSubtitle',
+        'masterSubtitleHi', 'upiId', 'paymentPhone', 'updatedAt'
+      ]) &&
+      data.initialized is bool &&
+      data.masterTitle is string && data.masterTitle.size() <= 120 &&
+      data.masterTitleHi is string && data.masterTitleHi.size() <= 120 &&
+      data.masterSubtitle is string && data.masterSubtitle.size() <= 300 &&
+      data.masterSubtitleHi is string && data.masterSubtitleHi.size() <= 300 &&
+      data.upiId is string && data.upiId.size() <= 120 &&
+      data.paymentPhone is string && data.paymentPhone.size() <= 20 &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data, expectedUid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+      data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+      data.uid == expectedUid &&
+      isValidId(data.uid) &&
+      data.email is string && data.email.size() <= 200 &&
+      data.displayName is string && data.displayName.size() <= 120 &&
+      data.role is string && data.role == 'owner' &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidAdminRole(data, expectedUid) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+      data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+      data.uid == expectedUid &&
+      isValidId(data.uid) &&
+      data.email is string && data.email.size() <= 200 &&
+      data.createdAt is timestamp;
+    }
+
+    match /businesses/{businessId} {
+      allow get: if isValidId(businessId) && (
+        existing().isActive == true ||
+        isAdmin() ||
+        (isSignedIn() && existing().ownerId == request.auth.uid)
+      );
+
+      allow list: if existing().isActive == true ||
+        isAdmin() ||
+        (isSignedIn() && existing().ownerId == request.auth.uid);
+
+      allow create: if isSignedIn() && isEmailVerified() && isValidId(businessId) &&
+        isValidBusiness(incoming(), businessId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            incoming().ownerId == request.auth.uid &&
+            incoming().isVerified == false &&
+            incoming().isFeatured == false &&
+            incoming().isActive == false &&
+            incoming().paymentStatus == 'pending' &&
+            incoming().validUntil == ''
+          )
+        );
+
+      allow update: if isSignedIn() && isEmailVerified() && isValidId(businessId) &&
+        isValidBusiness(incoming(), businessId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            existing().paymentStatus == 'paid' &&
+            existing().isActive == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'category', 'phone', 'whatsapp', 'location', 'address',
+              'timings', 'description', 'descriptionHi', 'offerTitle', 'offerBadge',
+              'image', 'updatedAt'
+            ])
+          ) || (
+            existing().ownerId == request.auth.uid &&
+            existing().paymentStatus == 'pending' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['paymentRef', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(businessId) && isAdmin();
+    }
+
+    match /networkSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'master';
+      allow list: if false;
+      allow create, update: if isValidId(settingId) && settingId == 'master' &&
+        isAdmin() &&
+        isValidNetworkSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+      allow create: if isSignedIn() && isEmailVerified() && isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().role == 'owner' &&
+        incoming().createdAt == request.time;
+      allow update: if isSignedIn() && isEmailVerified() && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId) && isAdmin() &&
+        isValidAdminRole(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+  }
+}

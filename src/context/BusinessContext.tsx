@@ -1,0 +1,711 @@
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+} from 'react';
+import {
+  User,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
+import {
+  collection,
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  query,
+  where,
+  limit,
+  onSnapshot,
+  serverTimestamp,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  isAdminEmail,
+  OperationType,
+} from '../firebase';
+import {
+  Business,
+  BusinessPlan,
+  NetworkSettings,
+  PaymentStatus,
+  PLAN_PRICES,
+} from '../types';
+import { mockBusinesses } from '../data';
+
+export const VALID_CATEGORIES = [
+  'property',
+  'hotels',
+  'industrial',
+  'shops',
+  'repair',
+  'education',
+  'health',
+  'electronics',
+  'transport',
+  'food',
+  'wedding',
+  'gym',
+  'auto',
+  'beauty',
+  'more',
+] as const;
+
+export function getOneYearFromToday(): string {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() + 1);
+  return d.toISOString().split('T')[0];
+}
+
+export function slugifyBusinessId(name: string, customSlug?: string): string {
+  const base = (customSlug || name || 'business')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\-_\s]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+  return base.slice(0, 80) || 'business';
+}
+
+export function sanitizeBusinessInput(
+  raw: Partial<Business>,
+  fallbackOwnerId: string
+): Omit<Business, 'createdAt' | 'updatedAt'> {
+  const cleanPhone = (raw.phone || '7047100343')
+    .replace(/[^0-9+\-\s()]/g, '')
+    .trim()
+    .slice(0, 20);
+  const validPhone = cleanPhone.length >= 7 ? cleanPhone : '7047100343';
+
+  const cleanWhatsapp = (raw.whatsapp || validPhone)
+    .replace(/[^0-9+\-\s()]/g, '')
+    .trim()
+    .slice(0, 20);
+  const validWhatsapp =
+    cleanWhatsapp.length >= 7 ? cleanWhatsapp : validPhone;
+
+  const validCategory = VALID_CATEGORIES.includes(
+    raw.category as (typeof VALID_CATEGORIES)[number]
+  )
+    ? String(raw.category)
+    : 'shops';
+
+  const validPlan: BusinessPlan =
+    raw.plan === 'vip' || raw.plan === 'premium' || raw.plan === 'starter'
+      ? raw.plan
+      : 'starter';
+
+  const validPaymentStatus: PaymentStatus =
+    raw.paymentStatus === 'paid' ||
+    raw.paymentStatus === 'expired' ||
+    raw.paymentStatus === 'pending'
+      ? raw.paymentStatus
+      : 'pending';
+
+  const cleanName = (raw.name || 'New Business').trim().slice(0, 120);
+  const safeName = cleanName.length >= 2 ? cleanName : `${cleanName} Shop`;
+
+  const cleanId = (raw.id || slugifyBusinessId(safeName))
+    .replace(/[^a-zA-Z0-9_\-]/g, '-')
+    .slice(0, 128);
+
+  const ratingNum = Number(raw.rating);
+  const safeRating = Number.isFinite(ratingNum)
+    ? Math.min(5, Math.max(0, ratingNum))
+    : 4.8;
+
+  const reviewsNum = Number(raw.reviews);
+  const safeReviews = Number.isFinite(reviewsNum)
+    ? Math.min(1000000, Math.max(0, Math.round(reviewsNum)))
+    : 1;
+
+  return {
+    id: cleanId || `biz-${Date.now()}`,
+    name: safeName,
+    category: validCategory,
+    phone: validPhone,
+    whatsapp: validWhatsapp,
+    location: (raw.location || '').trim().slice(0, 500),
+    address: (raw.address || 'Bhilai - Durg, CG').trim().slice(0, 250),
+    timings: (raw.timings || '10:00 AM - 9:00 PM').trim().slice(0, 100),
+    description: (raw.description || '').trim().slice(0, 1500),
+    descriptionHi: (raw.descriptionHi || raw.description || '')
+      .trim()
+      .slice(0, 1500),
+    offerTitle: (raw.offerTitle || 'Smart QR Discount').trim().slice(0, 120),
+    offerBadge: (raw.offerBadge || '-10%').trim().slice(0, 40),
+    image: (
+      raw.image ||
+      'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=800&q=80'
+    )
+      .trim()
+      .slice(0, 1000),
+    rating: safeRating,
+    reviews: safeReviews,
+    isVerified: Boolean(raw.isVerified),
+    isFeatured: Boolean(raw.isFeatured),
+    isActive: raw.isActive !== undefined ? Boolean(raw.isActive) : true,
+    plan: validPlan,
+    planAmount: PLAN_PRICES[validPlan],
+    paymentStatus: validPaymentStatus,
+    paymentRef: (raw.paymentRef || '').trim().slice(0, 120),
+    validUntil: (raw.validUntil || '').trim().slice(0, 40),
+    ownerId:
+      (raw.ownerId || fallbackOwnerId || 'system')
+        .replace(/[^a-zA-Z0-9_\-]/g, '')
+        .slice(0, 128) || 'system',
+  };
+}
+
+export interface CreateBusinessInput {
+  customId?: string;
+  name: string;
+  category: string;
+  phone: string;
+  whatsapp: string;
+  location: string;
+  address: string;
+  timings: string;
+  description: string;
+  descriptionHi: string;
+  offerTitle: string;
+  offerBadge: string;
+  image: string;
+  rating?: number;
+  reviews?: number;
+  isVerified?: boolean;
+  isFeatured?: boolean;
+  isActive?: boolean;
+  plan?: BusinessPlan;
+  paymentStatus?: PaymentStatus;
+  paymentRef?: string;
+  validUntil?: string;
+}
+
+interface BusinessContextValue {
+  user: User | null;
+  authReady: boolean;
+  isAdmin: boolean;
+  businesses: Business[];
+  adminBusinesses: Business[];
+  myBusinesses: Business[];
+  loading: boolean;
+  isCloudInitialized: boolean;
+  masterSettings: NetworkSettings;
+  signInWithGoogle: () => Promise<User | null>;
+  logout: () => Promise<void>;
+  getBusinessById: (id: string) => Promise<Business | null>;
+  createBusiness: (
+    input: CreateBusinessInput,
+    options?: { asAdmin?: boolean }
+  ) => Promise<Business>;
+  updateBusiness: (
+    id: string,
+    updates: Partial<Business>,
+    options?: { asAdmin?: boolean }
+  ) => Promise<void>;
+  deleteBusiness: (id: string) => Promise<void>;
+  seedStarterBusinesses: () => Promise<void>;
+  updateMasterSettings: (settings: Partial<NetworkSettings>) => Promise<void>;
+}
+
+const BusinessContext = createContext<BusinessContextValue | undefined>(
+  undefined
+);
+
+export const DEFAULT_MASTER_SETTINGS: NetworkSettings = {
+  initialized: false,
+  masterTitle: 'Download the Smart QR Master Code',
+  masterTitleHi: 'स्मार्ट क्यूआर मास्टर कोड डाउनलोड करें',
+  masterSubtitle:
+    'This single permanent QR code gives customers access to the entire Bhilai-Durg business network. All paid business additions, edits, and removals reflect automatically without changing this QR.',
+  masterSubtitleHi:
+    'यह एक परमानेंट मास्टर क्यूआर कोड ग्राहकों को पूरे भिलाई-दुर्ग बिजनेस नेटवर्क से जोड़ता है। किसी भी बिजनेस को जोड़ने, अपडेट करने या हटाने पर यह क्यूआर बदले बिना तुरंत अपडेट हो जाता है।',
+  upiId: '7047100343@ybl',
+  paymentPhone: '7047100343',
+};
+
+export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [isAdminDoc, setIsAdminDoc] = useState(false);
+
+  const [cloudActiveBusinesses, setCloudActiveBusinesses] = useState<
+    Business[]
+  >([]);
+  const [adminBusinesses, setAdminBusinesses] = useState<Business[]>([]);
+  const [myBusinesses, setMyBusinesses] = useState<Business[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [masterSettings, setMasterSettings] = useState<NetworkSettings>(
+    DEFAULT_MASTER_SETTINGS
+  );
+
+  const isAdmin = Boolean(isAdminEmail(user) || isAdminDoc);
+  const isCloudInitialized = Boolean(masterSettings.initialized);
+
+  const businesses = isCloudInitialized
+    ? cloudActiveBusinesses
+    : cloudActiveBusinesses.length > 0
+      ? cloudActiveBusinesses
+      : mockBusinesses;
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      setUser(currentUser);
+      if (currentUser && currentUser.emailVerified) {
+        try {
+          const userRef = doc(db, 'users', currentUser.uid);
+          const userSnap = await getDoc(userRef);
+          if (!userSnap.exists()) {
+            await setDoc(userRef, {
+              uid: currentUser.uid,
+              email: (currentUser.email || '').slice(0, 200),
+              displayName: (currentUser.displayName || 'Business Owner').slice(
+                0,
+                120
+              ),
+              role: 'owner',
+              createdAt: serverTimestamp(),
+            });
+          }
+        } catch {
+          // Non-blocking profile sync
+        }
+
+        if (!isAdminEmail(currentUser)) {
+          try {
+            const adminSnap = await getDoc(doc(db, 'admins', currentUser.uid));
+            setIsAdminDoc(adminSnap.exists());
+          } catch {
+            setIsAdminDoc(false);
+          }
+        } else {
+          setIsAdminDoc(true);
+        }
+      } else {
+        setIsAdminDoc(false);
+      }
+      setAuthReady(true);
+    });
+    return unsubscribe;
+  }, []);
+
+  const fetchMasterSettings = useCallback(async () => {
+    try {
+      const snap = await getDoc(doc(db, 'networkSettings', 'master'));
+      if (snap.exists()) {
+        setMasterSettings({
+          ...DEFAULT_MASTER_SETTINGS,
+          ...(snap.data() as Partial<NetworkSettings>),
+        });
+      } else {
+        setMasterSettings(DEFAULT_MASTER_SETTINGS);
+      }
+    } catch {
+      setMasterSettings(DEFAULT_MASTER_SETTINGS);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchMasterSettings();
+  }, [fetchMasterSettings]);
+
+  useEffect(() => {
+    const path = 'businesses';
+    const q = query(
+      collection(db, path),
+      where('isActive', '==', true),
+      limit(100)
+    );
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const items = snapshot.docs.map((d) => ({
+          ...(d.data() as Business),
+          id: d.id,
+        }));
+        setCloudActiveBusinesses(items);
+        setLoading(false);
+      },
+      (error) => {
+        setLoading(false);
+        if ((error as { code?: string })?.code === 'unavailable') return;
+        handleFirestoreError(error, OperationType.LIST, path);
+      }
+    );
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (!authReady || !isAdmin) {
+      setAdminBusinesses([]);
+      return;
+    }
+    const path = 'businesses';
+    const q = query(collection(db, path), limit(100));
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const items = snapshot.docs.map((d) => ({
+          ...(d.data() as Business),
+          id: d.id,
+        }));
+        setAdminBusinesses(items);
+      },
+      (error) => {
+        if ((error as { code?: string })?.code === 'unavailable') return;
+        handleFirestoreError(error, OperationType.LIST, path);
+      }
+    );
+    return unsubscribe;
+  }, [authReady, isAdmin]);
+
+  useEffect(() => {
+    const uid = user?.uid;
+    if (!authReady || !uid) {
+      setMyBusinesses([]);
+      return;
+    }
+    const path = 'businesses';
+    const q = query(
+      collection(db, path),
+      where('ownerId', '==', uid),
+      limit(50)
+    );
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const items = snapshot.docs.map((d) => ({
+          ...(d.data() as Business),
+          id: d.id,
+        }));
+        setMyBusinesses(items);
+      },
+      (error) => {
+        if ((error as { code?: string })?.code === 'unavailable') return;
+        handleFirestoreError(error, OperationType.LIST, path);
+      }
+    );
+    return unsubscribe;
+  }, [authReady, user?.uid]);
+
+  const signInWithGoogle = async () => {
+    const res = await signInWithPopup(auth, googleProvider);
+    return res.user;
+  };
+
+  const logout = async () => {
+    await signOut(auth);
+  };
+
+  const getBusinessById = useCallback(
+    async (id: string): Promise<Business | null> => {
+      if (!id || !/^[a-zA-Z0-9_\-]+$/.test(id)) return null;
+      const path = `businesses/${id}`;
+      try {
+        const snap = await getDoc(doc(db, 'businesses', id));
+        if (snap.exists()) {
+          return { ...(snap.data() as Business), id: snap.id };
+        }
+        if (!isCloudInitialized) {
+          return mockBusinesses.find((b) => b.id === id) || null;
+        }
+        return null;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.GET, path);
+      }
+    },
+    [isCloudInitialized]
+  );
+
+  const ensureCloudInitializedFlag = useCallback(async () => {
+    if (masterSettings.initialized) return;
+    const path = 'networkSettings/master';
+    try {
+      const payload = {
+        initialized: true,
+        masterTitle: masterSettings.masterTitle,
+        masterTitleHi: masterSettings.masterTitleHi,
+        masterSubtitle: masterSettings.masterSubtitle,
+        masterSubtitleHi: masterSettings.masterSubtitleHi,
+        upiId: masterSettings.upiId,
+        paymentPhone: masterSettings.paymentPhone,
+        updatedAt: serverTimestamp(),
+      };
+      await setDoc(doc(db, 'networkSettings', 'master'), payload);
+      setMasterSettings({ ...payload, updatedAt: new Date().toISOString() });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  }, [masterSettings]);
+
+  const createBusiness = async (
+    input: CreateBusinessInput,
+    options?: { asAdmin?: boolean }
+  ): Promise<Business> => {
+    const currentUid = auth.currentUser?.uid;
+    if (!currentUid) {
+      throw new Error('Please sign in with Google first.');
+    }
+
+    const baseSlug = slugifyBusinessId(input.name, input.customId);
+    let candidateId = baseSlug;
+    try {
+      const existingSnap = await getDoc(doc(db, 'businesses', candidateId));
+      if (existingSnap.exists()) {
+        candidateId = `${baseSlug.slice(0, 60)}-${Date.now().toString(36)}`;
+      }
+    } catch {
+      candidateId = `${baseSlug.slice(0, 60)}-${Date.now().toString(36)}`;
+    }
+
+    const adminCreate = Boolean(options?.asAdmin && isAdmin);
+    const chosenPlan: BusinessPlan =
+      input.plan === 'vip' || input.plan === 'premium' || input.plan === 'starter'
+        ? input.plan
+        : 'starter';
+
+    const sanitized = sanitizeBusinessInput(
+      {
+        ...input,
+        id: candidateId,
+        ownerId: currentUid,
+        plan: chosenPlan,
+        planAmount: PLAN_PRICES[chosenPlan],
+        paymentStatus: adminCreate ? input.paymentStatus || 'paid' : 'pending',
+        paymentRef: input.paymentRef || '',
+        validUntil: adminCreate
+          ? input.validUntil || getOneYearFromToday()
+          : '',
+        isVerified: adminCreate ? Boolean(input.isVerified ?? true) : false,
+        isFeatured: adminCreate ? Boolean(input.isFeatured ?? false) : false,
+        isActive: adminCreate ? Boolean(input.isActive ?? true) : false,
+      },
+      currentUid
+    );
+
+    const path = `businesses/${sanitized.id}`;
+    try {
+      await setDoc(doc(db, 'businesses', sanitized.id), {
+        ...sanitized,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      if (adminCreate) {
+        await ensureCloudInitializedFlag();
+      }
+      return sanitized;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  };
+
+  const updateBusiness = async (
+    id: string,
+    updates: Partial<Business>,
+    options?: { asAdmin?: boolean }
+  ): Promise<void> => {
+    const currentUid = auth.currentUser?.uid;
+    if (!currentUid) {
+      throw new Error('Please sign in with Google first.');
+    }
+    const path = `businesses/${id}`;
+    const adminUpdate = Boolean(options?.asAdmin && isAdmin);
+
+    try {
+      const ref = doc(db, 'businesses', id);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        throw new Error('Business not found in cloud database.');
+      }
+      const existingData = snap.data() as Business;
+
+      if (adminUpdate) {
+        const nextPlan = (updates.plan || existingData.plan || 'starter') as BusinessPlan;
+        const merged = sanitizeBusinessInput(
+          {
+            ...existingData,
+            ...updates,
+            id: existingData.id,
+            ownerId: existingData.ownerId,
+            plan: nextPlan,
+            planAmount: PLAN_PRICES[nextPlan],
+          },
+          existingData.ownerId
+        );
+        await updateDoc(ref, {
+          ...merged,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        if (existingData.paymentStatus !== 'paid' || !existingData.isActive) {
+          if (updates.paymentRef !== undefined && existingData.paymentStatus === 'pending') {
+            await updateDoc(ref, {
+              paymentRef: updates.paymentRef.trim().slice(0, 120),
+              updatedAt: serverTimestamp(),
+            });
+            return;
+          }
+          throw new Error(
+            'Active paid subscription required before editing live QR profile.'
+          );
+        }
+
+        const merged = sanitizeBusinessInput(
+          {
+            ...existingData,
+            ...updates,
+            id: existingData.id,
+            ownerId: existingData.ownerId,
+          },
+          existingData.ownerId
+        );
+        await updateDoc(ref, {
+          name: merged.name,
+          category: merged.category,
+          phone: merged.phone,
+          whatsapp: merged.whatsapp,
+          location: merged.location,
+          address: merged.address,
+          timings: merged.timings,
+          description: merged.description,
+          descriptionHi: merged.descriptionHi,
+          offerTitle: merged.offerTitle,
+          offerBadge: merged.offerBadge,
+          image: merged.image,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  };
+
+  const deleteBusiness = async (id: string): Promise<void> => {
+    const path = `businesses/${id}`;
+    try {
+      await deleteDoc(doc(db, 'businesses', id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  };
+
+  const seedStarterBusinesses = async (): Promise<void> => {
+    const currentUid = auth.currentUser?.uid;
+    if (!currentUid || !isAdmin) {
+      throw new Error('Admin access required to seed starter directory.');
+    }
+    const path = 'businesses';
+    try {
+      const batch = writeBatch(db);
+      for (const biz of mockBusinesses) {
+        const clean = sanitizeBusinessInput(
+          { ...biz, ownerId: currentUid },
+          currentUid
+        );
+        const ref = doc(db, 'businesses', clean.id);
+        batch.set(ref, {
+          ...clean,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      const settingsRef = doc(db, 'networkSettings', 'master');
+      batch.set(settingsRef, {
+        initialized: true,
+        masterTitle: masterSettings.masterTitle,
+        masterTitleHi: masterSettings.masterTitleHi,
+        masterSubtitle: masterSettings.masterSubtitle,
+        masterSubtitleHi: masterSettings.masterSubtitleHi,
+        upiId: masterSettings.upiId,
+        paymentPhone: masterSettings.paymentPhone,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+      await fetchMasterSettings();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  };
+
+  const updateMasterSettings = async (
+    settings: Partial<NetworkSettings>
+  ): Promise<void> => {
+    if (!isAdmin) {
+      throw new Error('Admin access required.');
+    }
+    const path = 'networkSettings/master';
+    try {
+      const payload = {
+        initialized: true,
+        masterTitle: (
+          settings.masterTitle ?? masterSettings.masterTitle
+        ).slice(0, 120),
+        masterTitleHi: (
+          settings.masterTitleHi ?? masterSettings.masterTitleHi
+        ).slice(0, 120),
+        masterSubtitle: (
+          settings.masterSubtitle ?? masterSettings.masterSubtitle
+        ).slice(0, 300),
+        masterSubtitleHi: (
+          settings.masterSubtitleHi ?? masterSettings.masterSubtitleHi
+        ).slice(0, 300),
+        upiId: (settings.upiId ?? masterSettings.upiId).slice(0, 120),
+        paymentPhone: (
+          settings.paymentPhone ?? masterSettings.paymentPhone
+        ).slice(0, 20),
+        updatedAt: serverTimestamp(),
+      };
+      await setDoc(doc(db, 'networkSettings', 'master'), payload);
+      setMasterSettings({ ...payload, updatedAt: new Date().toISOString() });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  };
+
+  return (
+    <BusinessContext.Provider
+      value={{
+        user,
+        authReady,
+        isAdmin,
+        businesses,
+        adminBusinesses,
+        myBusinesses,
+        loading,
+        isCloudInitialized,
+        masterSettings,
+        signInWithGoogle,
+        logout,
+        getBusinessById,
+        createBusiness,
+        updateBusiness,
+        deleteBusiness,
+        seedStarterBusinesses,
+        updateMasterSettings,
+      }}
+    >
+      {children}
+    </BusinessContext.Provider>
+  );
+};
+
+export const useBusinesses = () => {
+  const ctx = useContext(BusinessContext);
+  if (!ctx) {
+    throw new Error('useBusinesses must be used within a BusinessProvider');
+  }
+  return ctx;
+};

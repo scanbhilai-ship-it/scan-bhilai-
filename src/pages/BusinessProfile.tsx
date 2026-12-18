@@ -1,0 +1,822 @@
+import React, { useEffect, useState } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import Footer from '../components/Footer';
+import { useLanguage } from '../context/LanguageContext';
+import { useBusinesses, VALID_CATEGORIES } from '../context/BusinessContext';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '../firebase';
+import { mockBusinesses } from '../data';
+import { Business } from '../types';
+import {
+  ArrowLeft,
+  Phone,
+  MessageCircle,
+  MapPin,
+  Share2,
+  ShieldCheck,
+  Star,
+  Info,
+  Zap,
+  QrCode as QrIcon,
+  Clock,
+  Edit3,
+  Check,
+  X,
+  Copy,
+  Layers,
+} from 'lucide-react';
+import { motion } from 'motion/react';
+import { QRCodeSVG } from 'qrcode.react';
+
+const BusinessProfile: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const { t, language } = useLanguage();
+  const navigate = useNavigate();
+  const {
+    businesses,
+    isCloudInitialized,
+    user,
+    isAdmin,
+    updateBusiness,
+  } = useBusinesses();
+
+  const [business, setBusiness] = useState<Business | null>(() => {
+    return businesses.find((b) => b.id === id) || null;
+  });
+  const [loading, setLoading] = useState(true);
+  const [notFoundError, setNotFoundError] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [qrLinkCopied, setQrLinkCopied] = useState(false);
+
+  // Edit Modal State (for Admin or Owner)
+  const [isEditing, setIsEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
+  const [editForm, setEditForm] = useState<Partial<Business>>({});
+
+  useEffect(() => {
+    if (!id) {
+      setLoading(false);
+      setNotFoundError(true);
+      return;
+    }
+
+    if (!/^[a-zA-Z0-9_\-]+$/.test(id)) {
+      setLoading(false);
+      setNotFoundError(true);
+      return;
+    }
+
+    setLoading(true);
+    setNotFoundError(false);
+
+    const ref = doc(db, 'businesses', id);
+    const unsubscribe = onSnapshot(
+      ref,
+      (snap) => {
+        if (snap.exists()) {
+          const data = { ...(snap.data() as Business), id: snap.id };
+          setBusiness(data);
+          setNotFoundError(false);
+        } else if (!isCloudInitialized) {
+          const fallback = mockBusinesses.find((b) => b.id === id) || null;
+          setBusiness(fallback);
+          setNotFoundError(!fallback);
+        } else {
+          setBusiness(null);
+          setNotFoundError(true);
+        }
+        setLoading(false);
+      },
+      () => {
+        // Inactive or inaccessible listing
+        if (!isCloudInitialized) {
+          const fallback = mockBusinesses.find((b) => b.id === id) || null;
+          setBusiness(fallback);
+          setNotFoundError(!fallback);
+        } else {
+          setBusiness(null);
+          setNotFoundError(true);
+        }
+        setLoading(false);
+      }
+    );
+
+    return unsubscribe;
+  }, [id, isCloudInitialized]);
+
+  const permanentUrl = `${window.location.origin}/business/${id || ''}`;
+  const isPaidAndActive = Boolean(
+    business && business.paymentStatus === 'paid' && business.isActive
+  );
+  const canEdit = Boolean(
+    business &&
+      (isAdmin || (user && business.ownerId === user.uid && isPaidAndActive))
+  );
+
+  const openEditModal = () => {
+    if (!business) return;
+    setEditForm({
+      name: business.name,
+      category: business.category,
+      phone: business.phone,
+      whatsapp: business.whatsapp,
+      location: business.location,
+      address: business.address,
+      timings: business.timings,
+      description: business.description,
+      descriptionHi: business.descriptionHi,
+      offerTitle: business.offerTitle,
+      offerBadge: business.offerBadge,
+      image: business.image,
+    });
+    setSaveMessage('');
+    setIsEditing(true);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!business) return;
+    setSaving(true);
+    setSaveMessage('');
+    try {
+      await updateBusiness(business.id, editForm, { asAdmin: isAdmin });
+      setIsEditing(false);
+      setSaveMessage(
+        language === 'hi'
+          ? 'प्रोफाइल अपडेट हो गया! वही QR कोड अब नया डेटा दिखाएगा।'
+          : 'Profile updated live! The same permanent QR code now shows the updated details.'
+      );
+      setTimeout(() => setSaveMessage(''), 4000);
+    } catch (err) {
+      setSaveMessage(
+        err instanceof Error ? err.message : 'Failed to update business.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const shareProfile = async () => {
+    if (!business) return;
+    const shareData = {
+      title: business.name,
+      text: t.shareDesc,
+      url: permanentUrl,
+    };
+
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        copyToClipboard();
+      }
+    } else {
+      copyToClipboard();
+    }
+  };
+
+  const copyToClipboard = () => {
+    navigator.clipboard
+      .writeText(permanentUrl)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() => {});
+  };
+
+  const copyPermanentQRLink = () => {
+    navigator.clipboard
+      .writeText(permanentUrl)
+      .then(() => {
+        setQrLinkCopied(true);
+        setTimeout(() => setQrLinkCopied(false), 2000);
+      })
+      .catch(() => {});
+  };
+
+  const downloadQR = () => {
+    if (!business) return;
+    const svg = document.querySelector('.qr-container svg') as SVGElement;
+    if (!svg) return;
+
+    try {
+      const svgData = new XMLSerializer().serializeToString(svg);
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      img.onload = () => {
+        canvas.width = 1200;
+        canvas.height = 1320;
+        if (ctx) {
+          ctx.fillStyle = 'white';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 140, 100, 920, 920);
+
+          ctx.fillStyle = '#001b3b';
+          ctx.font = 'bold 46px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(business.name.toUpperCase(), 600, 1110);
+
+          ctx.fillStyle = '#10b981';
+          ctx.font = 'bold 28px Inter, sans-serif';
+          ctx.fillText('PERMANENT SMART QR • SCANBHILAI', 600, 1175);
+
+          ctx.fillStyle = '#64748b';
+          ctx.font = 'bold 22px Inter, sans-serif';
+          ctx.fillText(permanentUrl.slice(0, 64), 600, 1230);
+
+          const pngFile = canvas.toDataURL('image/png');
+          const downloadLink = document.createElement('a');
+          downloadLink.download = `${business.id}-Permanent-QR.png`;
+          downloadLink.href = pngFile;
+          downloadLink.click();
+        }
+      };
+      img.src =
+        'data:image/svg+xml;base64,' +
+        btoa(unescape(encodeURIComponent(svgData)));
+    } catch (e) {
+      console.error(e);
+      window.print();
+    }
+  };
+
+  if (loading && !business) {
+    return (
+      <div className="flex flex-col min-h-screen">
+        <main className="flex-1 flex items-center justify-center p-8 bg-slate-50">
+          <div className="text-center space-y-4">
+            <div className="w-12 h-12 border-4 border-brand-green border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="text-xs font-black uppercase tracking-widest text-slate-400">
+              {language === 'hi' ? 'प्रोफाइल लोड हो रहा है...' : 'Loading Live QR Profile...'}
+            </p>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (notFoundError || !business) {
+    return (
+      <div className="flex flex-col min-h-screen">
+        <main className="flex-1 flex items-center justify-center p-8 bg-slate-50">
+          <div className="max-w-md w-full bg-white rounded-3xl p-10 shadow-xl border border-slate-100 text-center">
+            <h2 className="text-2xl font-black text-brand-navy mb-2">
+              {t.businessNotFound}
+            </h2>
+            <p className="text-sm text-slate-500 mb-6">
+              {language === 'hi'
+                ? 'यह बिजनेस प्रोफाइल अभी उपलब्ध नहीं है, पेमेंट पेंडिंग है, या रिन्यूअल की जरूरत है। एक्टिवेशन के लिए +91 7047100343 पर संपर्क करें।'
+                : 'This business profile is inactive, pending payment verification, or expired. Contact +91 7047100343 to activate.'}
+            </p>
+            <div className="flex gap-3 justify-center">
+              <button
+                onClick={() => navigate('/')}
+                className="px-6 py-3 bg-brand-green text-white rounded-xl font-black text-xs uppercase tracking-widest shadow-lg"
+              >
+                {language === 'hi' ? 'मास्टर QR पेज पर जाएं' : 'Open Master QR Page'}
+              </button>
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  const mapsHref =
+    business.location && business.location.startsWith('http')
+      ? business.location
+      : `https://maps.google.com/?q=${encodeURIComponent(
+          `${business.name} ${business.address || 'Bhilai'}`
+        )}`;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: 20 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -20 }}
+      className="flex flex-col min-h-screen"
+    >
+      <main className="flex-1 bg-[#f8fafc]">
+        {/* Gallery/Hero */}
+        <div className="relative h-64 md:h-[400px] w-full">
+          <img
+            src={business.image}
+            alt={business.name}
+            className="w-full h-full object-cover"
+            referrerPolicy="no-referrer"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-brand-navy via-brand-navy/45 to-transparent" />
+
+          <div className="absolute top-6 left-6 right-6 flex items-center justify-between">
+            <button
+              onClick={() => navigate(-1)}
+              className="h-12 w-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center border border-white/30 hover:bg-white/40 transition-colors shadow-xl"
+              aria-label="Go back"
+            >
+              <ArrowLeft className="h-6 w-6 text-white" />
+            </button>
+
+            <div className="flex items-center gap-2">
+              {canEdit && (
+                <button
+                  onClick={openEditModal}
+                  className="px-4 py-2.5 bg-brand-gold text-brand-navy rounded-full font-black text-xs uppercase tracking-widest flex items-center gap-2 shadow-xl hover:scale-105 transition-transform"
+                >
+                  <Edit3 className="h-4 w-4" />
+                  {language === 'hi' ? 'प्रोफाइल एडिट करें' : 'Edit Profile'}
+                </button>
+              )}
+              <Link
+                to="/"
+                className="px-4 py-2.5 bg-white/20 backdrop-blur-md text-white rounded-full font-black text-xs uppercase tracking-widest flex items-center gap-2 border border-white/30 hover:bg-white/30 transition-colors shadow-xl"
+              >
+                <Layers className="h-4 w-4" />
+                {language === 'hi' ? 'मास्टर QR नेटवर्क' : 'Master QR'}
+              </Link>
+            </div>
+          </div>
+
+          <div className="absolute bottom-8 left-6 right-6 text-white max-w-7xl mx-auto px-2 lg:px-8">
+            <div className="flex flex-wrap items-center gap-2.5 mb-3">
+              <span className="pamphlet-green text-white text-[11px] font-black px-4 py-1 rounded-full uppercase tracking-widest shadow-lg">
+                {t.categories[business.category as keyof typeof t.categories] ||
+                  business.category}
+              </span>
+              {business.isVerified && (
+                <span className="bg-white/15 backdrop-blur-md text-white text-[11px] font-black px-4 py-1 rounded-full flex items-center gap-1.5 border border-white/20 shadow-lg">
+                  <ShieldCheck className="h-3.5 w-3.5 text-brand-green" />{' '}
+                  {t.verified}
+                </span>
+              )}
+              {!business.isActive && (
+                <span className="bg-amber-500 text-white text-[11px] font-black px-4 py-1 rounded-full uppercase tracking-widest shadow-lg">
+                  {language === 'hi' ? 'पेंडिंग / छुपा हुआ' : 'Pending / Hidden'}
+                </span>
+              )}
+              {business.plan === 'vip' && (
+                <span className="vip-plan text-white text-[11px] font-black px-4 py-1 rounded-full flex items-center gap-1.5 shadow-xl ring-2 ring-white/30 uppercase tracking-widest italic">
+                  VIP Member
+                </span>
+              )}
+              {business.plan === 'premium' && (
+                <span className="premium-plan text-white text-[11px] font-black px-4 py-1 rounded-full flex items-center gap-1.5 shadow-xl ring-2 ring-white/30 uppercase tracking-widest italic">
+                  Premium Member
+                </span>
+              )}
+            </div>
+            <h1 className="text-3xl sm:text-5xl md:text-6xl font-black tracking-tighter uppercase leading-none">
+              {business.name}
+            </h1>
+            <div className="flex flex-wrap items-center gap-4 mt-3 text-sm">
+              <div className="flex items-center gap-1.5 text-brand-gold">
+                <Star className="h-5 w-5 fill-brand-gold" />
+                <span className="font-black text-base">{business.rating}</span>
+                <span className="text-white/70 text-xs font-bold italic">
+                  ({business.reviews} {t.reviewsLabel})
+                </span>
+              </div>
+              {business.address && (
+                <div className="flex items-center gap-1.5 text-white/85 font-bold text-xs">
+                  <MapPin className="h-4 w-4 text-brand-green" />
+                  <span>{business.address}</span>
+                </div>
+              )}
+              {business.timings && (
+                <div className="flex items-center gap-1.5 text-white/85 font-bold text-xs">
+                  <Clock className="h-4 w-4 text-brand-gold" />
+                  <span>{business.timings}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {saveMessage && (
+          <div className="max-w-7xl mx-auto px-4 lg:px-8 pt-6">
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-5 py-3.5 rounded-2xl font-bold text-sm flex items-center gap-2 shadow-sm">
+              <Check className="h-5 w-5 text-brand-green flex-shrink-0" />
+              <span>{saveMessage}</span>
+            </div>
+          </div>
+        )}
+
+        <div className="max-w-7xl mx-auto px-4 lg:px-8 py-10 grid gap-10 lg:grid-cols-3">
+          {/* Main Content */}
+          <div className="lg:col-span-2 space-y-8">
+            <section className="bg-white rounded-[2.5rem] p-8 md:p-10 shadow-xl border border-slate-100 relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-50 rounded-bl-[100px] -mr-16 -mt-16 -z-0" />
+              <div className="relative z-10">
+                <h3 className="text-xl font-black text-brand-navy flex items-center gap-3 mb-5 uppercase tracking-tighter italic">
+                  <Info className="h-6 w-6 text-brand-green" /> {t.description}
+                </h3>
+                <p className="text-slate-600 text-base md:text-lg leading-relaxed font-medium">
+                  {language === 'hi'
+                    ? business.descriptionHi || business.description
+                    : business.description}
+                </p>
+                <div className="mt-6 pt-6 border-t border-slate-100 grid sm:grid-cols-2 gap-4 text-xs font-bold text-slate-600">
+                  <div className="flex items-center gap-3 bg-slate-50 p-3.5 rounded-2xl">
+                    <MapPin className="h-4 w-4 text-brand-green flex-shrink-0" />
+                    <span>{business.address || 'Bhilai - Durg, CG'}</span>
+                  </div>
+                  <div className="flex items-center gap-3 bg-slate-50 p-3.5 rounded-2xl">
+                    <Clock className="h-4 w-4 text-brand-navy flex-shrink-0" />
+                    <span>{business.timings || '10:00 AM - 9:00 PM'}</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className="bg-brand-green rounded-[2.5rem] p-8 md:p-10 text-white shadow-2xl shadow-emerald-200 relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-32 -mt-32" />
+              <div className="relative z-10">
+                <h3 className="text-xl font-black flex items-center gap-3 mb-5 uppercase tracking-tighter italic">
+                  <Zap className="h-6 w-6 text-brand-gold" />{' '}
+                  {t.specialOffers}
+                </h3>
+                <div className="space-y-4">
+                  <div className="bg-white p-6 rounded-3xl shadow-lg flex items-center justify-between gap-4 group">
+                    <div>
+                      <h4 className="font-black text-brand-navy text-lg md:text-xl uppercase tracking-tighter leading-none mb-2">
+                        {business.offerTitle || t.smartQrDiscount}
+                      </h4>
+                      <p className="text-xs md:text-sm text-slate-400 font-bold">
+                        {t.showProfileOffer}
+                      </p>
+                    </div>
+                    <div className="starter-plan text-white px-5 py-3 rounded-2xl text-lg md:text-xl font-black shadow-lg whitespace-nowrap">
+                      {business.offerBadge || '-10%'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Contact Actions */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <a
+                href={`tel:${business.phone}`}
+                className="flex flex-col items-center justify-center p-6 bg-white border border-slate-100 rounded-[2rem] shadow-xl hover:-translate-y-2 hover:shadow-2xl transition-all group"
+              >
+                <div className="h-14 w-14 pamphlet-green text-white rounded-full flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
+                  <Phone className="h-7 w-7" />
+                </div>
+                <span className="text-xs font-black text-brand-navy uppercase tracking-widest">
+                  {t.call}
+                </span>
+              </a>
+              <a
+                href={`https://wa.me/91${business.whatsapp.replace(/\D/g, '')}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex flex-col items-center justify-center p-6 bg-white border border-slate-100 rounded-[2rem] shadow-xl hover:-translate-y-2 hover:shadow-2xl transition-all group"
+              >
+                <div className="h-14 w-14 bg-green-500 text-white rounded-full flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
+                  <MessageCircle className="h-7 w-7" />
+                </div>
+                <span className="text-xs font-black text-brand-navy uppercase tracking-widest">
+                  {t.whatsapp}
+                </span>
+              </a>
+              <a
+                href={mapsHref}
+                target="_blank"
+                rel="noreferrer"
+                className="flex flex-col items-center justify-center p-6 bg-white border border-slate-100 rounded-[2rem] shadow-xl hover:-translate-y-2 hover:shadow-2xl transition-all group"
+              >
+                <div className="h-14 w-14 pamphlet-navy text-white rounded-full flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
+                  <MapPin className="h-7 w-7" />
+                </div>
+                <span className="text-xs font-black text-brand-navy uppercase tracking-widest">
+                  {t.location}
+                </span>
+              </a>
+              <button
+                onClick={shareProfile}
+                className="flex flex-col items-center justify-center p-6 bg-white border border-slate-100 rounded-[2rem] shadow-xl hover:-translate-y-2 hover:shadow-2xl transition-all group"
+              >
+                <div className="h-14 w-14 pamphlet-gold text-white rounded-full flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
+                  <Share2 className="h-7 w-7" />
+                </div>
+                <span className="text-xs font-black text-brand-navy uppercase tracking-widest">
+                  {copied ? t.copied : t.shareAction}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Sidebar / Permanent Dynamic QR */}
+          <div className="space-y-8">
+            <div className="bg-white rounded-[3rem] p-8 md:p-10 shadow-2xl border border-slate-100 text-center relative overflow-hidden group">
+              <div className="absolute top-0 right-0 w-24 h-24 bg-brand-navy rounded-bl-full -mr-12 -mt-12 group-hover:w-32 group-hover:h-32 transition-all" />
+
+              <div className="inline-flex items-center gap-1.5 bg-emerald-50 text-brand-green px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-4 border border-emerald-100">
+                <span className="w-1.5 h-1.5 rounded-full bg-brand-green animate-pulse" />
+                {language === 'hi' ? 'परमानेंट डायनामिक QR' : 'Permanent Live QR'}
+              </div>
+
+              <div className="qr-container relative inline-block p-6 bg-slate-50 rounded-[2.5rem] mb-5 shadow-inner ring-4 ring-slate-100">
+                <QRCodeSVG
+                  value={permanentUrl}
+                  size={200}
+                  level="H"
+                  includeMargin={false}
+                />
+              </div>
+
+              <h4 className="font-black text-brand-navy mb-2 uppercase tracking-tighter italic text-xl">
+                {t.scanToConnect}
+              </h4>
+              <p className="text-xs text-slate-500 px-2 font-bold leading-relaxed mb-4">
+                {language === 'hi'
+                  ? 'यह QR कोड परमानेंट है। प्रोफाइल में कोई भी बदलाव करने पर यही QR कोड नया डेटा दिखाएगा — QR बदलने की जरूरत नहीं!'
+                  : 'This QR code is permanent. Any updates to phone, offers, or details reflect automatically without changing this QR.'}
+              </p>
+
+              <button
+                onClick={copyPermanentQRLink}
+                className="w-full py-2.5 px-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-[10px] font-bold text-slate-600 flex items-center justify-center gap-2 transition-colors mb-5 truncate"
+              >
+                <Copy className="h-3.5 w-3.5 text-brand-navy flex-shrink-0" />
+                <span className="truncate">
+                  {qrLinkCopied
+                    ? language === 'hi'
+                      ? 'परमानेंट लिंक कॉपी हो गया!'
+                      : 'Permanent QR Link Copied!'
+                    : `/business/${business.id}`}
+                </span>
+              </button>
+
+              <button
+                onClick={downloadQR}
+                className="flex items-center justify-center gap-3 w-full py-4 pamphlet-green text-white rounded-[1.5rem] font-black shadow-xl shadow-emerald-200 hover:scale-105 transition-all uppercase tracking-widest text-xs"
+              >
+                <QrIcon className="h-5 w-5" /> {t.downloadQR}
+              </button>
+            </div>
+
+            <div className="bg-brand-navy rounded-[2.5rem] p-8 text-white relative overflow-hidden">
+              <div className="absolute bottom-0 right-0 w-32 h-32 bg-brand-green/20 rounded-full blur-3xl -mr-16 -mb-16" />
+              <div className="bg-white/10 backdrop-blur-md inline-block px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.2em] mb-4 border border-white/10">
+                {language === 'hi' ? 'मास्टर QR से जुड़ा है' : 'Linked to Master QR'}
+              </div>
+              <p className="text-lg font-black leading-tight italic uppercase tracking-tighter mb-4">
+                {t.connectBhilai}
+              </p>
+              <Link
+                to="/"
+                className="inline-flex items-center gap-2 text-xs font-black text-emerald-400 uppercase tracking-widest hover:underline mb-4"
+              >
+                {language === 'hi'
+                  ? 'सभी मास्टर QR बिजनेस देखें →'
+                  : 'Explore All Master QR Profiles →'}
+              </Link>
+              <div className="mt-4 flex items-center gap-4 pt-4 border-t border-white/10">
+                <div className="w-11 h-11 rounded-2xl bg-brand-green flex items-center justify-center text-white shadow-lg">
+                  <ShieldCheck className="h-6 w-6" />
+                </div>
+                <div>
+                  <p className="text-xs font-black text-emerald-400 leading-none mb-1">
+                    {t.smartQrVerified}
+                  </p>
+                  <p className="text-[10px] text-white/50 font-bold">
+                    {t.safeTrusted}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      {/* Live Profile Edit Modal */}
+      {isEditing && (
+        <div className="fixed inset-0 z-[2000] bg-brand-navy/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 md:p-8 shadow-2xl my-8 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-xl font-black text-brand-navy uppercase italic">
+                  {language === 'hi'
+                    ? 'परमानेंट QR प्रोफाइल अपडेट करें'
+                    : 'Update Permanent QR Profile'}
+                </h3>
+                <p className="text-xs font-bold text-brand-green mt-1">
+                  ID: /business/{business.id} (Permanent)
+                </p>
+              </div>
+              <button
+                onClick={() => setIsEditing(false)}
+                className="p-2 rounded-full hover:bg-slate-100 text-slate-400"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="space-y-4">
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Business Name
+                  </label>
+                  <input
+                    required
+                    value={editForm.name || ''}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, name: e.target.value })
+                    }
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Category
+                  </label>
+                  <select
+                    value={editForm.category || 'shops'}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, category: e.target.value })
+                    }
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  >
+                    {VALID_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {t.categories[cat as keyof typeof t.categories] || cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Phone
+                  </label>
+                  <input
+                    required
+                    value={editForm.phone || ''}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, phone: e.target.value })
+                    }
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    WhatsApp
+                  </label>
+                  <input
+                    required
+                    value={editForm.whatsapp || ''}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, whatsapp: e.target.value })
+                    }
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Address
+                  </label>
+                  <input
+                    value={editForm.address || ''}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, address: e.target.value })
+                    }
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Timings
+                  </label>
+                  <input
+                    value={editForm.timings || ''}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, timings: e.target.value })
+                    }
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Special Offer Title
+                  </label>
+                  <input
+                    value={editForm.offerTitle || ''}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, offerTitle: e.target.value })
+                    }
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Offer Badge (e.g. -15%)
+                  </label>
+                  <input
+                    value={editForm.offerBadge || ''}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, offerBadge: e.target.value })
+                    }
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                  Google Maps Link
+                </label>
+                <input
+                  value={editForm.location || ''}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, location: e.target.value })
+                  }
+                  className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                  Cover Image URL
+                </label>
+                <input
+                  value={editForm.image || ''}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, image: e.target.value })
+                  }
+                  className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                  Description (English)
+                </label>
+                <textarea
+                  rows={2}
+                  value={editForm.description || ''}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, description: e.target.value })
+                  }
+                  className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                  Description (Hindi)
+                </label>
+                <textarea
+                  rows={2}
+                  value={editForm.descriptionHi || ''}
+                  onChange={(e) =>
+                    setEditForm({
+                      ...editForm,
+                      descriptionHi: e.target.value,
+                    })
+                  }
+                  className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsEditing(false)}
+                  className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-black text-xs uppercase tracking-widest"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="flex-1 py-3 bg-brand-green text-white rounded-xl font-black text-xs uppercase tracking-widest shadow-lg disabled:opacity-60"
+                >
+                  {saving ? 'Saving...' : 'Save Live Update'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <Footer />
+    </motion.div>
+  );
+};
+
+export default BusinessProfile;

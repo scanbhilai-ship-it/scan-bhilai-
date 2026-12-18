@@ -1,0 +1,352 @@
+{
+  "entities": {
+    "Business": {
+      "title": "Business",
+      "description": "A paid local business listing in the Smart QR Business Network with a permanent QR profile URL.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Permanent unique slug/ID used in the business QR URL (/business/:id).",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the business.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "description": "Business category identifier.",
+          "enum": [
+            "property",
+            "hotels",
+            "industrial",
+            "shops",
+            "repair",
+            "education",
+            "health",
+            "electronics",
+            "transport",
+            "food",
+            "wedding",
+            "gym",
+            "auto",
+            "beauty",
+            "more"
+          ]
+        },
+        "phone": {
+          "type": "string",
+          "description": "Public business contact phone number.",
+          "minLength": 7,
+          "maxLength": 20,
+          "pattern": "^[0-9+\\-\\s()]{7,20}$"
+        },
+        "whatsapp": {
+          "type": "string",
+          "description": "Public business WhatsApp number.",
+          "minLength": 7,
+          "maxLength": 20,
+          "pattern": "^[0-9+\\-\\s()]{7,20}$"
+        },
+        "location": {
+          "type": "string",
+          "description": "Google Maps URL for business directions.",
+          "maxLength": 500
+        },
+        "address": {
+          "type": "string",
+          "description": "Street or area address in Bhilai-Durg.",
+          "maxLength": 250
+        },
+        "timings": {
+          "type": "string",
+          "description": "Business opening hours.",
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "description": "Business description in English.",
+          "maxLength": 1500
+        },
+        "descriptionHi": {
+          "type": "string",
+          "description": "Business description in Hindi.",
+          "maxLength": 1500
+        },
+        "offerTitle": {
+          "type": "string",
+          "description": "Current special offer headline shown on the business QR profile.",
+          "maxLength": 120
+        },
+        "offerBadge": {
+          "type": "string",
+          "description": "Short offer badge label such as -10% or DEAL.",
+          "maxLength": 40
+        },
+        "image": {
+          "type": "string",
+          "description": "Cover photo URL for the business profile.",
+          "maxLength": 1000
+        },
+        "rating": {
+          "type": "number",
+          "description": "Display rating out of 5."
+        },
+        "reviews": {
+          "type": "number",
+          "description": "Review count."
+        },
+        "isVerified": {
+          "type": "boolean",
+          "description": "Whether the business is verified by Smart QR admin."
+        },
+        "isFeatured": {
+          "type": "boolean",
+          "description": "Whether the business is highlighted in Featured Businesses."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the paid business appears on the Master QR directory and public QR pages."
+        },
+        "plan": {
+          "type": "string",
+          "description": "Paid annual membership tier.",
+          "enum": [
+            "starter",
+            "premium",
+            "vip"
+          ]
+        },
+        "planAmount": {
+          "type": "number",
+          "description": "Annual membership fee in INR (999, 2499, or 4999)."
+        },
+        "paymentStatus": {
+          "type": "string",
+          "description": "Membership payment verification status.",
+          "enum": [
+            "pending",
+            "paid",
+            "expired"
+          ]
+        },
+        "paymentRef": {
+          "type": "string",
+          "description": "UPI transaction ID / UTR or payment confirmation note.",
+          "maxLength": 120
+        },
+        "validUntil": {
+          "type": "string",
+          "description": "Subscription expiry date (YYYY-MM-DD).",
+          "maxLength": 40
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the business owner or admin creator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "phone",
+        "whatsapp",
+        "location",
+        "address",
+        "timings",
+        "description",
+        "descriptionHi",
+        "offerTitle",
+        "offerBadge",
+        "image",
+        "rating",
+        "reviews",
+        "isVerified",
+        "isFeatured",
+        "isActive",
+        "plan",
+        "planAmount",
+        "paymentStatus",
+        "paymentRef",
+        "validUntil",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NetworkSettings": {
+      "title": "NetworkSettings",
+      "description": "Master QR network configuration, UPI payment ID, and initialization status.",
+      "type": "object",
+      "properties": {
+        "initialized": {
+          "type": "boolean",
+          "description": "Tracks whether starter businesses have been synced."
+        },
+        "masterTitle": {
+          "type": "string",
+          "description": "Master QR directory headline in English.",
+          "maxLength": 120
+        },
+        "masterTitleHi": {
+          "type": "string",
+          "description": "Master QR directory headline in Hindi.",
+          "maxLength": 120
+        },
+        "masterSubtitle": {
+          "type": "string",
+          "description": "Master QR description in English.",
+          "maxLength": 300
+        },
+        "masterSubtitleHi": {
+          "type": "string",
+          "description": "Master QR description in Hindi.",
+          "maxLength": 300
+        },
+        "upiId": {
+          "type": "string",
+          "description": "Admin UPI ID for receiving membership payments.",
+          "maxLength": 120
+        },
+        "paymentPhone": {
+          "type": "string",
+          "description": "Admin Phone/WhatsApp for payment confirmation.",
+          "maxLength": 20
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp."
+        }
+      },
+      "required": [
+        "initialized",
+        "masterTitle",
+        "masterTitleHi",
+        "masterSubtitle",
+        "masterSubtitleHi",
+        "upiId",
+        "paymentPhone",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile isolated per owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address.",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name.",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "description": "Standard user role.",
+          "enum": [
+            "owner"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "createdAt"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Explicit admin grant record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Admin Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Admin email address.",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/businesses/{businessId}": {
+      "schema": {
+        "$ref": "#/entities/Business"
+      },
+      "description": "Permanent QR business profiles indexed by immutable businessId slug."
+    },
+    "/networkSettings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/NetworkSettings"
+      },
+      "description": "Master QR page and payment configuration (document 'master')."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user account records isolated per user."
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AdminRole"
+      },
+      "description": "Admin role directory."
+    }
+  }
+}

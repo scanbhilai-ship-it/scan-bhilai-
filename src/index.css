@@ -1,0 +1,56 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", sans-serif;
+  
+  --color-brand-navy: #031B39;
+  --color-brand-green: #008C44;
+  --color-brand-gold: #FFB800;
+  --color-brand-starter: #219149;
+  --color-brand-premium: #162E49;
+  --color-brand-vip: #E58614;
+}
+
+@layer base {
+  body {
+    @apply bg-[#f8fafc] text-[#031B39];
+  }
+}
+
+.pamphlet-green {
+  background-color: var(--color-brand-green);
+}
+
+.pamphlet-navy {
+  background-color: var(--color-brand-navy);
+}
+
+.pamphlet-gold {
+  background-color: var(--color-brand-gold);
+}
+
+.starter-plan { background-color: var(--color-brand-starter); }
+.premium-plan { background-color: var(--color-brand-premium); }
+.vip-plan { background-color: var(--color-brand-vip); }
+
+.premium-gradient {
+  background: linear-gradient(135deg, var(--color-brand-green) 0%, var(--color-brand-navy) 100%);
+}
+
+.premium-card {
+  @apply bg-white border border-slate-100 shadow-sm hover:shadow-2xl transition-all duration-500 rounded-[2rem];
+}
+
+.glass-morphism {
+  @apply bg-white/10 backdrop-blur-md border border-white/20;
+}
+
+@utility scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

@@ -1,0 +1,998 @@
+import React, { useState, useMemo } from 'react';
+import Footer from '../components/Footer';
+import { useLanguage } from '../context/LanguageContext';
+import { useBusinesses } from '../context/BusinessContext';
+import {
+  Search,
+  Home as HomeIcon,
+  Hotel,
+  Settings,
+  ShoppingBag,
+  Wrench,
+  GraduationCap,
+  Stethoscope,
+  Smartphone,
+  Truck,
+  Plus,
+  ArrowRight,
+  TrendingUp,
+  ShieldCheck,
+  Zap,
+  Users,
+  Phone,
+  MapPin,
+  QrCode,
+  CheckCircle,
+  Utensils,
+  Camera,
+  Dumbbell,
+  Car,
+  Sparkles,
+  Star,
+  Store,
+  MessageSquare,
+  X,
+} from 'lucide-react';
+import { motion } from 'motion/react';
+import { Link, useNavigate } from 'react-router-dom';
+import { QRCodeSVG } from 'qrcode.react';
+import { Business } from '../types';
+
+const Home: React.FC = () => {
+  const { t, language } = useLanguage();
+  const { businesses, masterSettings } = useBusinesses();
+  const navigate = useNavigate();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [masterFilterCategory, setMasterFilterCategory] = useState<string>('all');
+  const [previewQrBusiness, setPreviewQrBusiness] = useState<Business | null>(null);
+
+  const categories = [
+    { id: 'property', icon: <HomeIcon className="h-5 w-5" />, label: t.categories.property, color: 'bg-indigo-900' },
+    { id: 'hotels', icon: <Hotel className="h-5 w-5" />, label: t.categories.hotels, color: 'bg-blue-800' },
+    { id: 'industrial', icon: <Settings className="h-5 w-5" />, label: t.categories.industrial, color: 'bg-slate-700' },
+    { id: 'shops', icon: <ShoppingBag className="h-5 w-5" />, label: t.categories.shops, color: 'bg-pink-600' },
+    { id: 'repair', icon: <Wrench className="h-5 w-5" />, label: t.categories.repair, color: 'bg-emerald-600' },
+    { id: 'education', icon: <GraduationCap className="h-5 w-5" />, label: t.categories.education, color: 'bg-indigo-600' },
+    { id: 'health', icon: <Stethoscope className="h-5 w-5" />, label: t.categories.health, color: 'bg-red-600' },
+    { id: 'electronics', icon: <Smartphone className="h-5 w-5" />, label: t.categories.electronics, color: 'bg-indigo-800' },
+    { id: 'transport', icon: <Truck className="h-5 w-5" />, label: t.categories.transport, color: 'bg-amber-600' },
+    { id: 'food', icon: <Utensils className="h-5 w-5" />, label: t.categories.food, color: 'bg-orange-600' },
+    { id: 'wedding', icon: <Camera className="h-5 w-5" />, label: t.categories.wedding, color: 'bg-pink-600' },
+    { id: 'gym', icon: <Dumbbell className="h-5 w-5" />, label: t.categories.gym, color: 'bg-emerald-600' },
+    { id: 'auto', icon: <Car className="h-5 w-5" />, label: t.categories.auto, color: 'bg-slate-800' },
+    { id: 'beauty', icon: <Sparkles className="h-5 w-5" />, label: t.categories.beauty, color: 'bg-purple-600' },
+    { id: 'more', icon: <Plus className="h-5 w-5" />, label: t.categories.more, color: 'bg-slate-400' },
+  ];
+
+  const featured = useMemo(
+    () => businesses.filter((b) => b.isFeatured && b.isActive !== false),
+    [businesses]
+  );
+
+  const allMasterBusinesses = useMemo(() => {
+    return businesses.filter((b) => {
+      if (b.isActive === false) return false;
+      const matchesCat =
+        masterFilterCategory === 'all' || b.category === masterFilterCategory;
+      const q = searchQuery.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        b.name.toLowerCase().includes(q) ||
+        b.description.toLowerCase().includes(q) ||
+        (b.descriptionHi || '').toLowerCase().includes(q) ||
+        (b.address || '').toLowerCase().includes(q);
+      return matchesCat && matchesSearch;
+    });
+  }, [businesses, masterFilterCategory, searchQuery]);
+
+  const masterTitle =
+    language === 'hi'
+      ? masterSettings?.masterTitleHi || t.masterQRTitle
+      : masterSettings?.masterTitle || t.masterQRTitle;
+
+  const masterSubtitle =
+    language === 'hi'
+      ? masterSettings?.masterSubtitleHi || t.masterQRDesc
+      : masterSettings?.masterSubtitle || t.masterQRDesc;
+
+  const downloadMasterQR = () => {
+    const svg = document.querySelector('.master-qr-container svg') as SVGElement;
+    if (!svg) return;
+
+    try {
+      const svgData = new XMLSerializer().serializeToString(svg);
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      img.onload = () => {
+        canvas.width = 1200;
+        canvas.height = 1280;
+        if (ctx) {
+          ctx.fillStyle = 'white';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 120, 90, 960, 960);
+
+          ctx.fillStyle = '#001b3b';
+          ctx.font = 'bold 54px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('SCANBHILAI MASTER QR NETWORK', 600, 1130);
+
+          ctx.fillStyle = '#10b981';
+          ctx.font = 'bold 30px Inter, sans-serif';
+          ctx.fillText('PERMANENT MASTER QR • ALL BUSINESS PROFILES', 600, 1195);
+
+          const pngFile = canvas.toDataURL('image/png');
+          const downloadLink = document.createElement('a');
+          downloadLink.download = 'Smart-QR-Network-Master.png';
+          downloadLink.href = pngFile;
+          downloadLink.click();
+        }
+      };
+      img.src =
+        'data:image/svg+xml;base64,' +
+        btoa(unescape(encodeURIComponent(svgData)));
+    } catch (e) {
+      console.error(e);
+      window.print();
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="flex flex-col min-h-screen"
+    >
+      <main className="flex-1 pb-16">
+        {/* Banner Section */}
+        <section className="relative bg-white pt-8 pb-12 overflow-hidden">
+          <div className="absolute top-0 right-0 w-1/4 h-48 bg-brand-navy rounded-bl-[80px] hidden lg:flex items-center justify-center -mr-16">
+            <div className="text-white text-right pr-20 max-w-xs">
+              <h3 className="text-lg font-bold leading-tight">
+                {language === 'hi'
+                  ? 'आपका बिजनेस, अब हर कस्टमर की पहुँच में!'
+                  : "Your Business, Now In Every Customer's Reach!"}
+              </h3>
+            </div>
+          </div>
+
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="lg:w-2/3">
+              <motion.div
+                initial={{ x: -20, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                className="inline-flex items-center gap-2 bg-emerald-50 text-brand-green px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-widest mb-4"
+              >
+                <div className="w-2 h-2 bg-brand-green rounded-full animate-pulse" />
+                {t.bhilaiDurg} {t.digitalDirectory} • {businesses.length}{' '}
+                {language === 'hi' ? 'लाइव QR प्रोफाइल' : 'Live QR Profiles'}
+              </motion.div>
+
+              <motion.h2
+                initial={{ y: 20, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ delay: 0.1 }}
+                className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter text-brand-navy leading-[0.95] uppercase italic"
+              >
+                {t.bannerTitle} <br />
+                <span className="text-brand-green">{t.bannerHighlight}</span>
+              </motion.h2>
+
+              <motion.p
+                initial={{ y: 20, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ delay: 0.2 }}
+                className="mt-6 text-slate-500 text-base max-w-xl font-medium leading-relaxed"
+              >
+                {t.subtitle}
+              </motion.p>
+
+              <motion.div
+                initial={{ y: 20, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ delay: 0.3 }}
+                className="mt-8 max-w-lg relative"
+              >
+                <div className="flex items-center bg-white rounded-2xl p-1.5 shadow-2xl shadow-emerald-100 border border-slate-100">
+                  <div className="pl-3 text-slate-400">
+                    <Search className="h-5 w-5" />
+                  </div>
+                  <input
+                    type="text"
+                    placeholder={t.searchPlaceholder}
+                    className="w-full py-3.5 px-3 text-slate-800 placeholder-slate-400 focus:outline-none text-base font-medium"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                  <button
+                    onClick={() =>
+                      navigate(`/directory?search=${encodeURIComponent(searchQuery)}`)
+                    }
+                    className="bg-brand-green text-white px-6 py-3.5 rounded-xl font-black hover:bg-emerald-600 transition-all active:scale-95 shadow-lg shadow-emerald-200 uppercase tracking-widest text-xs"
+                  >
+                    {t.search}
+                  </button>
+                </div>
+              </motion.div>
+
+              <div className="mt-8 flex items-center gap-4">
+                <div className="flex -space-x-3">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div
+                      key={i}
+                      className="w-10 h-10 rounded-full border-2 border-white bg-slate-200 overflow-hidden shadow-sm"
+                    >
+                      <img src={`https://i.pravatar.cc/100?img=${i + 10}`} alt="User" />
+                    </div>
+                  ))}
+                </div>
+                <div>
+                  <p className="text-xs font-black text-brand-navy">
+                    {t.joinBusinessCount}
+                  </p>
+                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                    {t.growingWithUs}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Categories Section */}
+        <section className="max-w-7xl mx-auto mt-6 px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-lg font-black flex items-center gap-2">
+              <div className="w-7 h-7 pamphlet-green rounded flex items-center justify-center text-white text-[10px]">
+                QR
+              </div>
+              {t.topCategories}
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7 xl:grid-cols-8 gap-3">
+            {categories.map((cat, idx) => (
+              <motion.div
+                key={cat.id}
+                whileHover={{ y: -4, scale: 1.02 }}
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: idx * 0.03 }}
+              >
+                <Link
+                  to={cat.id === 'more' ? '/directory' : `/category/${cat.id}`}
+                  className="flex flex-col items-center bg-white p-3 rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg transition-all group h-full justify-center"
+                >
+                  <div
+                    className={`w-10 h-10 ${cat.color} rounded-xl flex items-center justify-center text-white shadow-md group-hover:rotate-6 transition-transform mb-2`}
+                  >
+                    {React.cloneElement(cat.icon as React.ReactElement, {
+                      className: 'h-5 w-5',
+                    })}
+                  </div>
+                  <span className="text-[10px] font-black text-brand-navy text-center uppercase tracking-wider leading-tight">
+                    {cat.label}
+                  </span>
+                </Link>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+
+        {/* Master QR Business Profiles Directory (Live on Master QR Page) */}
+        <section
+          id="master-qr-profiles"
+          className="bg-slate-50 mt-12 py-12 px-4 sm:px-6 lg:px-8 border-y border-slate-200"
+        >
+          <div className="max-w-7xl mx-auto">
+            <div className="flex flex-col md:flex-row md:items-end justify-between mb-6 gap-4">
+              <div className="flex flex-col">
+                <span className="text-[10px] font-black text-brand-green uppercase tracking-[0.2em] mb-1">
+                  {language === 'hi'
+                    ? 'मास्टर QR नेटवर्क के सभी लाइव बिजनेस'
+                    : 'ALL PROFILES ON MASTER QR PAGE'}
+                </span>
+                <h3 className="text-3xl font-black text-brand-navy flex items-center gap-3 uppercase tracking-tighter italic">
+                  <QrCode className="h-7 w-7 text-brand-green" />
+                  {language === 'hi'
+                    ? 'सभी बिजनेस QR प्रोफाइल'
+                    : 'All Business QR Profiles'}
+                </h3>
+              </div>
+              <Link
+                to="/directory"
+                className="text-[10px] font-black text-brand-navy flex items-center gap-2 hover:gap-3 transition-all uppercase tracking-[0.2em] bg-white px-5 py-2.5 rounded-full shadow-sm hover:shadow-md border border-slate-100 group w-fit"
+              >
+                {t.viewAll} ({businesses.length}){' '}
+                <ArrowRight className="h-3.5 w-3.5 text-brand-green group-hover:translate-x-1 transition-transform" />
+              </Link>
+            </div>
+
+            {/* Category Quick Filter inside Master QR Page */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6">
+              <button
+                onClick={() => setMasterFilterCategory('all')}
+                className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all ${
+                  masterFilterCategory === 'all'
+                    ? 'bg-brand-navy text-white shadow-md'
+                    : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {t.all} ({businesses.length})
+              </button>
+              {categories
+                .filter((c) => c.id !== 'more')
+                .map((cat) => (
+                  <button
+                    key={cat.id}
+                    onClick={() => setMasterFilterCategory(cat.id)}
+                    className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all ${
+                      masterFilterCategory === cat.id
+                        ? 'bg-brand-green text-white shadow-md'
+                        : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+            </div>
+
+            {allMasterBusinesses.length > 0 ? (
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {allMasterBusinesses.map((bus) => (
+                  <div
+                    key={bus.id}
+                    onClick={() => navigate(`/business/${bus.id}`)}
+                    className="group cursor-pointer"
+                  >
+                    <motion.div
+                      whileHover={{ y: -6 }}
+                      className="bg-white rounded-[2rem] overflow-hidden shadow-sm border border-slate-100 hover:shadow-xl transition-all h-full flex flex-col"
+                    >
+                      <div className="relative h-48 overflow-hidden">
+                        <img
+                          src={bus.image}
+                          alt={bus.name}
+                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                          referrerPolicy="no-referrer"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+
+                        <div className="absolute top-4 left-4 flex flex-col gap-2">
+                          {bus.isVerified && (
+                            <div className="bg-brand-green text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-widest">
+                              <ShieldCheck className="h-3 w-3" /> {t.verified}
+                            </div>
+                          )}
+                          {bus.plan === 'vip' && (
+                            <div className="vip-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
+                              VIP
+                            </div>
+                          )}
+                          {bus.plan === 'premium' && (
+                            <div className="premium-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
+                              PREMIUM
+                            </div>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPreviewQrBusiness(bus);
+                          }}
+                          className="absolute top-4 right-4 bg-white/95 hover:bg-white text-brand-navy p-2.5 rounded-xl shadow-lg flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest transition-transform hover:scale-105"
+                          title="View Permanent QR Code"
+                        >
+                          <QrCode className="h-4 w-4 text-brand-green" />
+                          <span>QR</span>
+                        </button>
+
+                        <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-2">
+                          <span className="bg-white/90 backdrop-blur-md text-brand-navy text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest">
+                            {t.categories[bus.category as keyof typeof t.categories] ||
+                              bus.category}
+                          </span>
+                          {bus.offerBadge && (
+                            <span className="bg-brand-gold text-brand-navy text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest shadow">
+                              {bus.offerBadge}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="p-6 flex-1 flex flex-col">
+                        <div className="flex justify-between items-start mb-2 gap-2">
+                          <h4 className="font-black text-xl text-brand-navy uppercase tracking-tighter leading-tight">
+                            {bus.name}
+                          </h4>
+                          <div className="flex items-center gap-1 bg-brand-gold/10 text-brand-gold px-2 py-1 rounded-lg text-xs font-black flex-shrink-0">
+                            <Star className="h-3 w-3 fill-brand-gold" />{' '}
+                            {bus.rating}
+                          </div>
+                        </div>
+                        {bus.address && (
+                          <p className="text-[11px] font-bold text-slate-400 flex items-center gap-1 mb-2">
+                            <MapPin className="h-3 w-3 text-brand-green" />{' '}
+                            {bus.address}
+                          </p>
+                        )}
+                        <p className="text-sm text-slate-500 font-medium line-clamp-2 mb-6">
+                          {language === 'hi'
+                            ? bus.descriptionHi || bus.description
+                            : bus.description}
+                        </p>
+
+                        <div className="mt-auto flex items-center gap-3 pt-4 border-t border-slate-50">
+                          <a
+                            href={`tel:${bus.phone}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-navy text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-navy/90 active:scale-95"
+                          >
+                            <Phone className="h-3.5 w-3.5" /> {t.call}
+                          </a>
+                          <a
+                            href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 active:scale-95 shadow-lg shadow-emerald-900/10"
+                          >
+                            <Zap className="h-3.5 w-3.5" /> {t.whatsapp}
+                          </a>
+                        </div>
+                      </div>
+                    </motion.div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="bg-white rounded-3xl p-12 text-center border border-slate-200">
+                <p className="text-slate-500 font-bold">{t.noBusinessesFound}</p>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Featured Highlights (if any) */}
+        {featured.length > 0 && masterFilterCategory === 'all' && !searchQuery && (
+          <section className="max-w-7xl mx-auto mt-10 px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center justify-between mb-5">
+              <h3 className="text-xl font-black text-brand-navy flex items-center gap-2 uppercase tracking-tighter italic">
+                <TrendingUp className="h-5 w-5 text-brand-green" />
+                {t.featuredBusinesses}
+              </h3>
+            </div>
+            <div className="flex gap-4 overflow-x-auto pb-4">
+              {featured.map((bus) => (
+                <Link
+                  key={`feat-${bus.id}`}
+                  to={`/business/${bus.id}`}
+                  className="min-w-[260px] bg-white rounded-2xl p-4 border border-slate-100 shadow-sm hover:shadow-md transition-all flex items-center gap-3"
+                >
+                  <img
+                    src={bus.image}
+                    alt={bus.name}
+                    className="w-14 h-14 rounded-xl object-cover flex-shrink-0"
+                    referrerPolicy="no-referrer"
+                  />
+                  <div className="min-w-0">
+                    <p className="font-black text-sm text-brand-navy truncate uppercase">
+                      {bus.name}
+                    </p>
+                    <p className="text-[10px] font-bold text-brand-green uppercase tracking-wider">
+                      {t.categories[bus.category as keyof typeof t.categories] ||
+                        bus.category}
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Main Network Master QR Section */}
+        <section className="max-w-7xl mx-auto mt-12 px-4 sm:px-6 lg:px-8">
+          <div className="bg-white rounded-[2rem] p-6 md:p-10 shadow-xl shadow-emerald-100 flex flex-col md:flex-row items-center gap-6 border border-emerald-50">
+            <div className="md:w-2/3 space-y-4">
+              <div className="inline-flex items-center gap-2 bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest">
+                <span className="w-2 h-2 rounded-full bg-brand-green animate-pulse" />
+                {t.masterQRLabel} •{' '}
+                {language === 'hi' ? 'परमानेंट मास्टर कोड' : 'PERMANENT MASTER QR'}
+              </div>
+              <h3 className="text-2xl font-black text-slate-900 leading-tight uppercase italic tracking-tighter">
+                {masterTitle}
+              </h3>
+              <p className="text-slate-500 leading-relaxed text-sm font-medium">
+                {masterSubtitle}
+              </p>
+              <div className="flex flex-wrap gap-4 items-center">
+                <button
+                  onClick={downloadMasterQR}
+                  className="bg-emerald-500 text-white px-6 py-3 rounded-xl font-bold shadow-lg shadow-emerald-200 hover:bg-emerald-600 transition-all flex items-center gap-2 text-xs uppercase tracking-widest"
+                >
+                  <QrCode className="h-4 w-4" /> {t.downloadMasterQR}
+                </button>
+                <a
+                  href="#master-qr-profiles"
+                  className="text-brand-navy font-black text-[10px] uppercase tracking-widest hover:underline px-2"
+                >
+                  {businesses.length}{' '}
+                  {language === 'hi'
+                    ? 'बिजनेस प्रोफाइल जुड़े हैं →'
+                    : 'Connected QR Profiles →'}
+                </a>
+              </div>
+            </div>
+
+            <div className="md:w-1/3 flex flex-col items-center">
+              <div className="master-qr-container p-4 bg-slate-50 rounded-[1.5rem] ring-4 ring-emerald-50 mb-3">
+                <QRCodeSVG
+                  value={`${window.location.origin}/`}
+                  size={150}
+                  level="H"
+                  includeMargin={false}
+                />
+              </div>
+              <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                {t.scanMe}
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* Kaise Kaam Karta Hai? - Premium Horizontal Infographic Row */}
+        <section className="mt-12 mb-16 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-7xl mx-auto rounded-[2.5rem] overflow-hidden shadow-2xl relative bg-gradient-to-r from-[#001B4D] to-[#002E7A] p-8 md:p-12 border border-white/10">
+            <div className="relative mb-12 px-2">
+              <h3 className="text-2xl md:text-4xl font-black text-white tracking-tighter mb-3 uppercase italic">
+                {t.howItWorks}
+              </h3>
+              <div className="h-[2px] w-[180px] bg-sky-300/40" />
+            </div>
+
+            <div className="flex items-start justify-between gap-4 overflow-x-auto pb-6 scrollbar-hide snap-x">
+              {[
+                {
+                  icon: (
+                    <div className="relative flex items-center justify-center">
+                      <Smartphone className="h-12 w-12 text-brand-green" />
+                      <div className="absolute inset-0 flex items-center justify-center pt-2">
+                        <QrCode className="h-6 w-6 text-brand-green" strokeWidth={2.5} />
+                      </div>
+                    </div>
+                  ),
+                  text: t.steps.step1,
+                  bgColor: 'bg-white',
+                },
+                {
+                  icon: (
+                    <div className="relative flex flex-col items-center justify-center">
+                      <Smartphone className="h-12 w-12 text-brand-green" />
+                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-0.5 flex flex-col gap-1">
+                        <div className="w-5 h-[1.5px] bg-brand-green/40" />
+                        <div className="w-5 h-[1.5px] bg-brand-green/40" />
+                        <div className="w-5 h-[1.5px] bg-brand-green/40" />
+                      </div>
+                    </div>
+                  ),
+                  text: t.steps.step2,
+                  bgColor: 'bg-white',
+                },
+                {
+                  icon: <Store className="h-12 w-12 text-brand-gold" strokeWidth={2.5} />,
+                  text: t.steps.step3,
+                  bgColor: 'bg-white',
+                },
+                {
+                  icon: (
+                    <div className="relative flex items-center justify-center">
+                      <Phone
+                        className="h-12 w-12 text-brand-green fill-brand-green/10"
+                        strokeWidth={2.5}
+                      />
+                      <div className="absolute -top-1 -right-1 bg-white rounded-full p-1.5 shadow-md border border-[#25d366]/20">
+                        <MessageSquare
+                          className="h-6 w-6 text-[#25d366] fill-[#25d366]/10"
+                          strokeWidth={2.5}
+                        />
+                      </div>
+                    </div>
+                  ),
+                  text: t.steps.step4,
+                  bgColor: 'bg-white',
+                },
+              ].map((step, i) => (
+                <React.Fragment key={i}>
+                  <div className="flex-shrink-0 w-[200px] md:w-auto md:flex-1 flex flex-col items-center group snap-center">
+                    <div
+                      className={`w-32 h-32 md:w-36 md:h-36 ${step.bgColor} rounded-full flex items-center justify-center mb-6 shadow-xl relative border-4 border-brand-navy/10 transition-all duration-500 group-hover:scale-110 group-hover:border-sky-400/30`}
+                    >
+                      <div className="transition-transform duration-500 flex items-center justify-center">
+                        {step.icon}
+                      </div>
+                    </div>
+                    <p className="text-white text-xs md:text-sm font-black text-center whitespace-pre-line leading-tight tracking-tight uppercase italic px-1 opacity-90">
+                      {step.text}
+                    </p>
+                  </div>
+
+                  {i < 3 && (
+                    <div className="flex-shrink-0 flex items-center justify-center h-32 md:h-36 px-1">
+                      <svg
+                        width="30"
+                        height="18"
+                        viewBox="0 0 40 24"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="text-white/30 drop-shadow-md"
+                      >
+                        <path
+                          d="M28 4L36 12L28 20M4 12H34"
+                          stroke="currentColor"
+                          strokeWidth="5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </div>
+                  )}
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* What You Get Section */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+          <div className="bg-white rounded-[2.5rem] p-8 md:p-12 shadow-xl border border-slate-100 flex flex-col lg:flex-row gap-12">
+            <div className="lg:w-1/3">
+              <div className="bg-brand-green text-white inline-block px-5 py-2 rounded-xl text-lg font-black uppercase tracking-tight mb-8 italic">
+                {t.whatYouGet.title}
+              </div>
+              <div className="space-y-5">
+                {[
+                  {
+                    icon: <Users className="h-5 w-5" />,
+                    title: t.whatYouGet.profile,
+                    color: 'bg-brand-green',
+                    desc: t.whatYouGet.profileDesc,
+                  },
+                  {
+                    icon: <QrCode className="h-5 w-5" />,
+                    title: t.whatYouGet.qrCode,
+                    color: 'bg-red-500',
+                    desc: t.whatYouGet.qrCodeDesc,
+                  },
+                  {
+                    icon: <TrendingUp className="h-5 w-5" />,
+                    title: t.whatYouGet.visibility,
+                    color: 'bg-brand-navy',
+                    desc: t.whatYouGet.visibilityDesc,
+                  },
+                  {
+                    icon: <Phone className="h-5 w-5" />,
+                    title: t.whatYouGet.easyConnect,
+                    color: 'bg-brand-green',
+                    desc: t.whatYouGet.easyConnectDesc,
+                  },
+                  {
+                    icon: <Camera className="h-5 w-5" />,
+                    title: t.whatYouGet.media,
+                    color: 'bg-orange-500',
+                    desc: t.whatYouGet.mediaDesc,
+                  },
+                  {
+                    icon: <ShieldCheck className="h-5 w-5" />,
+                    title: t.whatYouGet.badge,
+                    color: 'bg-brand-navy',
+                    desc: t.whatYouGet.badgeDesc,
+                  },
+                ].map((item, i) => (
+                  <div key={i} className="flex gap-4 group">
+                    <div
+                      className={`flex-shrink-0 w-10 h-10 ${item.color} text-white rounded-full flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform`}
+                    >
+                      {item.icon}
+                    </div>
+                    <div>
+                      <h4 className="font-black text-brand-navy leading-none mb-1 text-sm uppercase italic tracking-tighter">
+                        {item.title}
+                      </h4>
+                      <p className="text-[10px] text-slate-500 font-bold">
+                        {item.desc}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="lg:w-2/3">
+              <div className="bg-brand-navy rounded-[2rem] p-8 h-full text-white relative overflow-hidden">
+                <div className="absolute bottom-0 right-0 w-64 h-64 bg-brand-green/10 rounded-full blur-3xl -mr-32 -mb-32" />
+                <h3 className="text-xl font-black mb-8 italic uppercase tracking-widest">
+                  {t.whereVisible.title}
+                </h3>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {t.whereVisible.items.map((item, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center gap-3 bg-white/5 p-3 rounded-xl border border-white/10 group hover:bg-white/10 transition-all"
+                    >
+                      <CheckCircle className="h-4 w-4 text-brand-green" />
+                      <span className="text-xs font-bold text-white/90">
+                        {item}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-8 flex gap-3">
+                  <div className="flex-1 bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/10 flex flex-col items-center justify-center gap-3">
+                    <QrCode className="h-10 w-10 text-brand-green" />
+                    <span className="text-[10px] font-black uppercase tracking-widest text-white/60">
+                      Permanent QR Profile
+                    </span>
+                  </div>
+                  <div className="flex-1 bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/10 flex flex-col items-center justify-center gap-3">
+                    <Smartphone className="h-10 w-10 text-brand-green" />
+                    <span className="text-[10px] font-black uppercase tracking-widest text-white/60">
+                      Master QR Directory
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Growth Plans Section */}
+        <section className="max-w-7xl mx-auto mt-16 px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-12">
+            <div className="bg-slate-200 text-slate-600 inline-block px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-3">
+              {t.pricingPlans}
+            </div>
+            <h3 className="text-3xl font-black text-brand-navy uppercase italic tracking-tighter">
+              {t.choosePlan}
+            </h3>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-3 lg:items-center">
+            {/* Starter */}
+            <div className="bg-white rounded-[2rem] overflow-hidden border border-slate-100 shadow-xl flex flex-col group hover:shadow-2xl hover:-translate-y-1 transition-all duration-300">
+              <div className="starter-plan p-4 text-center text-white">
+                <h4 className="text-lg font-black uppercase tracking-widest italic">
+                  {t.plans.starter}
+                </h4>
+              </div>
+              <div className="p-6 flex-1 flex flex-col">
+                <div className="text-center mb-6">
+                  <span className="text-4xl font-black text-brand-navy">
+                    ₹999
+                  </span>
+                  <span className="text-slate-400 font-bold uppercase text-[10px]">
+                    {' '}
+                    / {t.year}
+                  </span>
+                </div>
+                <ul className="space-y-3 mb-8 flex-1">
+                  {t.plans.starterFeatures.map((f, i) => (
+                    <li
+                      key={i}
+                      className="flex items-center gap-2 text-xs font-bold text-slate-600"
+                    >
+                      <CheckCircle className="h-3.5 w-3.5 text-brand-green" /> {f}
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  to="/register?plan=starter"
+                  className="starter-plan w-full py-3 text-center text-white rounded-xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-emerald-100 active:scale-95 transition-transform"
+                >
+                  {t.selectPlan}
+                </Link>
+              </div>
+            </div>
+
+            {/* Premium */}
+            <div className="bg-white rounded-[2rem] overflow-hidden border-4 border-brand-navy shadow-2xl flex flex-col relative z-10 group hover:shadow-brand-navy/20 transition-all duration-300 transform lg:scale-105">
+              <div className="absolute top-3 right-3 bg-brand-gold text-brand-navy px-2 py-1 rounded-full text-[8px] font-black uppercase italic shadow-lg">
+                {t.mostPopular}
+              </div>
+              <div className="premium-plan p-4 text-center text-white">
+                <h4 className="text-lg font-black uppercase tracking-widest italic">
+                  {t.plans.premium}
+                </h4>
+              </div>
+              <div className="p-6 flex-1 flex flex-col">
+                <div className="text-center mb-6">
+                  <span className="text-4xl font-black text-brand-navy">
+                    ₹2499
+                  </span>
+                  <span className="text-slate-400 font-bold uppercase text-[10px]">
+                    {' '}
+                    / {t.year}
+                  </span>
+                </div>
+                <ul className="space-y-3 mb-8 flex-1">
+                  {t.plans.premiumFeatures.map((f, i) => (
+                    <li
+                      key={i}
+                      className="flex items-center gap-2 text-xs font-bold text-slate-700"
+                    >
+                      <CheckCircle className="h-3.5 w-3.5 text-brand-green" /> {f}
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  to="/register?plan=premium"
+                  className="premium-plan w-full py-3 text-center text-white rounded-xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-blue-100 active:scale-95 transition-transform"
+                >
+                  {t.startGrowing}
+                </Link>
+              </div>
+            </div>
+
+            {/* VIP */}
+            <div className="bg-white rounded-[2rem] overflow-hidden border border-slate-100 shadow-xl flex flex-col group hover:shadow-2xl hover:-translate-y-1 transition-all duration-300">
+              <div className="vip-plan p-4 text-center text-white">
+                <h4 className="text-lg font-black uppercase tracking-widest italic">
+                  {t.plans.vip}
+                </h4>
+              </div>
+              <div className="p-6 flex-1 flex flex-col">
+                <div className="text-center mb-6">
+                  <span className="text-4xl font-black text-brand-navy">
+                    ₹4999
+                  </span>
+                  <span className="text-slate-400 font-bold uppercase text-[10px]">
+                    {' '}
+                    / {t.year}
+                  </span>
+                </div>
+                <ul className="space-y-3 mb-8 flex-1">
+                  {t.plans.vipFeatures.map((f, i) => (
+                    <li
+                      key={i}
+                      className="flex items-center gap-2 text-xs font-bold text-slate-600"
+                    >
+                      <CheckCircle className="h-3.5 w-3.5 text-brand-green" /> {f}
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  to="/register?plan=vip"
+                  className="vip-plan w-full py-3 text-center text-white rounded-xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-orange-100 active:scale-95 transition-transform"
+                >
+                  {t.goVip}
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Benefits & Visibility Section */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16 mb-16">
+          <div className="bg-slate-50 rounded-[2.5rem] p-8 md:p-12 flex flex-col md:flex-row items-center gap-10 border border-slate-200 shadow-inner">
+            <div className="md:w-1/2 space-y-8">
+              <h3 className="text-3xl font-black text-brand-navy leading-none uppercase italic tracking-tighter">
+                {t.plans.benefitsTitle}
+              </h3>
+              <div className="grid gap-3">
+                {[
+                  { icon: <Users className="text-brand-green" />, label: t.plans.moreCustomers },
+                  { icon: <TrendingUp className="text-brand-green" />, label: t.plans.moreVisibility },
+                  { icon: <ShieldCheck className="text-brand-green" />, label: t.plans.moreCredibility },
+                  { icon: <Zap className="text-brand-green" />, label: t.plans.moreGrowth },
+                ].map((item, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center gap-3 bg-white p-4 rounded-2xl border border-slate-200/50 shadow-sm hover:shadow-md transition-shadow"
+                  >
+                    <div className="p-2 bg-emerald-50 rounded-xl">
+                      {React.cloneElement(item.icon as React.ReactElement, {
+                        className: 'h-5 w-5',
+                      })}
+                    </div>
+                    <span className="font-black text-brand-navy uppercase tracking-tighter text-xs">
+                      {item.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="md:w-1/2 space-y-8">
+              <div className="space-y-3">
+                <h3 className="text-3xl font-black text-brand-navy leading-tight uppercase italic tracking-tighter">
+                  {t.whereVisible.title}
+                </h3>
+                <p className="text-slate-500 font-bold leading-relaxed text-sm">
+                  {t.choosePlanDesc}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                {t.whereVisible.items.map((item, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center gap-2 text-slate-600 font-bold bg-white/50 p-2.5 rounded-xl border border-slate-100"
+                  >
+                    <CheckCircle className="h-5 w-5 text-brand-green flex-shrink-0" />
+                    <span className="text-xs">{item}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-4">
+                <Link
+                  to="/register"
+                  className="inline-flex items-center gap-2 pamphlet-green text-white px-8 py-4 rounded-2xl font-black shadow-xl shadow-emerald-200 hover:scale-105 transition-all uppercase tracking-widest text-[10px]"
+                >
+                  {t.joinNow} <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* Quick QR Preview Modal for Individual Business */}
+      {previewQrBusiness && (
+        <div
+          className="fixed inset-0 z-[2000] bg-brand-navy/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setPreviewQrBusiness(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-sm w-full p-8 text-center shadow-2xl relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setPreviewQrBusiness(null)}
+              className="absolute top-4 right-4 p-2 rounded-full hover:bg-slate-100 text-slate-400"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <span className="inline-block bg-emerald-50 text-brand-green px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-4">
+              {language === 'hi' ? 'परमानेंट बिजनेस QR' : 'Permanent Business QR'}
+            </span>
+            <h4 className="font-black text-xl text-brand-navy uppercase tracking-tighter mb-4">
+              {previewQrBusiness.name}
+            </h4>
+            <div className="inline-block p-5 bg-slate-50 rounded-3xl ring-4 ring-slate-100 mb-4">
+              <QRCodeSVG
+                value={`${window.location.origin}/business/${previewQrBusiness.id}`}
+                size={180}
+                level="H"
+                includeMargin={false}
+              />
+            </div>
+            <p className="text-xs text-slate-500 font-bold mb-6">
+              {language === 'hi'
+                ? 'इस बिजनेस में कोई भी बदलाव करने पर यही QR कोड हमेशा अपडेटेड प्रोफाइल खोलेगा।'
+                : 'Any profile updates reflect automatically on this exact QR code.'}
+            </p>
+            <button
+              onClick={() => {
+                const id = previewQrBusiness.id;
+                setPreviewQrBusiness(null);
+                navigate(`/business/${id}`);
+              }}
+              className="w-full py-3.5 pamphlet-green text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg"
+            >
+              {language === 'hi' ? 'फुल प्रोफाइल खोलें' : 'Open Full Profile'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <Footer />
+    </motion.div>
+  );
+};
+
+export default Home;

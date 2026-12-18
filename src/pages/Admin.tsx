@@ -1,0 +1,1395 @@
+import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useLanguage } from '../context/LanguageContext';
+import {
+  useBusinesses,
+  VALID_CATEGORIES,
+  slugifyBusinessId,
+  getOneYearFromToday,
+} from '../context/BusinessContext';
+import {
+  LayoutDashboard,
+  Store,
+  QrCode,
+  CheckCircle,
+  XCircle,
+  ShieldCheck,
+  AlertCircle,
+  Plus,
+  Edit3,
+  Trash2,
+  Eye,
+  EyeOff,
+  Star,
+  Download,
+  ExternalLink,
+  LogIn,
+  LogOut,
+  Search,
+  UploadCloud,
+  Copy,
+  X,
+  IndianRupee,
+  BadgeCheck,
+} from 'lucide-react';
+import { motion } from 'motion/react';
+import { QRCodeSVG } from 'qrcode.react';
+import { Business, BusinessPlan, PaymentStatus, PLAN_PRICES } from '../types';
+
+const DEFAULT_FORM = {
+  name: '',
+  customId: '',
+  category: 'shops',
+  phone: '7047100343',
+  whatsapp: '7047100343',
+  address: 'Bhilai, CG',
+  timings: '10:00 AM - 9:00 PM',
+  location: 'https://maps.google.com/?q=Bhilai',
+  description: '',
+  descriptionHi: '',
+  offerTitle: 'Smart QR Discount',
+  offerBadge: '-10%',
+  image:
+    'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=800&q=80',
+  plan: 'starter' as BusinessPlan,
+  paymentStatus: 'paid' as PaymentStatus,
+  paymentRef: 'PAID-DIRECT',
+  validUntil: getOneYearFromToday(),
+  isVerified: true,
+  isFeatured: false,
+  isActive: true,
+};
+
+const AdminDashboard: React.FC = () => {
+  const { t, language } = useLanguage();
+  const {
+    user,
+    authReady,
+    isAdmin,
+    adminBusinesses,
+    isCloudInitialized,
+    masterSettings,
+    signInWithGoogle,
+    logout,
+    createBusiness,
+    updateBusiness,
+    deleteBusiness,
+    seedStarterBusinesses,
+    updateMasterSettings,
+  } = useBusinesses();
+
+  const [activeTab, setActiveTab] = useState<'overview' | 'businesses' | 'masterqr'>('overview');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'pending' | 'expired'>('all');
+
+  const [busyAction, setBusyAction] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Add/Edit Modal
+  const [showModal, setShowModal] = useState(false);
+  const [editingBiz, setEditingBiz] = useState<Business | null>(null);
+  const [form, setForm] = useState(DEFAULT_FORM);
+
+  // QR Modal & Delete Confirm Modal
+  const [qrModalBiz, setQrModalBiz] = useState<Business | null>(null);
+  const [confirmDeleteBiz, setConfirmDeleteBiz] = useState<Business | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Master QR & Payment Settings Form
+  const [masterForm, setMasterForm] = useState({
+    masterTitle: masterSettings.masterTitle || '',
+    masterTitleHi: masterSettings.masterTitleHi || '',
+    masterSubtitle: masterSettings.masterSubtitle || '',
+    masterSubtitleHi: masterSettings.masterSubtitleHi || '',
+    upiId: masterSettings.upiId || '7047100343@ybl',
+    paymentPhone: masterSettings.paymentPhone || '7047100343',
+  });
+
+  const notify = (type: 'ok' | 'err', text: string) => {
+    setFeedback({ type, text });
+    setTimeout(() => setFeedback(null), 4500);
+  };
+
+  const filteredList = useMemo(() => {
+    return adminBusinesses.filter((b) => {
+      if (statusFilter === 'paid' && b.paymentStatus !== 'paid') return false;
+      if (statusFilter === 'pending' && b.paymentStatus !== 'pending') return false;
+      if (statusFilter === 'expired' && b.paymentStatus !== 'expired') return false;
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        b.name.toLowerCase().includes(q) ||
+        b.id.toLowerCase().includes(q) ||
+        b.category.toLowerCase().includes(q) ||
+        (b.paymentRef || '').toLowerCase().includes(q) ||
+        (b.address || '').toLowerCase().includes(q)
+      );
+    });
+  }, [adminBusinesses, statusFilter, searchQuery]);
+
+  const activeCount = adminBusinesses.filter((b) => b.isActive).length;
+  const pendingPaymentCount = adminBusinesses.filter((b) => b.paymentStatus === 'pending').length;
+  const paidRevenue = adminBusinesses
+    .filter((b) => b.paymentStatus === 'paid')
+    .reduce((sum, b) => sum + (b.planAmount || PLAN_PRICES[b.plan] || 999), 0);
+
+  const openAddModal = () => {
+    setEditingBiz(null);
+    setForm({
+      ...DEFAULT_FORM,
+      validUntil: getOneYearFromToday(),
+    });
+    setShowModal(true);
+  };
+
+  const openEditModal = (biz: Business) => {
+    setEditingBiz(biz);
+    setForm({
+      name: biz.name,
+      customId: biz.id,
+      category: biz.category,
+      phone: biz.phone,
+      whatsapp: biz.whatsapp,
+      address: biz.address || '',
+      timings: biz.timings || '',
+      location: biz.location || '',
+      description: biz.description || '',
+      descriptionHi: biz.descriptionHi || '',
+      offerTitle: biz.offerTitle || '',
+      offerBadge: biz.offerBadge || '',
+      image: biz.image || '',
+      plan: biz.plan || 'starter',
+      paymentStatus: biz.paymentStatus || 'pending',
+      paymentRef: biz.paymentRef || '',
+      validUntil: biz.validUntil || '',
+      isVerified: biz.isVerified,
+      isFeatured: biz.isFeatured,
+      isActive: biz.isActive,
+    });
+    setShowModal(true);
+  };
+
+  const handleSaveBusiness = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusyAction(true);
+    try {
+      if (editingBiz) {
+        await updateBusiness(
+          editingBiz.id,
+          {
+            name: form.name,
+            category: form.category,
+            phone: form.phone,
+            whatsapp: form.whatsapp,
+            address: form.address,
+            timings: form.timings,
+            location: form.location,
+            description: form.description,
+            descriptionHi: form.descriptionHi,
+            offerTitle: form.offerTitle,
+            offerBadge: form.offerBadge,
+            image: form.image,
+            plan: form.plan,
+            planAmount: PLAN_PRICES[form.plan],
+            paymentStatus: form.paymentStatus,
+            paymentRef: form.paymentRef,
+            validUntil: form.validUntil,
+            isVerified: form.isVerified,
+            isFeatured: form.isFeatured,
+            isActive: form.isActive,
+          },
+          { asAdmin: true }
+        );
+        notify('ok', `Updated "${form.name}". Permanent QR (/business/${editingBiz.id}) stays the same!`);
+      } else {
+        const created = await createBusiness(
+          {
+            customId: form.customId,
+            name: form.name,
+            category: form.category,
+            phone: form.phone,
+            whatsapp: form.whatsapp,
+            address: form.address,
+            timings: form.timings,
+            location: form.location,
+            description: form.description,
+            descriptionHi: form.descriptionHi,
+            offerTitle: form.offerTitle,
+            offerBadge: form.offerBadge,
+            image: form.image,
+            plan: form.plan,
+            paymentStatus: form.paymentStatus,
+            paymentRef: form.paymentRef,
+            validUntil: form.validUntil,
+            isVerified: form.isVerified,
+            isFeatured: form.isFeatured,
+            isActive: form.isActive,
+          },
+          { asAdmin: true }
+        );
+        notify('ok', `Added "${created.name}" with permanent QR (/business/${created.id})!`);
+      }
+      setShowModal(false);
+    } catch (err) {
+      notify('err', err instanceof Error ? err.message : 'Save failed.');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleApproveAndActivate = async (biz: Business) => {
+    try {
+      await updateBusiness(
+        biz.id,
+        {
+          paymentStatus: 'paid',
+          isActive: true,
+          isVerified: true,
+          validUntil: biz.validUntil || getOneYearFromToday(),
+        },
+        { asAdmin: true }
+      );
+      notify('ok', `Payment verified! "${biz.name}" is now LIVE on Master QR.`);
+    } catch (err) {
+      notify('err', err instanceof Error ? err.message : 'Activation failed.');
+    }
+  };
+
+  const handleMarkExpired = async (biz: Business) => {
+    try {
+      await updateBusiness(
+        biz.id,
+        {
+          paymentStatus: 'expired',
+          isActive: false,
+        },
+        { asAdmin: true }
+      );
+      notify('ok', `"${biz.name}" marked expired & removed from public Master QR.`);
+    } catch (err) {
+      notify('err', err instanceof Error ? err.message : 'Update failed.');
+    }
+  };
+
+  const handleToggleField = async (
+    biz: Business,
+    field: 'isActive' | 'isVerified' | 'isFeatured'
+  ) => {
+    try {
+      await updateBusiness(
+        biz.id,
+        { [field]: !biz[field] },
+        { asAdmin: true }
+      );
+      notify('ok', `${biz.name} updated live.`);
+    } catch (err) {
+      notify('err', err instanceof Error ? err.message : 'Update failed.');
+    }
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!confirmDeleteBiz) return;
+    setBusyAction(true);
+    try {
+      await deleteBusiness(confirmDeleteBiz.id);
+      notify('ok', `Removed "${confirmDeleteBiz.name}" from database and Master QR page.`);
+      setConfirmDeleteBiz(null);
+    } catch (err) {
+      notify('err', err instanceof Error ? err.message : 'Delete failed.');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleSeedStarter = async () => {
+    setBusyAction(true);
+    try {
+      await seedStarterBusinesses();
+      notify('ok', 'All 16 starter businesses synced to Firebase cloud database!');
+    } catch (err) {
+      notify('err', err instanceof Error ? err.message : 'Sync failed.');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleSaveMasterSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusyAction(true);
+    try {
+      await updateMasterSettings(masterForm);
+      notify('ok', 'Master QR & UPI Payment settings updated live!');
+    } catch (err) {
+      notify('err', err instanceof Error ? err.message : 'Failed to save settings.');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const downloadSvgAsPng = (selector: string, title: string, filename: string) => {
+    const svg = document.querySelector(selector) as SVGElement;
+    if (!svg) return;
+    const svgData = new XMLSerializer().serializeToString(svg);
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const img = new Image();
+    img.onload = () => {
+      canvas.width = 1200;
+      canvas.height = 1300;
+      if (ctx) {
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 140, 100, 920, 920);
+        ctx.fillStyle = '#001b3b';
+        ctx.font = 'bold 46px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(title.toUpperCase(), 600, 1115);
+        ctx.fillStyle = '#10b981';
+        ctx.font = 'bold 28px Inter, sans-serif';
+        ctx.fillText('PERMANENT SMART QR • SCANBHILAI', 600, 1185);
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      }
+    };
+    img.src =
+      'data:image/svg+xml;base64,' +
+      btoa(unescape(encodeURIComponent(svgData)));
+  };
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="w-10 h-10 border-4 border-brand-green border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!user || !isAdmin) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white rounded-[2.5rem] p-8 md:p-10 shadow-2xl border border-slate-100 text-center">
+          <div className="w-16 h-16 bg-brand-navy text-white rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg">
+            <ShieldCheck className="h-8 w-8 text-brand-green" />
+          </div>
+          <h1 className="text-2xl font-black text-brand-navy uppercase italic tracking-tight mb-2">
+            Admin Control Panel
+          </h1>
+          {!user ? (
+            <>
+              <p className="text-sm text-slate-500 font-medium mb-6 leading-relaxed">
+                {language === 'hi'
+                  ? 'पेमेंट वेरिफिकेशन, पेड बिजनेस एक्टिवेशन और मास्टर QR मैनेज करने के लिए अपने एडमिन Google अकाउंट से लॉगिन करें।'
+                  : 'Sign in with your authorized Admin Google account (scanbhilai@gmail.com) to verify payments, activate paid QR profiles, and manage the Master QR.'}
+              </p>
+              <button
+                onClick={signInWithGoogle}
+                className="w-full py-4 pamphlet-green text-white rounded-2xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 shadow-xl"
+              >
+                <LogIn className="h-4 w-4" /> Sign In with Google
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-amber-700 bg-amber-50 p-4 rounded-2xl font-bold mb-6">
+                Signed in as <span className="underline">{user.email}</span>, which does not have Admin privileges. Please sign in with{' '}
+                <span className="font-black">scanbhilai@gmail.com</span>.
+              </p>
+              <button
+                onClick={logout}
+                className="w-full py-4 bg-brand-navy text-white rounded-2xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2"
+              >
+                <LogOut className="h-4 w-4" /> Sign Out & Switch Account
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
+      {/* Sidebar */}
+      <aside className="w-full md:w-64 bg-white border-r border-slate-200 p-6 flex flex-col">
+        <div className="flex items-center gap-3 mb-8">
+          <div className="w-9 h-9 bg-brand-navy rounded-xl flex items-center justify-center text-white">
+            <LayoutDashboard className="h-5 w-5 text-brand-green" />
+          </div>
+          <div>
+            <h1 className="font-black text-brand-navy text-lg tracking-tighter uppercase italic leading-none">
+              Smart QR
+            </h1>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+              Paid Admin Panel
+            </p>
+          </div>
+        </div>
+
+        <nav className="space-y-1.5 flex-1">
+          {[
+            { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
+            { id: 'businesses', label: `Businesses (${adminBusinesses.length})`, icon: <Store className="h-4 w-4" /> },
+            { id: 'masterqr', label: 'Master QR & UPI', icon: <QrCode className="h-4 w-4" /> },
+          ].map((item) => (
+            <button
+              key={item.id}
+              onClick={() => {
+                setActiveTab(item.id as 'overview' | 'businesses' | 'masterqr');
+                if (item.id === 'masterqr') {
+                  setMasterForm({
+                    masterTitle: masterSettings.masterTitle || '',
+                    masterTitleHi: masterSettings.masterTitleHi || '',
+                    masterSubtitle: masterSettings.masterSubtitle || '',
+                    masterSubtitleHi: masterSettings.masterSubtitleHi || '',
+                    upiId: masterSettings.upiId || '7047100343@ybl',
+                    paymentPhone: masterSettings.paymentPhone || '7047100343',
+                  });
+                }
+              }}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                activeTab === item.id
+                  ? 'bg-brand-navy text-white shadow-lg shadow-brand-navy/20'
+                  : 'text-slate-500 hover:bg-slate-50'
+              }`}
+            >
+              {item.icon}
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="mt-6 pt-6 border-t border-slate-100 space-y-3">
+          <p className="text-[10px] font-bold text-slate-400 truncate">
+            {user.email}
+          </p>
+          <button
+            onClick={logout}
+            className="w-full py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2"
+          >
+            <LogOut className="h-3.5 w-3.5" /> Sign Out
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 p-4 md:p-8 max-w-6xl">
+        {feedback && (
+          <div
+            className={`mb-6 px-5 py-4 rounded-2xl text-sm font-bold flex items-center justify-between shadow-sm border ${
+              feedback.type === 'ok'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-red-50 border-red-200 text-red-800'
+            }`}
+          >
+            <span>{feedback.text}</span>
+            <button onClick={() => setFeedback(null)}>
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {!isCloudInitialized && (
+          <div className="mb-8 bg-brand-navy text-white rounded-3xl p-6 md:p-8 shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
+            <div>
+              <span className="inline-block bg-brand-green px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-2">
+                First-Time Cloud Setup
+              </span>
+              <h3 className="text-xl font-black uppercase italic">
+                Import 16 Starter Businesses to Live Database
+              </h3>
+              <p className="text-xs text-white/75 mt-1 max-w-xl">
+                Abhi aapka database naya hai. Niche button par click karke sabhi 16 Bhilai-Durg businesses ko Firebase mein save karein taaki aap unke plans, payment aur QR profiles control kar sakein.
+              </p>
+            </div>
+            <button
+              onClick={handleSeedStarter}
+              disabled={busyAction}
+              className="px-6 py-4 bg-brand-green text-white rounded-2xl font-black text-xs uppercase tracking-widest flex items-center gap-2 shadow-lg whitespace-nowrap disabled:opacity-60"
+            >
+              <UploadCloud className="h-4 w-4" />
+              {busyAction ? 'Importing...' : 'Sync Starter Businesses'}
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'overview' && (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+              <div>
+                <h2 className="text-2xl font-black text-brand-navy uppercase italic">
+                  Paid Network Overview
+                </h2>
+                <p className="text-slate-500 text-sm font-bold">
+                  Approve payments before businesses go live on the Master QR Directory.
+                </p>
+              </div>
+              <button
+                onClick={openAddModal}
+                className="pamphlet-green text-white px-5 py-3 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 shadow-lg"
+              >
+                <Plus className="h-4 w-4" /> Add Paid Business
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+              {[
+                { label: 'Total Paid Revenue', value: `₹${paidRevenue.toLocaleString('en-IN')}`, icon: <IndianRupee className="h-5 w-5" />, color: 'bg-emerald-600' },
+                { label: 'Live on Master QR', value: activeCount, icon: <QrCode className="h-5 w-5" />, color: 'bg-blue-600' },
+                { label: 'Pending Payments', value: pendingPaymentCount, icon: <AlertCircle className="h-5 w-5" />, color: 'bg-amber-500' },
+                { label: 'Total Profiles', value: adminBusinesses.length, icon: <Store className="h-5 w-5" />, color: 'bg-brand-navy' },
+              ].map((stat, i) => (
+                <div
+                  key={i}
+                  className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4"
+                >
+                  <div
+                    className={`w-12 h-12 ${stat.color} text-white rounded-xl flex items-center justify-center shadow-lg`}
+                  >
+                    {stat.icon}
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">
+                      {stat.label}
+                    </p>
+                    <p className="text-2xl font-black text-brand-navy tracking-tighter">
+                      {stat.value}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="bg-white rounded-3xl border border-slate-100 shadow-xl overflow-hidden">
+              <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+                <h3 className="font-black text-brand-navy uppercase italic">
+                  Recent Listings & Payment Status
+                </h3>
+                <button
+                  onClick={() => setActiveTab('businesses')}
+                  className="text-brand-green text-xs font-black uppercase tracking-widest hover:underline"
+                >
+                  Manage All →
+                </button>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="bg-slate-50">
+                      <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                        Business & Plan
+                      </th>
+                      <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                        Payment & QR Status
+                      </th>
+                      <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest text-right">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50">
+                    {adminBusinesses.slice(0, 8).map((biz) => (
+                      <tr key={biz.id} className="hover:bg-slate-50/50">
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={biz.image}
+                              alt=""
+                              className="w-10 h-10 rounded-xl object-cover"
+                              referrerPolicy="no-referrer"
+                            />
+                            <div>
+                              <p className="text-sm font-black text-brand-navy leading-none mb-1">
+                                {biz.name}
+                              </p>
+                              <p className="text-[10px] text-slate-500 font-bold uppercase">
+                                {biz.plan} (₹{biz.planAmount || PLAN_PRICES[biz.plan]}) • /business/{biz.id}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          {biz.paymentStatus === 'paid' && biz.isActive ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full text-[10px] font-black uppercase">
+                              <CheckCircle className="h-3 w-3" /> Paid & Live
+                            </span>
+                          ) : biz.paymentStatus === 'expired' ? (
+                            <span className="inline-flex items-center gap-1 text-red-700 bg-red-50 px-2.5 py-1 rounded-full text-[10px] font-black uppercase">
+                              <XCircle className="h-3 w-3" /> Expired
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full text-[10px] font-black uppercase">
+                              <AlertCircle className="h-3 w-3" /> Payment Pending
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 text-right space-x-2">
+                          {biz.paymentStatus !== 'paid' && (
+                            <button
+                              onClick={() => handleApproveAndActivate(biz)}
+                              className="px-3 py-1.5 bg-brand-green text-white rounded-lg text-[10px] font-black uppercase"
+                            >
+                              Verify & Activate
+                            </button>
+                          )}
+                          <button
+                            onClick={() => setQrModalBiz(biz)}
+                            className="p-2 text-brand-green hover:bg-emerald-50 rounded-lg"
+                            title="View Permanent QR"
+                          >
+                            <QrCode className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={() => openEditModal(biz)}
+                            className="p-2 text-brand-navy hover:bg-slate-100 rounded-lg"
+                            title="Edit Business"
+                          >
+                            <Edit3 className="h-4 w-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {adminBusinesses.length === 0 && (
+                      <tr>
+                        <td colSpan={3} className="px-6 py-10 text-center text-sm text-slate-400 font-bold">
+                          No cloud businesses yet. Click "Sync Starter Businesses" or "Add Paid Business".
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {activeTab === 'businesses' && (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
+              <div>
+                <h2 className="text-2xl font-black text-brand-navy uppercase italic">
+                  Manage Paid QR Businesses
+                </h2>
+                <p className="text-xs font-bold text-slate-500">
+                  Verify UPI payments, activate permanent QR codes, edit details, or expire/delete unpaid accounts.
+                </p>
+              </div>
+              <button
+                onClick={openAddModal}
+                className="pamphlet-green text-white px-5 py-3 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 shadow-lg"
+              >
+                <Plus className="h-4 w-4" /> Add Paid Business
+              </button>
+            </div>
+
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 mb-6 flex flex-col sm:flex-row gap-3">
+              <div className="flex-1 flex items-center gap-2 bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200">
+                <Search className="h-4 w-4 text-slate-400" />
+                <input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search by business name, UTR payment ref, or ID..."
+                  className="w-full bg-transparent text-sm font-bold focus:outline-none"
+                />
+              </div>
+              <div className="flex gap-2">
+                {(['all', 'paid', 'pending', 'expired'] as const).map((f) => (
+                  <button
+                    key={f}
+                    onClick={() => setStatusFilter(f)}
+                    className={`px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest ${
+                      statusFilter === f
+                        ? 'bg-brand-navy text-white'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              {filteredList.map((biz) => (
+                <div
+                  key={biz.id}
+                  className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                >
+                  <div className="flex items-start gap-4">
+                    <img
+                      src={biz.image}
+                      alt={biz.name}
+                      className="w-16 h-16 rounded-2xl object-cover flex-shrink-0"
+                      referrerPolicy="no-referrer"
+                    />
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="font-black text-brand-navy text-base uppercase">
+                          {biz.name}
+                        </h4>
+                        <span className="px-2 py-0.5 bg-brand-navy text-white rounded text-[10px] font-black uppercase">
+                          {biz.plan} ₹{biz.planAmount || PLAN_PRICES[biz.plan]}
+                        </span>
+                        {biz.paymentStatus === 'paid' && biz.isActive ? (
+                          <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded text-[10px] font-black uppercase">
+                            Paid & Live
+                          </span>
+                        ) : biz.paymentStatus === 'expired' ? (
+                          <span className="px-2 py-0.5 bg-red-50 text-red-700 rounded text-[10px] font-black uppercase">
+                            Expired / Paused
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 bg-amber-50 text-amber-700 rounded text-[10px] font-black uppercase">
+                            Payment Pending
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs font-bold text-slate-500 mt-1">
+                        Permanent URL: <span className="text-brand-green">/business/{biz.id}</span> •{' '}
+                        {biz.phone}
+                      </p>
+                      <p className="text-[11px] text-slate-400 font-bold mt-0.5">
+                        Ref/UTR: <span className="text-slate-600">{biz.paymentRef || 'None'}</span> • Valid Until:{' '}
+                        <span className="text-slate-600">{biz.validUntil || 'Not activated'}</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {biz.paymentStatus !== 'paid' || !biz.isActive ? (
+                      <button
+                        onClick={() => handleApproveAndActivate(biz)}
+                        className="px-3 py-2 bg-brand-green text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow"
+                      >
+                        <BadgeCheck className="h-3.5 w-3.5" /> Verify & Activate
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleMarkExpired(biz)}
+                        className="px-3 py-2 bg-amber-50 text-amber-700 border border-amber-200 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5"
+                      >
+                        <EyeOff className="h-3.5 w-3.5" /> Expire / Pause
+                      </button>
+                    )}
+
+                    <button
+                      onClick={() => handleToggleField(biz, 'isActive')}
+                      className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 border ${
+                        biz.isActive
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-slate-50 text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      {biz.isActive ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                      {biz.isActive ? 'Visible' : 'Hidden'}
+                    </button>
+
+                    <button
+                      onClick={() => handleToggleField(biz, 'isFeatured')}
+                      className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 border ${
+                        biz.isFeatured
+                          ? 'bg-amber-50 text-amber-700 border-amber-200'
+                          : 'bg-slate-50 text-slate-500 border-slate-200'
+                      }`}
+                    >
+                      <Star className="h-3.5 w-3.5" /> Featured
+                    </button>
+
+                    <button
+                      onClick={() => setQrModalBiz(biz)}
+                      className="px-3 py-2 bg-brand-navy text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5"
+                    >
+                      <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
+                    </button>
+
+                    <button
+                      onClick={() => openEditModal(biz)}
+                      className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-brand-navy rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" /> Edit
+                    </button>
+
+                    <button
+                      onClick={() => setConfirmDeleteBiz(biz)}
+                      className="p-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl"
+                      title="Delete Business"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
+        {activeTab === 'masterqr' && (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
+            <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-lg flex flex-col md:flex-row items-center gap-8">
+              <div className="admin-master-qr p-6 bg-slate-50 rounded-3xl ring-4 ring-emerald-50 text-center">
+                <QRCodeSVG
+                  value={`${window.location.origin}/`}
+                  size={200}
+                  level="H"
+                />
+                <p className="text-[10px] font-black uppercase tracking-widest text-brand-green mt-3">
+                  Permanent Master QR
+                </p>
+              </div>
+              <div className="flex-1 space-y-4">
+                <h2 className="text-2xl font-black text-brand-navy uppercase italic">
+                  Master QR & Payment Collection
+                </h2>
+                <p className="text-sm text-slate-600 font-medium leading-relaxed">
+                  Yeh aapka <strong>Permanent Master QR Code</strong> hai ({window.location.origin}/). Ismein abhi <strong>{activeCount}</strong> paid active businesses dikh rahe hain. Niche apni UPI ID aur Payment WhatsApp number set karein taaki naye businesses registration par aapko seedha pay kar sakein.
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    onClick={() =>
+                      downloadSvgAsPng(
+                        '.admin-master-qr svg',
+                        'SCANBHILAI MASTER QR NETWORK',
+                        'ScanBhilai-Master-QR.png'
+                      )
+                    }
+                    className="pamphlet-green text-white px-5 py-3 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 shadow-lg"
+                  >
+                    <Download className="h-4 w-4" /> Download Master QR PNG
+                  </button>
+                  <Link
+                    to="/"
+                    className="bg-brand-navy text-white px-5 py-3 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2"
+                  >
+                    <ExternalLink className="h-4 w-4" /> Open Master QR Page
+                  </Link>
+                </div>
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleSaveMasterSettings}
+              className="bg-white rounded-3xl p-8 border border-slate-200 shadow-lg space-y-5"
+            >
+              <h3 className="text-lg font-black text-brand-navy uppercase italic">
+                UPI Payment & Master QR Headlines
+              </h3>
+              <div className="grid sm:grid-cols-2 gap-4 bg-emerald-50/50 p-4 rounded-2xl border border-emerald-100">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-brand-navy tracking-widest">
+                    Your UPI ID (For Business Payments)
+                  </label>
+                  <input
+                    required
+                    value={masterForm.upiId}
+                    onChange={(e) =>
+                      setMasterForm({ ...masterForm, upiId: e.target.value })
+                    }
+                    placeholder="yourname@okaxis or 7047100343@ybl"
+                    className="w-full mt-1 px-4 py-3 bg-white border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-brand-navy tracking-widest">
+                    Payment WhatsApp / Phone Number
+                  </label>
+                  <input
+                    required
+                    value={masterForm.paymentPhone}
+                    onChange={(e) =>
+                      setMasterForm({ ...masterForm, paymentPhone: e.target.value })
+                    }
+                    placeholder="7047100343"
+                    className="w-full mt-1 px-4 py-3 bg-white border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Master QR Title (English)
+                  </label>
+                  <input
+                    value={masterForm.masterTitle}
+                    onChange={(e) =>
+                      setMasterForm({ ...masterForm, masterTitle: e.target.value })
+                    }
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Master QR Title (Hindi)
+                  </label>
+                  <input
+                    value={masterForm.masterTitleHi}
+                    onChange={(e) =>
+                      setMasterForm({ ...masterForm, masterTitleHi: e.target.value })
+                    }
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Master QR Description (English)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={masterForm.masterSubtitle}
+                    onChange={(e) =>
+                      setMasterForm({ ...masterForm, masterSubtitle: e.target.value })
+                    }
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Master QR Description (Hindi)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={masterForm.masterSubtitleHi}
+                    onChange={(e) =>
+                      setMasterForm({ ...masterForm, masterSubtitleHi: e.target.value })
+                    }
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                disabled={busyAction}
+                className="px-6 py-3.5 bg-brand-navy text-white rounded-xl font-black text-xs uppercase tracking-widest shadow-lg"
+              >
+                {busyAction ? 'Saving...' : 'Save Payment & Master QR Settings'}
+              </button>
+            </form>
+          </motion.div>
+        )}
+      </main>
+
+      {/* Add / Edit Business Modal */}
+      {showModal && (
+        <div className="fixed inset-0 z-[2000] bg-brand-navy/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 md:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-xl font-black text-brand-navy uppercase italic">
+                  {editingBiz ? `Edit: ${editingBiz.name}` : 'Add Paid Permanent QR Business'}
+                </h3>
+                <p className="text-xs font-bold text-brand-green mt-1">
+                  {editingBiz
+                    ? `Permanent QR ID: /business/${editingBiz.id} (Cannot break old printed QR)`
+                    : `Preview QR URL: /business/${slugifyBusinessId(form.name, form.customId)}`}
+                </p>
+              </div>
+              <button
+                onClick={() => setShowModal(false)}
+                className="p-2 rounded-full hover:bg-slate-100 text-slate-400"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveBusiness} className="space-y-4">
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Business Name *
+                  </label>
+                  <input
+                    required
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+                {!editingBiz ? (
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                      Permanent QR Slug (optional)
+                    </label>
+                    <input
+                      value={form.customId}
+                      onChange={(e) => setForm({ ...form, customId: e.target.value })}
+                      placeholder="auto-from-name"
+                      className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                      Permanent QR ID (Locked)
+                    </label>
+                    <input
+                      disabled
+                      value={editingBiz.id}
+                      className="w-full mt-1 px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl font-bold text-sm text-slate-500"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Plan & Payment Controls */}
+              <div className="grid sm:grid-cols-4 gap-3 bg-emerald-50/60 p-4 rounded-2xl border border-emerald-100">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-brand-navy tracking-widest">
+                    Paid Plan
+                  </label>
+                  <select
+                    value={form.plan}
+                    onChange={(e) =>
+                      setForm({ ...form, plan: e.target.value as BusinessPlan })
+                    }
+                    className="w-full mt-1 px-3 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-xs"
+                  >
+                    <option value="starter">Starter (₹999)</option>
+                    <option value="premium">Premium (₹2499)</option>
+                    <option value="vip">VIP (₹4999)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-brand-navy tracking-widest">
+                    Payment Status
+                  </label>
+                  <select
+                    value={form.paymentStatus}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        paymentStatus: e.target.value as PaymentStatus,
+                      })
+                    }
+                    className="w-full mt-1 px-3 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-xs"
+                  >
+                    <option value="paid">Paid</option>
+                    <option value="pending">Pending</option>
+                    <option value="expired">Expired</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-brand-navy tracking-widest">
+                    UTR / Payment Ref
+                  </label>
+                  <input
+                    value={form.paymentRef}
+                    onChange={(e) =>
+                      setForm({ ...form, paymentRef: e.target.value })
+                    }
+                    placeholder="UTR / Cash"
+                    className="w-full mt-1 px-3 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-brand-navy tracking-widest">
+                    Valid Until
+                  </label>
+                  <input
+                    type="date"
+                    value={form.validUntil}
+                    onChange={(e) =>
+                      setForm({ ...form, validUntil: e.target.value })
+                    }
+                    className="w-full mt-1 px-3 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Category
+                  </label>
+                  <select
+                    value={form.category}
+                    onChange={(e) => setForm({ ...form, category: e.target.value })}
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  >
+                    {VALID_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {t.categories[cat as keyof typeof t.categories] || cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Timings
+                  </label>
+                  <input
+                    value={form.timings}
+                    onChange={(e) => setForm({ ...form, timings: e.target.value })}
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Phone *
+                  </label>
+                  <input
+                    required
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    WhatsApp *
+                  </label>
+                  <input
+                    required
+                    value={form.whatsapp}
+                    onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                  Address
+                </label>
+                <input
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                />
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Offer Title
+                  </label>
+                  <input
+                    value={form.offerTitle}
+                    onChange={(e) => setForm({ ...form, offerTitle: e.target.value })}
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Offer Badge
+                  </label>
+                  <input
+                    value={form.offerBadge}
+                    onChange={(e) => setForm({ ...form, offerBadge: e.target.value })}
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                  Google Maps URL
+                </label>
+                <input
+                  value={form.location}
+                  onChange={(e) => setForm({ ...form, location: e.target.value })}
+                  className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                  Cover Image URL
+                </label>
+                <input
+                  value={form.image}
+                  onChange={(e) => setForm({ ...form, image: e.target.value })}
+                  className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                  Description (English)
+                </label>
+                <textarea
+                  rows={2}
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                  Description (Hindi)
+                </label>
+                <textarea
+                  rows={2}
+                  value={form.descriptionHi}
+                  onChange={(e) =>
+                    setForm({ ...form, descriptionHi: e.target.value })
+                  }
+                  className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-6 pt-2">
+                <label className="flex items-center gap-2 text-xs font-black text-brand-navy cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.isActive}
+                    onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+                  />
+                  Show on Master QR Page
+                </label>
+                <label className="flex items-center gap-2 text-xs font-black text-brand-navy cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.isVerified}
+                    onChange={(e) =>
+                      setForm({ ...form, isVerified: e.target.checked })
+                    }
+                  />
+                  Verified Badge
+                </label>
+                <label className="flex items-center gap-2 text-xs font-black text-brand-navy cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.isFeatured}
+                    onChange={(e) =>
+                      setForm({ ...form, isFeatured: e.target.checked })
+                    }
+                  />
+                  Featured Highlight
+                </label>
+              </div>
+
+              <div className="flex gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="flex-1 py-3.5 bg-slate-100 text-slate-600 rounded-xl font-black text-xs uppercase tracking-widest"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={busyAction}
+                  className="flex-1 py-3.5 pamphlet-green text-white rounded-xl font-black text-xs uppercase tracking-widest shadow-lg"
+                >
+                  {busyAction ? 'Saving...' : editingBiz ? 'Update Live Profile' : 'Create Permanent QR'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Individual Business QR Modal */}
+      {qrModalBiz && (
+        <div
+          className="fixed inset-0 z-[2000] bg-brand-navy/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setQrModalBiz(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-sm w-full p-8 text-center shadow-2xl relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setQrModalBiz(null)}
+              className="absolute top-4 right-4 p-2 rounded-full hover:bg-slate-100 text-slate-400"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <span className="inline-block bg-emerald-50 text-brand-green px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-3">
+              Permanent Business QR
+            </span>
+            <h4 className="font-black text-xl text-brand-navy uppercase tracking-tight mb-4">
+              {qrModalBiz.name}
+            </h4>
+            <div className="admin-biz-qr inline-block p-5 bg-slate-50 rounded-3xl ring-4 ring-slate-100 mb-4">
+              <QRCodeSVG
+                value={`${window.location.origin}/business/${qrModalBiz.id}`}
+                size={190}
+                level="H"
+              />
+            </div>
+            <button
+              onClick={() => {
+                const url = `${window.location.origin}/business/${qrModalBiz.id}`;
+                navigator.clipboard.writeText(url).then(() => {
+                  setCopiedId(qrModalBiz.id);
+                  setTimeout(() => setCopiedId(null), 2000);
+                });
+              }}
+              className="w-full py-2.5 px-3 bg-slate-100 rounded-xl text-[10px] font-bold text-slate-600 flex items-center justify-center gap-2 mb-4"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              {copiedId === qrModalBiz.id
+                ? 'Copied Permanent Link!'
+                : `/business/${qrModalBiz.id}`}
+            </button>
+            <div className="flex gap-2">
+              <button
+                onClick={() =>
+                  downloadSvgAsPng(
+                    '.admin-biz-qr svg',
+                    qrModalBiz.name,
+                    `${qrModalBiz.id}-Permanent-QR.png`
+                  )
+                }
+                className="flex-1 py-3 pamphlet-green text-white rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-1.5"
+              >
+                <Download className="h-4 w-4" /> PNG
+              </button>
+              <Link
+                to={`/business/${qrModalBiz.id}`}
+                className="flex-1 py-3 bg-brand-navy text-white rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-1.5"
+              >
+                <ExternalLink className="h-4 w-4" /> Open
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {confirmDeleteBiz && (
+        <div
+          className="fixed inset-0 z-[2000] bg-brand-navy/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setConfirmDeleteBiz(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-sm w-full p-8 text-center shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h4 className="font-black text-lg text-brand-navy uppercase mb-2">
+              Delete Business?
+            </h4>
+            <p className="text-xs text-slate-500 font-bold mb-6">
+              Are you sure you want to delete <strong>{confirmDeleteBiz.name}</strong>? This removes it from the Master QR page and database.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setConfirmDeleteBiz(null)}
+                className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-black text-xs uppercase"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteConfirm}
+                disabled={busyAction}
+                className="flex-1 py-3 bg-red-600 text-white rounded-xl font-black text-xs uppercase"
+              >
+                {busyAction ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default AdminDashboard;

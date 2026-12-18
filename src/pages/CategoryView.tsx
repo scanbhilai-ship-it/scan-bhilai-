@@ -1,0 +1,161 @@
+import React from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import Footer from '../components/Footer';
+import { useLanguage } from '../context/LanguageContext';
+import { useBusinesses } from '../context/BusinessContext';
+import {
+  ArrowLeft,
+  Star,
+  Phone,
+  MessageCircle,
+  ShieldCheck,
+  Search,
+  MapPin,
+} from 'lucide-react';
+import { motion } from 'motion/react';
+
+const CategoryView: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const { t, language } = useLanguage();
+  const { businesses } = useBusinesses();
+  const navigate = useNavigate();
+
+  const list = businesses.filter(
+    (b) => b.category === id && b.isActive !== false
+  );
+  const categoryName = t.categories[id as keyof typeof t.categories] || id;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="flex flex-col min-h-screen"
+    >
+      <main className="flex-1 bg-[#f8fafc] py-12 px-4">
+        <div className="max-w-7xl mx-auto">
+          <div className="flex items-center gap-6 mb-12">
+            <button
+              onClick={() => navigate('/')}
+              className="h-12 w-12 bg-white shadow-xl border border-slate-100 text-brand-navy rounded-full flex items-center justify-center hover:bg-slate-50 transition-all hover:scale-110 active:scale-95"
+            >
+              <ArrowLeft className="h-6 w-6" />
+            </button>
+            <div className="flex flex-col">
+              <span className="text-[10px] font-black text-brand-green uppercase tracking-[0.2em] mb-1">
+                Browsing Category
+              </span>
+              <h2 className="text-4xl font-black text-brand-navy uppercase tracking-tighter italic">
+                {categoryName}
+              </h2>
+            </div>
+          </div>
+
+          {list.length > 0 ? (
+            <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+              {list.map((bus) => (
+                <div
+                  key={bus.id}
+                  onClick={() => navigate(`/business/${bus.id}`)}
+                  className="group cursor-pointer"
+                >
+                  <motion.div
+                    layout
+                    className="bg-white rounded-[2.5rem] overflow-hidden shadow-sm border border-slate-200 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 relative flex flex-col h-full"
+                  >
+                    <div className="relative h-56">
+                      <img
+                        src={bus.image}
+                        alt={bus.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        referrerPolicy="no-referrer"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+
+                      <div className="absolute top-4 left-4 flex flex-col gap-2">
+                        {bus.isVerified && (
+                          <div className="bg-brand-green text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-widest">
+                            <ShieldCheck className="h-3 w-3" /> {t.verified}
+                          </div>
+                        )}
+                        {bus.plan === 'vip' && (
+                          <div className="vip-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
+                            VIP
+                          </div>
+                        )}
+                        {bus.plan === 'premium' && (
+                          <div className="premium-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
+                            PREMIUM
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="p-6 flex-1 flex flex-col">
+                      <div className="flex justify-between items-start mb-2">
+                        <h4 className="font-black text-xl text-brand-navy uppercase tracking-tighter leading-none">
+                          {bus.name}
+                        </h4>
+                        <div className="flex items-center gap-1 bg-brand-gold/10 text-brand-gold px-2 py-1 rounded-lg text-xs font-black">
+                          <Star className="h-3 w-3 fill-brand-gold" />{' '}
+                          {bus.rating}
+                        </div>
+                      </div>
+                      {bus.address && (
+                        <p className="text-[11px] font-bold text-slate-400 flex items-center gap-1 mb-2">
+                          <MapPin className="h-3 w-3 text-brand-green" />{' '}
+                          {bus.address}
+                        </p>
+                      )}
+                      <p className="text-sm text-slate-500 font-medium line-clamp-2 mb-6">
+                        {language === 'hi'
+                          ? bus.descriptionHi || bus.description
+                          : bus.description}
+                      </p>
+
+                      <div className="mt-auto flex items-center gap-3 pt-6 border-t border-slate-50">
+                        <a
+                          href={`tel:${bus.phone}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-navy text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-navy/90 hover:scale-105 active:scale-95"
+                        >
+                          <Phone className="h-3 w-3" /> {t.call}
+                        </a>
+                        <a
+                          href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 hover:scale-105 active:scale-95 shadow-lg shadow-emerald-900/10"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" /> {t.whatsapp}
+                        </a>
+                      </div>
+                    </div>
+                  </motion.div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-white rounded-3xl p-12 text-center border border-dashed border-slate-200">
+              <div className="w-16 h-16 bg-slate-50 text-slate-300 rounded-full flex items-center justify-center mx-auto mb-4">
+                <Search className="h-8 w-8" />
+              </div>
+              <p className="text-slate-500 font-medium">{t.noBusinesses}</p>
+              <Link
+                to="/register"
+                className="mt-4 inline-block text-emerald-600 font-bold hover:underline"
+              >
+                {t.addYourBusiness}
+              </Link>
+            </div>
+          )}
+        </div>
+      </main>
+
+      <Footer />
+    </motion.div>
+  );
+};
+
+export default CategoryView;
