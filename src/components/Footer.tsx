@@ -30,7 +30,7 @@ const Footer: React.FC = () => {
               </a>
               <Link to="/" className="flex items-center gap-2 bg-white/10 backdrop-blur-md text-white px-5 py-3 rounded-xl font-black border border-white/20 hover:bg-white/20 transition-all text-xs uppercase tracking-widest">
                 <Globe className="h-4 w-4" />
-                www.scanbhilai.in
+                www.scan-bhilai.vercel.app
               </Link>
             </div>
           </div>
@@ -78,7 +78,7 @@ const Footer: React.FC = () => {
             <span className="font-black text-brand-navy tracking-tight text-[10px] uppercase">SMART QR BUSINESS NETWORK</span>
             <div className="ml-2 h-3 w-[1px] bg-slate-200 hidden md:block" />
             <Link to="/" className="text-[10px] font-bold text-brand-green hover:underline hidden md:block">
-              www.scanbhilai.in
+              www.scan-bhilai.vercel.app
             </Link>
           </div>
           <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
