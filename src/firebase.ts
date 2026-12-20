@@ -16,7 +16,7 @@ function createFirestoreInstance(): Firestore {
     return initializeFirestore(
       app,
       {
-        experimentalForceLongPolling: true,
+        experimentalAutoDetectLongPolling: true,
         ignoreUndefinedProperties: true,
       },
       firebaseConfig.firestoreDatabaseId
@@ -93,7 +93,11 @@ export function handleFirestoreError(
 }
 
 async function testConnection() {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  if (
+    typeof window !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    navigator.onLine === false
+  ) {
     await new Promise<void>((resolve) => {
       const onOnline = () => {
         window.removeEventListener('online', onOnline);
@@ -103,18 +107,23 @@ async function testConnection() {
     });
   }
 
-  const delays = [2000, 4000];
+  const delays = [2000, 5000, 10000];
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
       await getDocFromServer(doc(db, 'test', 'connection'));
       return;
     } catch (error) {
-      const isOffline =
-        error instanceof Error &&
-        error.message.includes('the client is offline');
-      if (!isOffline) {
+      const code = (error as { code?: string })?.code;
+      const msg = error instanceof Error ? error.message : String(error);
+      const isTransientOffline =
+        code === 'unavailable' ||
+        msg.toLowerCase().includes('the client is offline');
+
+      if (!isTransientOffline) {
+        // e.g. permission-denied confirms Cloud Firestore backend is reachable.
         return;
       }
+
       if (attempt < delays.length) {
         await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
       } else if (typeof navigator === 'undefined' || navigator.onLine !== false) {

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -32,11 +32,37 @@ import {
   X,
   IndianRupee,
   BadgeCheck,
+  MessageCircle,
+  Clock,
+  AlertTriangle,
+  Crown,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Business, BusinessPlan, PaymentStatus, PLAN_PRICES } from '../types';
+import {
+  Business,
+  BusinessPlan,
+  BusinessStats,
+  BillingCycle,
+  StoredBillingCycle,
+  BILLING_CYCLE_DAYS,
+  PaymentStatus,
+  PLAN_PRICES,
+  PLAN_CYCLE_PRICES,
+  getCycleFromAmount,
+  getCycleShortLabel,
+} from '../types';
 import { getPublicSiteOrigin } from '../utils/siteUrl';
+import {
+  buildAdminWhatsAppMessage,
+  buildWhatsAppLink,
+  daysRemaining,
+  isBusinessExpired,
+  isBusinessExpiringSoon,
+  parseGalleryTextarea,
+} from '../utils/planFeatures';
+import { fetchAllBusinessStats } from '../utils/leadTracker';
+import { downloadPromoPoster } from '../utils/promoPoster';
 
 const DEFAULT_FORM = {
   name: '',
@@ -54,12 +80,18 @@ const DEFAULT_FORM = {
   image:
     'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=800&q=80',
   plan: 'starter' as BusinessPlan,
+  billingCycle: '3m' as BillingCycle,
   paymentStatus: 'paid' as PaymentStatus,
   paymentRef: 'PAID-DIRECT',
-  validUntil: getOneYearFromToday(),
+  validUntil: getDaysFromToday(90),
   isVerified: true,
   isFeatured: false,
   isActive: true,
+  videoUrl: '',
+  instagramUrl: '',
+  facebookUrl: '',
+  youtubeUrl: '',
+  bannerUrl: '',
 };
 
 const AdminDashboard: React.FC = () => {
@@ -82,20 +114,31 @@ const AdminDashboard: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<'overview' | 'businesses' | 'masterqr'>('overview');
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'free' | 'pending' | 'expired'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'free' | 'pending' | 'expiring' | 'expired'>('all');
 
   const [busyAction, setBusyAction] = useState(false);
+  const [posterBusy, setPosterBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [statsMap, setStatsMap] = useState<Record<string, BusinessStats>>({});
 
   // Add/Edit Modal
   const [showModal, setShowModal] = useState(false);
   const [editingBiz, setEditingBiz] = useState<Business | null>(null);
   const [form, setForm] = useState(DEFAULT_FORM);
+  const [galleryText, setGalleryText] = useState('');
 
   // QR Modal & Delete Confirm Modal
   const [qrModalBiz, setQrModalBiz] = useState<Business | null>(null);
   const [confirmDeleteBiz, setConfirmDeleteBiz] = useState<Business | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authReady || !isAdmin) {
+      setStatsMap({});
+      return;
+    }
+    fetchAllBusinessStats().then(setStatsMap);
+  }, [authReady, isAdmin, adminBusinesses.length]);
 
   // Master QR & Payment Settings Form
   const [masterForm, setMasterForm] = useState({
@@ -114,10 +157,13 @@ const AdminDashboard: React.FC = () => {
 
   const filteredList = useMemo(() => {
     return adminBusinesses.filter((b) => {
-      if (statusFilter === 'paid' && (b.paymentStatus !== 'paid' || b.plan === 'free')) return false;
+      const expired = b.paymentStatus === 'expired' || isBusinessExpired(b.validUntil);
+      const expiringSoon = b.paymentStatus === 'paid' && isBusinessExpiringSoon(b.validUntil, 7);
+      if (statusFilter === 'paid' && (b.paymentStatus !== 'paid' || b.plan === 'free' || expired)) return false;
       if (statusFilter === 'free' && b.plan !== 'free') return false;
       if (statusFilter === 'pending' && b.paymentStatus !== 'pending') return false;
-      if (statusFilter === 'expired' && b.paymentStatus !== 'expired') return false;
+      if (statusFilter === 'expiring' && !expiringSoon) return false;
+      if (statusFilter === 'expired' && !expired) return false;
       const q = searchQuery.trim().toLowerCase();
       if (!q) return true;
       return (
@@ -130,8 +176,16 @@ const AdminDashboard: React.FC = () => {
     });
   }, [adminBusinesses, statusFilter, searchQuery]);
 
-  const activeCount = adminBusinesses.filter((b) => b.isActive).length;
+  const activeCount = adminBusinesses.filter(
+    (b) => b.isActive && b.paymentStatus !== 'expired' && !isBusinessExpired(b.validUntil)
+  ).length;
   const pendingPaymentCount = adminBusinesses.filter((b) => b.paymentStatus === 'pending').length;
+  const expiringSoonCount = adminBusinesses.filter(
+    (b) => b.paymentStatus === 'paid' && isBusinessExpiringSoon(b.validUntil, 7)
+  ).length;
+  const expiredCount = adminBusinesses.filter(
+    (b) => b.paymentStatus === 'expired' || isBusinessExpired(b.validUntil)
+  ).length;
   const paidRevenue = adminBusinesses
     .filter((b) => b.paymentStatus === 'paid' && b.plan !== 'free')
     .reduce((sum, b) => sum + (b.planAmount ?? PLAN_PRICES[b.plan] ?? 0), 0);
@@ -140,13 +194,20 @@ const AdminDashboard: React.FC = () => {
     setEditingBiz(null);
     setForm({
       ...DEFAULT_FORM,
-      validUntil: getOneYearFromToday(),
+      validUntil: getDaysFromToday(90),
     });
+    setGalleryText('');
     setShowModal(true);
   };
 
   const openEditModal = (biz: Business) => {
     setEditingBiz(biz);
+    const detectedCycle: BillingCycle =
+      biz.plan === 'free'
+        ? '3m'
+        : biz.billingCycle === '6m' || biz.billingCycle === '12m' || biz.billingCycle === '3m'
+          ? biz.billingCycle
+          : getCycleFromAmount(biz.plan, biz.planAmount);
     setForm({
       name: biz.name,
       customId: biz.id,
@@ -162,19 +223,27 @@ const AdminDashboard: React.FC = () => {
       offerBadge: biz.offerBadge || '',
       image: biz.image || '',
       plan: biz.plan || 'starter',
+      billingCycle: detectedCycle,
       paymentStatus: biz.paymentStatus || 'pending',
       paymentRef: biz.paymentRef || '',
       validUntil: biz.validUntil || '',
       isVerified: biz.isVerified,
       isFeatured: biz.isFeatured,
       isActive: biz.isActive,
+      videoUrl: biz.videoUrl || '',
+      instagramUrl: biz.instagramUrl || '',
+      facebookUrl: biz.facebookUrl || '',
+      youtubeUrl: biz.youtubeUrl || '',
+      bannerUrl: biz.bannerUrl || '',
     });
+    setGalleryText((biz.gallery || []).join('\n'));
     setShowModal(true);
   };
 
   const handleSaveBusiness = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusyAction(true);
+    const parsedGallery = parseGalleryTextarea(galleryText, 14);
     try {
       if (editingBiz) {
         await updateBusiness(
@@ -192,8 +261,18 @@ const AdminDashboard: React.FC = () => {
             offerTitle: form.offerTitle,
             offerBadge: form.offerBadge,
             image: form.image,
+            gallery: parsedGallery,
+            videoUrl: form.videoUrl,
+            instagramUrl: form.instagramUrl,
+            facebookUrl: form.facebookUrl,
+            youtubeUrl: form.youtubeUrl,
+            bannerUrl: form.bannerUrl,
             plan: form.plan,
-            planAmount: PLAN_PRICES[form.plan],
+            billingCycle: (form.plan === 'free' ? '30d' : form.billingCycle) as StoredBillingCycle,
+            planAmount:
+              form.plan === 'free'
+                ? 0
+                : PLAN_CYCLE_PRICES[form.plan][form.billingCycle],
             paymentStatus: form.paymentStatus,
             paymentRef: form.paymentRef,
             validUntil: form.validUntil,
@@ -220,7 +299,14 @@ const AdminDashboard: React.FC = () => {
             offerTitle: form.offerTitle,
             offerBadge: form.offerBadge,
             image: form.image,
+            gallery: parsedGallery,
+            videoUrl: form.videoUrl,
+            instagramUrl: form.instagramUrl,
+            facebookUrl: form.facebookUrl,
+            youtubeUrl: form.youtubeUrl,
+            bannerUrl: form.bannerUrl,
             plan: form.plan,
+            billingCycle: (form.plan === 'free' ? '30d' : form.billingCycle) as StoredBillingCycle,
             paymentStatus: form.paymentStatus,
             paymentRef: form.paymentRef,
             validUntil: form.validUntil,
@@ -242,9 +328,19 @@ const AdminDashboard: React.FC = () => {
 
   const handleApproveAndActivate = async (biz: Business) => {
     try {
+      const cycle: BillingCycle =
+        biz.plan === 'free'
+          ? '3m'
+          : biz.billingCycle === '6m' || biz.billingCycle === '12m' || biz.billingCycle === '3m'
+            ? biz.billingCycle
+            : getCycleFromAmount(biz.plan, biz.planAmount);
       const nextValidUntil =
         biz.validUntil ||
-        (biz.plan === 'free' ? getDaysFromToday(30) : getOneYearFromToday());
+        (biz.plan === 'free'
+          ? getDaysFromToday(30)
+          : cycle === '12m'
+            ? getOneYearFromToday()
+            : getDaysFromToday(BILLING_CYCLE_DAYS[cycle]));
       await updateBusiness(
         biz.id,
         {
@@ -259,7 +355,7 @@ const AdminDashboard: React.FC = () => {
         'ok',
         biz.plan === 'free'
           ? `30-Day Free Trial activated! "${biz.name}" is LIVE until ${nextValidUntil}.`
-          : `Payment verified! "${biz.name}" is now LIVE on Master QR.`
+          : `Payment verified (${getCycleShortLabel(cycle, 'en')})! "${biz.name}" is LIVE until ${nextValidUntil}.`
       );
     } catch (err) {
       notify('err', err instanceof Error ? err.message : 'Activation failed.');
@@ -544,12 +640,12 @@ const AdminDashboard: React.FC = () => {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
               {[
                 { label: 'Total Paid Revenue', value: `₹${paidRevenue.toLocaleString('en-IN')}`, icon: <IndianRupee className="h-5 w-5" />, color: 'bg-emerald-600' },
                 { label: 'Live on Master QR', value: activeCount, icon: <QrCode className="h-5 w-5" />, color: 'bg-blue-600' },
                 { label: 'Pending Payments', value: pendingPaymentCount, icon: <AlertCircle className="h-5 w-5" />, color: 'bg-amber-500' },
-                { label: 'Total Profiles', value: adminBusinesses.length, icon: <Store className="h-5 w-5" />, color: 'bg-brand-navy' },
+                { label: 'Expiring ≤7d / Expired', value: `${expiringSoonCount} / ${expiredCount}`, icon: <Clock className="h-5 w-5" />, color: 'bg-rose-500' },
               ].map((stat, i) => (
                 <div
                   key={i}
@@ -571,6 +667,42 @@ const AdminDashboard: React.FC = () => {
                 </div>
               ))}
             </div>
+
+            {(expiringSoonCount > 0 || expiredCount > 0) && (
+              <div className="mb-8 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 text-amber-900 text-xs font-bold">
+                  <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0" />
+                  <span>
+                    {expiringSoonCount > 0 && `${expiringSoonCount} business(es) expiring within 7 days. `}
+                    {expiredCount > 0 && `${expiredCount} business(es) already expired & auto-hidden from public site.`}
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  {expiringSoonCount > 0 && (
+                    <button
+                      onClick={() => {
+                        setStatusFilter('expiring');
+                        setActiveTab('businesses');
+                      }}
+                      className="px-3.5 py-2 bg-amber-500 text-white rounded-xl text-[10px] font-black uppercase tracking-wider"
+                    >
+                      View Expiring
+                    </button>
+                  )}
+                  {expiredCount > 0 && (
+                    <button
+                      onClick={() => {
+                        setStatusFilter('expired');
+                        setActiveTab('businesses');
+                      }}
+                      className="px-3.5 py-2 bg-rose-600 text-white rounded-xl text-[10px] font-black uppercase tracking-wider"
+                    >
+                      View Expired
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div className="bg-white rounded-3xl border border-slate-100 shadow-xl overflow-hidden">
               <div className="p-6 border-b border-slate-100 flex items-center justify-between">
@@ -615,7 +747,11 @@ const AdminDashboard: React.FC = () => {
                                 {biz.name}
                               </p>
                               <p className="text-[10px] text-slate-500 font-bold uppercase">
-                                {biz.plan} (₹{biz.planAmount ?? PLAN_PRICES[biz.plan]}) • /business/{biz.id}
+                                {biz.plan} (₹{biz.planAmount ?? PLAN_PRICES[biz.plan]}
+                                {biz.plan === 'free'
+                                  ? ' / 30d'
+                                  : ` / ${biz.billingCycle || getCycleFromAmount(biz.plan, biz.planAmount)}`}
+                                ) • /business/{biz.id}
                               </p>
                             </div>
                           </div>
@@ -711,24 +847,37 @@ const AdminDashboard: React.FC = () => {
                 />
               </div>
               <div className="flex flex-wrap gap-2">
-                {(['all', 'paid', 'free', 'pending', 'expired'] as const).map((f) => (
+                {(['all', 'paid', 'free', 'pending', 'expiring', 'expired'] as const).map((f) => (
                   <button
                     key={f}
                     onClick={() => setStatusFilter(f)}
-                    className={`px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest ${
+                    className={`px-3.5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest ${
                       statusFilter === f
                         ? 'bg-brand-navy text-white'
-                        : 'bg-slate-100 text-slate-500'
+                        : f === 'expiring' && expiringSoonCount > 0
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-slate-100 text-slate-500'
                     }`}
                   >
-                    {f}
+                    {f === 'expiring' ? `Expiring (${expiringSoonCount})` : f}
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="space-y-4">
-              {filteredList.map((biz) => (
+              {filteredList.map((biz) => {
+                const daysLeft = daysRemaining(biz.validUntil);
+                const bizExpired = biz.paymentStatus === 'expired' || isBusinessExpired(biz.validUntil);
+                const bizExpiring = !bizExpired && biz.paymentStatus === 'paid' && isBusinessExpiringSoon(biz.validUntil, 7);
+                const bizStats = statsMap[biz.id];
+                const waMode = bizExpired ? 'expired' : bizExpiring ? 'renewal' : 'welcome';
+                const bizPublicUrl = `${getPublicSiteOrigin()}/business/${biz.id}`;
+                const waHref = buildWhatsAppLink(
+                  biz.whatsapp || biz.phone,
+                  buildAdminWhatsAppMessage(biz, bizPublicUrl, waMode)
+                );
+                return (
                 <div
                   key={biz.id}
                   className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
@@ -747,8 +896,19 @@ const AdminDashboard: React.FC = () => {
                         </h4>
                         <span className="px-2 py-0.5 bg-brand-navy text-white rounded text-[10px] font-black uppercase">
                           {biz.plan} ₹{biz.planAmount ?? PLAN_PRICES[biz.plan]}
+                          {biz.plan === 'free'
+                            ? ' / 30d'
+                            : ` / ${biz.billingCycle || getCycleFromAmount(biz.plan, biz.planAmount)}`}
                         </span>
-                        {biz.paymentStatus === 'paid' && biz.isActive ? (
+                        {bizExpired ? (
+                          <span className="px-2 py-0.5 bg-red-50 text-red-700 rounded text-[10px] font-black uppercase">
+                            Expired / Hidden
+                          </span>
+                        ) : bizExpiring ? (
+                          <span className="px-2 py-0.5 bg-amber-100 text-amber-800 rounded text-[10px] font-black uppercase">
+                            {daysLeft}d left • Renew Soon
+                          </span>
+                        ) : biz.paymentStatus === 'paid' && biz.isActive ? (
                           biz.plan === 'free' ? (
                             <span className="px-2 py-0.5 bg-sky-50 text-sky-700 rounded text-[10px] font-black uppercase">
                               Free Trial • Live
@@ -758,10 +918,6 @@ const AdminDashboard: React.FC = () => {
                               Paid & Live
                             </span>
                           )
-                        ) : biz.paymentStatus === 'expired' ? (
-                          <span className="px-2 py-0.5 bg-red-50 text-red-700 rounded text-[10px] font-black uppercase">
-                            Expired / Paused
-                          </span>
                         ) : (
                           <span className="px-2 py-0.5 bg-amber-50 text-amber-700 rounded text-[10px] font-black uppercase">
                             {biz.plan === 'free' ? 'Trial Pending' : 'Payment Pending'}
@@ -775,7 +931,24 @@ const AdminDashboard: React.FC = () => {
                       <p className="text-[11px] text-slate-400 font-bold mt-0.5">
                         Ref/UTR: <span className="text-slate-600">{biz.paymentRef || 'None'}</span> • Valid Until:{' '}
                         <span className="text-slate-600">{biz.validUntil || 'Not activated'}</span>
+                        {daysLeft !== null && !bizExpired && ` (${daysLeft}d left)`}
                       </p>
+                      {bizStats && (
+                        <div className="mt-2 flex flex-wrap gap-2 text-[10px] font-black">
+                          <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-700">
+                            👁 {bizStats.views} Views
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">
+                            📞 {bizStats.calls} Calls
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-green-50 text-green-700">
+                            💬 {bizStats.whatsapp} WA
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                            📍 {bizStats.maps} Maps
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -795,6 +968,29 @@ const AdminDashboard: React.FC = () => {
                         <EyeOff className="h-3.5 w-3.5" /> Expire / Pause
                       </button>
                     )}
+
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={
+                        waMode === 'expired'
+                          ? 'Send Expired Renewal WhatsApp'
+                          : waMode === 'renewal'
+                            ? 'Send Renewal Reminder WhatsApp'
+                            : 'Send Welcome QR WhatsApp'
+                      }
+                      className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 ${
+                        waMode === 'expired'
+                          ? 'bg-rose-600 text-white'
+                          : waMode === 'renewal'
+                            ? 'bg-amber-500 text-white'
+                            : 'bg-green-600 text-white'
+                      }`}
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      {waMode === 'expired' ? 'Renew WA' : waMode === 'renewal' ? 'Remind WA' : 'Welcome WA'}
+                    </a>
 
                     <button
                       onClick={() => handleToggleField(biz, 'isActive')}
@@ -842,7 +1038,8 @@ const AdminDashboard: React.FC = () => {
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </motion.div>
         )}
@@ -1057,22 +1254,67 @@ const AdminDashboard: React.FC = () => {
               </div>
 
               {/* Plan & Payment Controls */}
-              <div className="grid sm:grid-cols-4 gap-3 bg-emerald-50/60 p-4 rounded-2xl border border-emerald-100">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-emerald-50/60 p-4 rounded-2xl border border-emerald-100">
                 <div>
                   <label className="text-[10px] font-black uppercase text-brand-navy tracking-widest">
-                    Paid Plan
+                    Plan Tier
                   </label>
                   <select
                     value={form.plan}
-                    onChange={(e) =>
-                      setForm({ ...form, plan: e.target.value as BusinessPlan })
-                    }
+                    onChange={(e) => {
+                      const nextPlan = e.target.value as BusinessPlan;
+                      const nextValidUntil =
+                        nextPlan === 'free'
+                          ? getDaysFromToday(30)
+                          : form.billingCycle === '12m'
+                            ? getOneYearFromToday()
+                            : getDaysFromToday(BILLING_CYCLE_DAYS[form.billingCycle]);
+                      setForm({ ...form, plan: nextPlan, validUntil: nextValidUntil });
+                    }}
                     className="w-full mt-1 px-3 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-xs"
                   >
                     <option value="free">Free Trial (₹0 - 30d)</option>
-                    <option value="starter">Starter (₹1,299)</option>
-                    <option value="premium">Premium (₹3,249)</option>
-                    <option value="vip">VIP (₹6,499)</option>
+                    <option value="starter">
+                      Starter (₹{PLAN_CYCLE_PRICES.starter[form.billingCycle].toLocaleString('en-IN')})
+                    </option>
+                    <option value="premium">
+                      Premium (₹{PLAN_CYCLE_PRICES.premium[form.billingCycle].toLocaleString('en-IN')})
+                    </option>
+                    <option value="vip">
+                      VIP (₹{PLAN_CYCLE_PRICES.vip[form.billingCycle].toLocaleString('en-IN')})
+                    </option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-brand-navy tracking-widest">
+                    Duration
+                  </label>
+                  <select
+                    disabled={form.plan === 'free'}
+                    value={form.plan === 'free' ? '30d' : form.billingCycle}
+                    onChange={(e) => {
+                      const nextCycle = e.target.value as BillingCycle;
+                      const nextValidUntil =
+                        nextCycle === '12m'
+                          ? getOneYearFromToday()
+                          : getDaysFromToday(BILLING_CYCLE_DAYS[nextCycle]);
+                      setForm({
+                        ...form,
+                        billingCycle: nextCycle,
+                        validUntil: nextValidUntil,
+                      });
+                    }}
+                    className="w-full mt-1 px-3 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-xs disabled:bg-slate-100 disabled:text-slate-400"
+                  >
+                    {form.plan === 'free' ? (
+                      <option value="30d">30 Days Free</option>
+                    ) : (
+                      <>
+                        <option value="3m">3 Months • 90 Days (10% off)</option>
+                        <option value="6m">6 Months • 180 Days (15% off)</option>
+                        <option value="12m">1 Year • 365 Days (25% off)</option>
+                      </>
+                    )}
                   </select>
                 </div>
                 <div>
@@ -1258,6 +1500,82 @@ const AdminDashboard: React.FC = () => {
                 />
               </div>
 
+              {/* Gallery, Video, Social Links & VIP Banner */}
+              <div className="pt-3 border-t border-slate-100 space-y-3">
+                <p className="text-[10px] font-black uppercase tracking-widest text-brand-navy flex items-center gap-1.5">
+                  <Crown className="h-3.5 w-3.5 text-amber-500" />
+                  Gallery, Video, Social Media & VIP Banner
+                </p>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    Extra Gallery Image URLs (1 per line, max 14)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={galleryText}
+                    onChange={(e) => setGalleryText(e.target.value)}
+                    placeholder="https://images.unsplash.com/..."
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
+                  />
+                </div>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                      YouTube Video URL (Premium/VIP)
+                    </label>
+                    <input
+                      value={form.videoUrl}
+                      onChange={(e) => setForm({ ...form, videoUrl: e.target.value })}
+                      placeholder="https://youtu.be/..."
+                      className="w-full mt-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-amber-600 tracking-widest">
+                      VIP Home Banner URL
+                    </label>
+                    <input
+                      value={form.bannerUrl}
+                      onChange={(e) => setForm({ ...form, bannerUrl: e.target.value })}
+                      placeholder="https://images.unsplash.com/..."
+                      className="w-full mt-1 px-3 py-2.5 bg-amber-50/50 border border-amber-200 rounded-xl font-bold text-xs"
+                    />
+                  </div>
+                </div>
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                      Instagram URL
+                    </label>
+                    <input
+                      value={form.instagramUrl}
+                      onChange={(e) => setForm({ ...form, instagramUrl: e.target.value })}
+                      className="w-full mt-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                      Facebook URL
+                    </label>
+                    <input
+                      value={form.facebookUrl}
+                      onChange={(e) => setForm({ ...form, facebookUrl: e.target.value })}
+                      className="w-full mt-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                      YouTube Channel
+                    </label>
+                    <input
+                      value={form.youtubeUrl}
+                      onChange={(e) => setForm({ ...form, youtubeUrl: e.target.value })}
+                      className="w-full mt-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="flex flex-wrap gap-6 pt-2">
                 <label className="flex items-center gap-2 text-xs font-black text-brand-navy cursor-pointer">
                   <input
@@ -1354,25 +1672,49 @@ const AdminDashboard: React.FC = () => {
                 ? 'Copied Permanent Link!'
                 : `/business/${qrModalBiz.id}`}
             </button>
-            <div className="flex gap-2">
+            <div className="space-y-2.5">
+              <div className="flex gap-2">
+                <button
+                  onClick={() =>
+                    downloadSvgAsPng(
+                      '.admin-biz-qr svg',
+                      qrModalBiz.name,
+                      `${qrModalBiz.id}-Permanent-QR.png`
+                    )
+                  }
+                  className="flex-1 py-3 pamphlet-green text-white rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-1.5"
+                >
+                  <Download className="h-4 w-4" /> QR PNG
+                </button>
+                <Link
+                  to={`/business/${qrModalBiz.id}`}
+                  className="flex-1 py-3 bg-brand-navy text-white rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-1.5"
+                >
+                  <ExternalLink className="h-4 w-4" /> Open
+                </Link>
+              </div>
               <button
-                onClick={() =>
-                  downloadSvgAsPng(
-                    '.admin-biz-qr svg',
-                    qrModalBiz.name,
-                    `${qrModalBiz.id}-Permanent-QR.png`
-                  )
-                }
-                className="flex-1 py-3 pamphlet-green text-white rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-1.5"
+                type="button"
+                disabled={posterBusy}
+                onClick={async () => {
+                  const svg = document.querySelector('.admin-biz-qr svg') as SVGElement | null;
+                  if (!svg) return;
+                  setPosterBusy(true);
+                  try {
+                    await downloadPromoPoster(
+                      qrModalBiz,
+                      `${getPublicSiteOrigin()}/business/${qrModalBiz.id}`,
+                      svg
+                    );
+                  } finally {
+                    setPosterBusy(false);
+                  }
+                }}
+                className="w-full py-3 bg-amber-400 hover:bg-amber-500 text-brand-navy rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-1.5 disabled:opacity-60"
               >
-                <Download className="h-4 w-4" /> PNG
+                <Download className="h-4 w-4" />
+                {posterBusy ? 'Creating Poster...' : 'Download Promo Poster PNG'}
               </button>
-              <Link
-                to={`/business/${qrModalBiz.id}`}
-                className="flex-1 py-3 bg-brand-navy text-white rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-1.5"
-              >
-                <ExternalLink className="h-4 w-4" /> Open
-              </Link>
             </div>
           </div>
         </div>

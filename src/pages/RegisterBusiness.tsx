@@ -3,8 +3,24 @@ import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import Footer from '../components/Footer';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses, VALID_CATEGORIES } from '../context/BusinessContext';
-import { Business, BusinessPlan, PLAN_PRICES, PLAN_MRP_PRICES } from '../types';
+import {
+  Business,
+  BusinessPlan,
+  BillingCycle,
+  BILLING_CYCLES,
+  BILLING_CYCLE_DISCOUNT,
+  PLAN_PRICES,
+  PLAN_CYCLE_PRICES,
+  PLAN_CYCLE_MRP,
+  PLAN_CYCLE_MONTHLY,
+  getCycleLabel,
+  getCycleShortLabel,
+} from '../types';
 import { getPublicSiteOrigin } from '../utils/siteUrl';
+import {
+  getPlanCapabilities,
+  parseGalleryTextarea,
+} from '../utils/planFeatures';
 import {
   Building2,
   Phone,
@@ -23,6 +39,7 @@ import {
   Sparkles,
   MessageCircle,
   Lock,
+  ChevronDown,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -41,6 +58,7 @@ const RegisterBusiness: React.FC = () => {
   const navigate = useNavigate();
 
   const initialPlanParam = searchParams.get('plan');
+  const initialCycleParam = searchParams.get('cycle');
   const defaultPlan: BusinessPlan =
     initialPlanParam === 'vip' ||
     initialPlanParam === 'premium' ||
@@ -48,8 +66,13 @@ const RegisterBusiness: React.FC = () => {
     initialPlanParam === 'free'
       ? initialPlanParam
       : 'free';
+  const defaultCycle: BillingCycle =
+    initialCycleParam === '6m' || initialCycleParam === '12m' || initialCycleParam === '3m'
+      ? initialCycleParam
+      : '3m';
 
   const [selectedPlan, setSelectedPlan] = useState<BusinessPlan>(defaultPlan);
+  const [selectedCycle, setSelectedCycle] = useState<BillingCycle>(defaultCycle);
   const [createdBusiness, setCreatedBusiness] = useState<Business | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -63,7 +86,14 @@ const RegisterBusiness: React.FC = () => {
     ) {
       setSelectedPlan(initialPlanParam);
     }
-  }, [initialPlanParam]);
+    if (
+      initialCycleParam === '6m' ||
+      initialCycleParam === '12m' ||
+      initialCycleParam === '3m'
+    ) {
+      setSelectedCycle(initialCycleParam);
+    }
+  }, [initialPlanParam, initialCycleParam]);
 
   const [form, setForm] = useState({
     name: '',
@@ -81,13 +111,24 @@ const RegisterBusiness: React.FC = () => {
     image:
       'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=800&q=80',
     paymentRef: '',
+    videoUrl: '',
+    instagramUrl: '',
+    facebookUrl: '',
+    youtubeUrl: '',
+    bannerUrl: '',
   });
+  const [galleryText, setGalleryText] = useState('');
+  const [showExtras, setShowExtras] = useState(false);
+  const selectedCaps = getPlanCapabilities(selectedPlan);
 
-  const planPrice = PLAN_PRICES[selectedPlan];
+  const planPrice =
+    selectedPlan === 'free' ? 0 : PLAN_CYCLE_PRICES[selectedPlan][selectedCycle];
+  const planMrp =
+    selectedPlan === 'free' ? 0 : PLAN_CYCLE_MRP[selectedPlan][selectedCycle];
   const upiUri = `upi://pay?pa=${encodeURIComponent(
     masterSettings.upiId || '7047100343@ybl'
   )}&pn=${encodeURIComponent('ScanBhilai Smart QR')}&am=${planPrice}&cu=INR&tn=${encodeURIComponent(
-    `SmartQR ${selectedPlan.toUpperCase()} - ${form.name || 'Listing'}`
+    `SmartQR ${selectedPlan.toUpperCase()} ${selectedCycle.toUpperCase()} - ${form.name || 'Listing'}`
   )}`;
 
   const handleSignIn = async () => {
@@ -123,7 +164,14 @@ const RegisterBusiness: React.FC = () => {
       const created = await createBusiness(
         {
           ...form,
+          gallery: parseGalleryTextarea(galleryText, selectedCaps.maxExtraPhotos),
+          videoUrl: selectedCaps.video ? form.videoUrl : '',
+          instagramUrl: selectedCaps.social ? form.instagramUrl : '',
+          facebookUrl: selectedCaps.social ? form.facebookUrl : '',
+          youtubeUrl: selectedCaps.social ? form.youtubeUrl : '',
+          bannerUrl: selectedCaps.banner ? form.bannerUrl : '',
           plan: selectedPlan,
+          billingCycle: isFreePlan ? '30d' : selectedCycle,
           paymentRef: isFreePlan ? 'FREE-TRIAL-30D' : form.paymentRef.trim(),
           paymentStatus: isAdmin ? 'paid' : 'pending',
           isActive: isAdmin,
@@ -144,10 +192,12 @@ const RegisterBusiness: React.FC = () => {
   if (createdBusiness) {
     const permanentUrl = `${getPublicSiteOrigin()}/business/${createdBusiness.id}`;
     const isFreeCreated = createdBusiness.plan === 'free';
+    const createdCycleLabel = getCycleLabel(createdBusiness.billingCycle, language);
+    const createdCycleEn = getCycleLabel(createdBusiness.billingCycle, 'en');
     const whatsappPaymentText = encodeURIComponent(
       isFreeCreated
         ? `Hello Smart QR Team, I have submitted my business "${createdBusiness.name}" for the 30-Day FREE TRIAL plan. Permanent ID: ${createdBusiness.id}. Please activate my Free Trial QR!`
-        : `Hello Smart QR Team, I have submitted my business "${createdBusiness.name}" (${createdBusiness.plan.toUpperCase()} Plan - ₹${createdBusiness.planAmount}/Year). Payment Ref/UTR: ${createdBusiness.paymentRef || 'Sending Screenshot'}. Permanent ID: ${createdBusiness.id}. Please verify & activate my QR!`
+        : `Hello Smart QR Team, I have submitted my business "${createdBusiness.name}" (${createdBusiness.plan.toUpperCase()} Plan - ₹${createdBusiness.planAmount} ${createdCycleEn}). Payment Ref/UTR: ${createdBusiness.paymentRef || 'Sending Screenshot'}. Permanent ID: ${createdBusiness.id}. Please verify & activate my QR!`
     );
     const whatsappHref = `https://wa.me/91${(
       masterSettings.paymentPhone || '7047100343'
@@ -204,8 +254,8 @@ const RegisterBusiness: React.FC = () => {
                     ? 'आपका 30 दिन का फ्री ट्रायल (₹0) आवेदन सेव हो गया है। एडमिन अप्रूव करते ही आपका परमानेंट QR लाइव हो जाएगा। 30 दिन बाद आप कभी भी Starter/Premium/VIP में अपग्रेड कर सकते हैं!'
                     : 'Your 30-Day Free Trial (₹0) request is saved. Once Admin approves, your Permanent QR will go live. After 30 days, upgrade anytime to Starter, Premium, or VIP to stay live!'
                   : language === 'hi'
-                    ? `आपका ${createdBusiness.plan.toUpperCase()} प्लान (₹${createdBusiness.planAmount}/वर्ष) सबमिट हो गया है। एडमिन द्वारा पेमेंट वेरिफाई होते ही आपका परमानेंट QR कोड और मास्टर QR लिस्टिंग लाइव हो जाएगी।`
-                    : `Your ${createdBusiness.plan.toUpperCase()} plan (₹${createdBusiness.planAmount}/Year) application is saved. Once Admin verifies your payment, your Permanent QR Code & Master QR listing will go live.`}
+                    ? `आपका ${createdBusiness.plan.toUpperCase()} प्लान (₹${createdBusiness.planAmount} ${createdCycleLabel}) सबमिट हो गया है। एडमिन द्वारा पेमेंट वेरिफाई होते ही आपका परमानेंट QR कोड और मास्टर QR लिस्टिंग लाइव हो जाएगी।`
+                    : `Your ${createdBusiness.plan.toUpperCase()} plan (₹${createdBusiness.planAmount} ${createdCycleEn}) application is saved. Once Admin verifies your payment, your Permanent QR Code & Master QR listing will go live.`}
             </p>
 
             {createdBusiness.isActive ? (
@@ -220,7 +270,7 @@ const RegisterBusiness: React.FC = () => {
                 <p className="font-black text-brand-navy">
                   {isFreeCreated
                     ? 'Plan: 30-Day Free Trial (₹0 today)'
-                    : `Plan: ${createdBusiness.plan.toUpperCase()} (₹${createdBusiness.planAmount}/Year)`}
+                    : `Plan: ${createdBusiness.plan.toUpperCase()} (₹${createdBusiness.planAmount} ${createdCycleEn})`}
                 </p>
                 {!isFreeCreated && (
                   <p className="font-bold text-slate-600">
@@ -328,7 +378,7 @@ const RegisterBusiness: React.FC = () => {
                       <p className="text-[10px] font-bold text-slate-500">
                         /business/{biz.id} •{' '}
                         {biz.paymentStatus === 'paid' && biz.isActive
-                          ? `Active (Valid till ${biz.validUntil || 'Annual'})`
+                          ? `Active (Valid till ${biz.validUntil || 'Active'})`
                           : biz.paymentStatus === 'expired'
                             ? 'Expired — Renewal Required'
                             : 'Payment Verification Pending'}
@@ -393,20 +443,53 @@ const RegisterBusiness: React.FC = () => {
             <form onSubmit={handleSubmit} className="p-6 md:p-10 space-y-6">
               {/* Step 1: Plan Selection (Free Trial + Paid Plans) */}
               <div className="space-y-3">
-                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1 flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-brand-green" />
-                  {language === 'hi'
-                    ? '1. अपना प्लान चुनें (₹0 फ्री ट्रायल या पेड प्लान) *'
-                    : '1. Choose Your Plan (Free Trial or Paid Annual) *'}
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1 flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-brand-green" />
+                    {language === 'hi'
+                      ? '1. अपना प्लान और वैलिडिटी चुनें *'
+                      : '1. Choose Your Plan & Validity *'}
+                  </label>
+                  <div className="inline-flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                    {BILLING_CYCLES.map((c) => {
+                      const active = selectedCycle === c;
+                      return (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => setSelectedCycle(c)}
+                          className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1 ${
+                            active
+                              ? 'bg-brand-navy text-white shadow'
+                              : 'text-slate-600 hover:bg-white'
+                          }`}
+                        >
+                          <span>{getCycleShortLabel(c, language)}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[8px] font-black ${
+                              active
+                                ? c === '12m'
+                                  ? 'bg-brand-gold text-brand-navy'
+                                  : 'bg-emerald-400 text-slate-900'
+                                : 'bg-emerald-100 text-emerald-700'
+                            }`}
+                          >
+                            {BILLING_CYCLE_DISCOUNT[c]}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {(
                     [
                       {
                         id: 'free' as BusinessPlan,
                         label: t.plans.free,
-                        price: PLAN_PRICES.free,
-                        mrp: PLAN_MRP_PRICES.free,
+                        price: 0,
+                        mrp: 0,
+                        monthly: 0,
                         suffix: language === 'hi' ? ' / 30 दिन' : ' / 30d',
                         sub:
                           language === 'hi'
@@ -416,9 +499,10 @@ const RegisterBusiness: React.FC = () => {
                       {
                         id: 'starter' as BusinessPlan,
                         label: t.plans.starter,
-                        price: PLAN_PRICES.starter,
-                        mrp: PLAN_MRP_PRICES.starter,
-                        suffix: '/yr',
+                        price: PLAN_CYCLE_PRICES.starter[selectedCycle],
+                        mrp: PLAN_CYCLE_MRP.starter[selectedCycle],
+                        monthly: PLAN_CYCLE_MONTHLY.starter[selectedCycle],
+                        suffix: getCycleLabel(selectedCycle, language),
                         sub:
                           language === 'hi'
                             ? 'बेसिक QR + 5 फोटो'
@@ -427,9 +511,10 @@ const RegisterBusiness: React.FC = () => {
                       {
                         id: 'premium' as BusinessPlan,
                         label: t.plans.premium,
-                        price: PLAN_PRICES.premium,
-                        mrp: PLAN_MRP_PRICES.premium,
-                        suffix: '/yr',
+                        price: PLAN_CYCLE_PRICES.premium[selectedCycle],
+                        mrp: PLAN_CYCLE_MRP.premium[selectedCycle],
+                        monthly: PLAN_CYCLE_MONTHLY.premium[selectedCycle],
+                        suffix: getCycleLabel(selectedCycle, language),
                         sub:
                           language === 'hi'
                             ? 'कैटेगरी + फीचर्ड'
@@ -438,9 +523,10 @@ const RegisterBusiness: React.FC = () => {
                       {
                         id: 'vip' as BusinessPlan,
                         label: t.plans.vip,
-                        price: PLAN_PRICES.vip,
-                        mrp: PLAN_MRP_PRICES.vip,
-                        suffix: '/yr',
+                        price: PLAN_CYCLE_PRICES.vip[selectedCycle],
+                        mrp: PLAN_CYCLE_MRP.vip[selectedCycle],
+                        monthly: PLAN_CYCLE_MONTHLY.vip[selectedCycle],
+                        suffix: getCycleLabel(selectedCycle, language),
                         sub:
                           language === 'hi'
                             ? 'टॉप रैंक + बैनर'
@@ -485,7 +571,7 @@ const RegisterBusiness: React.FC = () => {
                                 {p.mrp.toLocaleString('en-IN')}
                               </span>
                               <span className="text-[10px] font-bold text-slate-700">
-                                10% off
+                                {BILLING_CYCLE_DISCOUNT[selectedCycle]}
                               </span>
                             </>
                           )}
@@ -495,7 +581,10 @@ const RegisterBusiness: React.FC = () => {
                         </div>
                         {p.mrp > 0 && (
                           <div className="mt-1.5 inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded text-[9px] font-bold">
-                            {language === 'hi' ? 'छूट लागू हो गई' : 'Discount applied'}
+                            ₹{p.monthly}/{language === 'hi' ? 'महीना' : 'mo'} •{' '}
+                            {language === 'hi'
+                              ? `₹${(p.mrp - p.price).toLocaleString('en-IN')} बचत`
+                              : `Save ₹${(p.mrp - p.price).toLocaleString('en-IN')}`}
                             <CheckCircle2 className="h-3 w-3 fill-emerald-600 text-white" />
                           </div>
                         )}
@@ -752,6 +841,137 @@ const RegisterBusiness: React.FC = () => {
                 />
               </div>
 
+              {/* Optional Collapsible Media / Video / Social Section */}
+              {selectedPlan !== 'free' && (
+                <div className="border border-slate-200 rounded-2xl overflow-hidden bg-slate-50/70">
+                  <button
+                    type="button"
+                    onClick={() => setShowExtras((v) => !v)}
+                    className="w-full px-5 py-4 flex items-center justify-between text-left"
+                  >
+                    <div>
+                      <p className="text-xs font-black text-brand-navy uppercase tracking-wider">
+                        {language === 'hi'
+                          ? 'अतिरिक्त फोटो, वीडियो और सोशल लिंक (वैकल्पिक)'
+                          : 'More Photos, Video & Social Links (Optional)'}
+                      </p>
+                      <p className="text-[10px] font-bold text-slate-400 mt-0.5">
+                        {language === 'hi'
+                          ? `आपके प्लान में कुल ${selectedCaps.totalPhotos} फोटो शामिल हैं`
+                          : `Up to ${selectedCaps.totalPhotos} total photos included in ${selectedPlan.toUpperCase()}`}
+                      </p>
+                    </div>
+                    <ChevronDown
+                      className={`h-5 w-5 text-slate-400 transition-transform ${
+                        showExtras ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {showExtras && (
+                    <div className="px-5 pb-5 space-y-4 border-t border-slate-200 pt-4 bg-white">
+                      {selectedCaps.maxExtraPhotos > 0 && (
+                        <div>
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                            {language === 'hi'
+                              ? `गैलरी फोटो लिंक (हर लाइन में 1 लिंक, अधिकतम ${selectedCaps.maxExtraPhotos})`
+                              : `Extra Gallery Photo URLs (1 per line, max ${selectedCaps.maxExtraPhotos})`}
+                          </label>
+                          <textarea
+                            rows={3}
+                            value={galleryText}
+                            onChange={(e) => setGalleryText(e.target.value)}
+                            placeholder="https://images.unsplash.com/..."
+                            className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
+                          />
+                        </div>
+                      )}
+
+                      {selectedCaps.video && (
+                        <div>
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                            YouTube Video URL
+                          </label>
+                          <input
+                            type="url"
+                            value={form.videoUrl}
+                            onChange={(e) =>
+                              setForm({ ...form, videoUrl: e.target.value })
+                            }
+                            placeholder="https://youtu.be/..."
+                            className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                          />
+                        </div>
+                      )}
+
+                      {selectedCaps.social && (
+                        <div className="grid sm:grid-cols-3 gap-3">
+                          <div>
+                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                              Instagram
+                            </label>
+                            <input
+                              type="url"
+                              value={form.instagramUrl}
+                              onChange={(e) =>
+                                setForm({ ...form, instagramUrl: e.target.value })
+                              }
+                              placeholder="https://instagram.com/..."
+                              className="w-full mt-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                              Facebook
+                            </label>
+                            <input
+                              type="url"
+                              value={form.facebookUrl}
+                              onChange={(e) =>
+                                setForm({ ...form, facebookUrl: e.target.value })
+                              }
+                              placeholder="https://facebook.com/..."
+                              className="w-full mt-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                              YouTube
+                            </label>
+                            <input
+                              type="url"
+                              value={form.youtubeUrl}
+                              onChange={(e) =>
+                                setForm({ ...form, youtubeUrl: e.target.value })
+                              }
+                              placeholder="https://youtube.com/..."
+                              className="w-full mt-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {selectedCaps.banner && (
+                        <div>
+                          <label className="text-[10px] font-black uppercase text-amber-600 tracking-widest">
+                            VIP Home Banner URL
+                          </label>
+                          <input
+                            type="url"
+                            value={form.bannerUrl}
+                            onChange={(e) =>
+                              setForm({ ...form, bannerUrl: e.target.value })
+                            }
+                            placeholder="https://images.unsplash.com/..."
+                            className="w-full mt-1 px-4 py-3 bg-amber-50/50 border border-amber-200 rounded-xl font-bold text-sm"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Step 2: Free Trial Info OR Paid UPI QR Section */}
               {selectedPlan === 'free' ? (
                 <div className="bg-gradient-to-br from-sky-600 to-brand-navy text-white rounded-3xl p-6 md:p-8 space-y-3">
@@ -768,8 +988,8 @@ const RegisterBusiness: React.FC = () => {
                   </h4>
                   <p className="text-xs md:text-sm text-white/85 leading-relaxed">
                     {language === 'hi'
-                      ? 'अभी आपको कोई UPI पेमेंट या UTR डालने की ज़रूरत नहीं है। एडमिन अप्रूव होते ही आपका परमानेंट QR चालू हो जाएगा। 30 दिन बाद आप Starter (₹1,299), Premium (₹3,249 - कैटेगरी लिस्टिंग सहित), या VIP (₹6,499) में अपग्रेड कर सकते हैं।'
-                      : 'No UPI payment or UTR is needed today. Your permanent QR activates after quick Admin verification. After 30 days, upgrade to Starter (₹1,299), Premium (₹3,249 incl. Category Listing), or VIP (₹6,499) without changing your QR.'}
+                      ? 'अभी आपको कोई UPI पेमेंट या UTR डालने की ज़रूरत नहीं है। एडमिन अप्रूव होते ही आपका परमानेंट QR चालू हो जाएगा। 30 दिन बाद आप अपनी सुविधा से 3 महीने (10% छूट), 6 महीने (15% छूट) या 1 साल (25% छूट) में अपग्रेड कर सकते हैं।'
+                      : 'No UPI payment or UTR is needed today. Your permanent QR activates after quick Admin verification. After 30 days, upgrade to 3 Months (10% off), 6 Months (15% off), or 1 Year (25% off) without changing your QR.'}
                   </p>
                 </div>
               ) : (
@@ -785,22 +1005,24 @@ const RegisterBusiness: React.FC = () => {
                           ₹{planPrice.toLocaleString('en-IN')}
                         </h4>
                         <span className="text-sm font-bold text-white/45 line-through">
-                          {PLAN_MRP_PRICES[selectedPlan].toLocaleString('en-IN')}
+                          {planMrp.toLocaleString('en-IN')}
                         </span>
                         <span className="text-xs font-bold text-emerald-300">
-                          10% off
+                          {BILLING_CYCLE_DISCOUNT[selectedCycle]}
                         </span>
                         <span className="text-[10px] font-bold text-white/60 uppercase">
-                          / {language === 'hi' ? 'वर्ष' : 'Year'}
+                          {getCycleLabel(selectedCycle, language)}
                         </span>
                       </div>
                       <div className="mt-1.5 inline-flex items-center gap-1.5 bg-emerald-500/20 text-emerald-300 px-2.5 py-0.5 rounded text-[10px] font-bold">
-                        {language === 'hi' ? 'छूट लागू हो गई' : 'Discount applied'}
+                        {language === 'hi'
+                          ? `₹${(planMrp - planPrice).toLocaleString('en-IN')} की बचत लागू`
+                          : `You save ₹${(planMrp - planPrice).toLocaleString('en-IN')}`}
                         <CheckCircle2 className="h-3.5 w-3.5 fill-emerald-400 text-slate-900" />
                       </div>
                     </div>
                     <span className="px-3 py-1 bg-brand-green text-white rounded-full text-[10px] font-black uppercase tracking-widest w-fit">
-                      {selectedPlan.toUpperCase()} PLAN
+                      {selectedPlan.toUpperCase()} • {getCycleShortLabel(selectedCycle, language)}
                     </span>
                   </div>
 

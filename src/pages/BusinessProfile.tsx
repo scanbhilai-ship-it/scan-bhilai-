@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import Footer from '../components/Footer';
 import { useLanguage } from '../context/LanguageContext';
@@ -6,8 +6,21 @@ import { useBusinesses, VALID_CATEGORIES } from '../context/BusinessContext';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { mockBusinesses } from '../data';
-import { Business } from '../types';
+import { Business, BusinessStats } from '../types';
 import { getPublicSiteOrigin } from '../utils/siteUrl';
+import {
+  buildWhatsAppLink,
+  getPlanCapabilities,
+  getYouTubeEmbedUrl,
+  isBusinessExpired,
+  parseGalleryTextarea,
+  safeExternalUrl,
+} from '../utils/planFeatures';
+import {
+  fetchBusinessStats,
+  trackBusinessEvent,
+} from '../utils/leadTracker';
+import { downloadPromoPoster } from '../utils/promoPoster';
 import {
   ArrowLeft,
   Phone,
@@ -25,6 +38,14 @@ import {
   X,
   Copy,
   Layers,
+  Lock,
+  Eye,
+  Image as ImageIcon,
+  Video,
+  Download,
+  ExternalLink,
+  AlertTriangle,
+  Crown,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -38,6 +59,7 @@ const BusinessProfile: React.FC = () => {
     isCloudInitialized,
     user,
     isAdmin,
+    masterSettings,
     updateBusiness,
   } = useBusinesses();
 
@@ -48,12 +70,17 @@ const BusinessProfile: React.FC = () => {
   const [notFoundError, setNotFoundError] = useState(false);
   const [copied, setCopied] = useState(false);
   const [qrLinkCopied, setQrLinkCopied] = useState(false);
+  const [stats, setStats] = useState<BusinessStats | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [posterBusy, setPosterBusy] = useState(false);
+  const qrWrapperRef = useRef<HTMLDivElement>(null);
 
   // Edit Modal State (for Admin or Owner)
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
   const [editForm, setEditForm] = useState<Partial<Business>>({});
+  const [galleryText, setGalleryText] = useState('');
 
   useEffect(() => {
     if (!id) {
@@ -107,13 +134,41 @@ const BusinessProfile: React.FC = () => {
   }, [id, isCloudInitialized]);
 
   const permanentUrl = `${getPublicSiteOrigin()}/business/${id || ''}`;
+  const isOwner = Boolean(user && business && business.ownerId === user.uid);
+  const isExpired = Boolean(
+    business &&
+      (business.paymentStatus === 'expired' ||
+        isBusinessExpired(business.validUntil))
+  );
   const isPaidAndActive = Boolean(
-    business && business.paymentStatus === 'paid' && business.isActive
+    business &&
+      business.paymentStatus === 'paid' &&
+      business.isActive &&
+      !isExpired
   );
   const canEdit = Boolean(
-    business &&
-      (isAdmin || (user && business.ownerId === user.uid && isPaidAndActive))
+    business && (isAdmin || (isOwner && isPaidAndActive))
   );
+  const caps = getPlanCapabilities(business?.plan);
+
+  useEffect(() => {
+    if (!business?.id || isExpired) return;
+    trackBusinessEvent(business.id, 'views');
+  }, [business?.id, isExpired]);
+
+  useEffect(() => {
+    if (!business?.id || (!isAdmin && !isOwner)) {
+      setStats(null);
+      return;
+    }
+    let cancelled = false;
+    fetchBusinessStats(business.id).then((data) => {
+      if (!cancelled) setStats(data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [business?.id, isAdmin, isOwner]);
 
   const openEditModal = () => {
     if (!business) return;
@@ -130,7 +185,13 @@ const BusinessProfile: React.FC = () => {
       offerTitle: business.offerTitle,
       offerBadge: business.offerBadge,
       image: business.image,
+      videoUrl: business.videoUrl || '',
+      instagramUrl: business.instagramUrl || '',
+      facebookUrl: business.facebookUrl || '',
+      youtubeUrl: business.youtubeUrl || '',
+      bannerUrl: business.bannerUrl || '',
     });
+    setGalleryText((business.gallery || []).join('\n'));
     setSaveMessage('');
     setIsEditing(true);
   };
@@ -141,7 +202,15 @@ const BusinessProfile: React.FC = () => {
     setSaving(true);
     setSaveMessage('');
     try {
-      await updateBusiness(business.id, editForm, { asAdmin: isAdmin });
+      const maxGallery = isAdmin ? 14 : caps.maxExtraPhotos;
+      await updateBusiness(
+        business.id,
+        {
+          ...editForm,
+          gallery: parseGalleryTextarea(galleryText, maxGallery),
+        },
+        { asAdmin: isAdmin }
+      );
       setIsEditing(false);
       setSaveMessage(
         language === 'hi'
@@ -158,8 +227,21 @@ const BusinessProfile: React.FC = () => {
     }
   };
 
+  const handleDownloadPoster = async () => {
+    if (!business) return;
+    const svg = qrWrapperRef.current?.querySelector('svg') as SVGElement | null;
+    if (!svg) return;
+    setPosterBusy(true);
+    try {
+      await downloadPromoPoster(business, permanentUrl, svg);
+    } finally {
+      setPosterBusy(false);
+    }
+  };
+
   const shareProfile = async () => {
     if (!business) return;
+    trackBusinessEvent(business.id, 'shares');
     const shareData = {
       title: business.name,
       text: t.shareDesc,
@@ -289,12 +371,103 @@ const BusinessProfile: React.FC = () => {
     );
   }
 
+  if (isExpired && !isAdmin) {
+    const renewMsg = `नमस्ते ScanBhilai टीम! 🙏\nमेरा Smart QR प्रोफाइल "${business.name}" (ID: ${business.id}) समाप्त हो गया है। कृपया इसे रिन्यू करने में मदद करें।`;
+    const renewHref = buildWhatsAppLink(
+      masterSettings.paymentPhone || '7047100343',
+      renewMsg
+    );
+    return (
+      <div className="flex flex-col min-h-screen">
+        <main className="flex-1 flex items-center justify-center p-6 bg-slate-50">
+          <div className="max-w-md w-full bg-white rounded-3xl p-8 md:p-10 shadow-xl border border-amber-200 text-center space-y-5">
+            <div className="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto">
+              <AlertTriangle className="h-8 w-8" />
+            </div>
+            <div>
+              <span className="inline-block bg-rose-50 text-rose-600 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-2 border border-rose-100">
+                {language === 'hi' ? 'प्लान समाप्त' : 'Plan Expired'}
+              </span>
+              <h2 className="text-2xl font-black text-brand-navy uppercase">
+                {business.name}
+              </h2>
+              {business.validUntil && (
+                <p className="text-xs font-bold text-slate-400 mt-1">
+                  {language === 'hi'
+                    ? `वैलिडिटी समाप्त: ${business.validUntil}`
+                    : `Expired on: ${business.validUntil}`}
+                </p>
+              )}
+            </div>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              {language === 'hi'
+                ? 'इस बिजनेस का सब्सक्रिप्शन समाप्त हो गया है। आपका परमानेंट QR लिंक यही रहेगा — रिन्यू करते ही यह दोबारा लाइव हो जाएगा।'
+                : 'This subscription has expired. The permanent QR link remains reserved and goes live again as soon as it is renewed.'}
+            </p>
+            <div className="bg-slate-50 rounded-2xl p-4 text-xs font-bold text-slate-700 border border-slate-100">
+              <p>
+                UPI ID:{' '}
+                <span className="text-brand-navy">
+                  {masterSettings.upiId || '7047100343@ybl'}
+                </span>
+              </p>
+              <p className="mt-1">
+                {language === 'hi' ? 'सहायता नंबर:' : 'Support:'} +91{' '}
+                {masterSettings.paymentPhone || '7047100343'}
+              </p>
+            </div>
+            <div className="flex flex-col gap-2.5">
+              <a
+                href={renewHref}
+                target="_blank"
+                rel="noreferrer"
+                className="w-full py-3.5 bg-green-600 hover:bg-green-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg flex items-center justify-center gap-2"
+              >
+                <MessageCircle className="h-4 w-4" />
+                {language === 'hi' ? 'WhatsApp से रिन्यू करें' : 'Renew on WhatsApp'}
+              </a>
+              <div className="flex gap-2.5">
+                <Link
+                  to="/pricing"
+                  className="flex-1 py-3 bg-brand-navy text-white rounded-xl font-black text-[10px] uppercase tracking-widest"
+                >
+                  {language === 'hi' ? 'प्लान देखें' : 'View Plans'}
+                </Link>
+                <button
+                  onClick={() => navigate('/')}
+                  className="flex-1 py-3 bg-slate-100 text-brand-navy rounded-xl font-black text-[10px] uppercase tracking-widest"
+                >
+                  {language === 'hi' ? 'होम पेज' : 'Home'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
   const mapsHref =
     business.location && business.location.startsWith('http')
       ? business.location
       : `https://maps.google.com/?q=${encodeURIComponent(
           `${business.name} ${business.address || 'Bhilai'}`
         )}`;
+
+  const galleryPhotos = [
+    business.image,
+    ...(business.gallery || []).filter((u) => u && u !== business.image),
+  ].slice(0, isAdmin ? 15 : caps.totalPhotos);
+
+  const youtubeEmbed = caps.video ? getYouTubeEmbedUrl(business.videoUrl) : null;
+  const igUrl = caps.social ? safeExternalUrl(business.instagramUrl) : null;
+  const fbUrl = caps.social ? safeExternalUrl(business.facebookUrl) : null;
+  const ytUrl = caps.social ? safeExternalUrl(business.youtubeUrl) : null;
+  const hasSocialLinks = Boolean(igUrl || fbUrl || ytUrl);
+  const canDownloadPoster = Boolean(
+    isAdmin || (isOwner && (business.plan === 'premium' || business.plan === 'vip'))
+  );
 
   return (
     <motion.div
@@ -403,11 +576,56 @@ const BusinessProfile: React.FC = () => {
           </div>
         </div>
 
+        {isExpired && isAdmin && (
+          <div className="max-w-7xl mx-auto px-4 lg:px-8 pt-6">
+            <div className="bg-amber-50 border border-amber-300 text-amber-900 px-5 py-3.5 rounded-2xl font-bold text-xs sm:text-sm flex items-center gap-2 shadow-sm">
+              <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0" />
+              <span>
+                {language === 'hi'
+                  ? `एडमिन व्यू: यह प्रोफाइल एक्सपायर है (${business.validUntil || 'Expired'}) और पब्लिक को नहीं दिख रहा है।`
+                  : `Admin View: This profile is expired (${business.validUntil || 'Expired'}) and hidden from public visitors.`}
+              </span>
+            </div>
+          </div>
+        )}
+
         {saveMessage && (
           <div className="max-w-7xl mx-auto px-4 lg:px-8 pt-6">
             <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-5 py-3.5 rounded-2xl font-bold text-sm flex items-center gap-2 shadow-sm">
               <Check className="h-5 w-5 text-brand-green flex-shrink-0" />
               <span>{saveMessage}</span>
+            </div>
+          </div>
+        )}
+
+        {(isAdmin || isOwner) && stats && (
+          <div className="max-w-7xl mx-auto px-4 lg:px-8 pt-6">
+            <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-[10px] font-black uppercase tracking-widest text-brand-navy flex items-center gap-1.5">
+                  <Eye className="h-3.5 w-3.5 text-brand-green" />
+                  {language === 'hi' ? 'लाइव कस्टमर क्लिक रिपोर्ट' : 'Live Customer Lead Report'}
+                </span>
+                <span className="text-[10px] font-bold text-slate-400">
+                  {language === 'hi' ? 'सिर्फ मालिक और एडमिन के लिए' : 'Owner & Admin Only'}
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-2 sm:gap-3 text-center">
+                {[
+                  { label: language === 'hi' ? 'व्यूज' : 'Views', val: stats.views, cls: 'bg-sky-50 text-sky-700' },
+                  { label: language === 'hi' ? 'कॉल्स' : 'Calls', val: stats.calls, cls: 'bg-emerald-50 text-emerald-700' },
+                  { label: 'WhatsApp', val: stats.whatsapp, cls: 'bg-green-50 text-green-700' },
+                  { label: language === 'hi' ? 'मैप' : 'Maps', val: stats.maps, cls: 'bg-indigo-50 text-indigo-700' },
+                  { label: language === 'hi' ? 'शेयर' : 'Shares', val: stats.shares, cls: 'bg-amber-50 text-amber-700' },
+                ].map((item) => (
+                  <div key={item.label} className={`${item.cls} rounded-2xl py-2.5 px-1`}>
+                    <p className="text-lg sm:text-xl font-black leading-none">{item.val}</p>
+                    <p className="text-[9px] font-black uppercase tracking-wider mt-1 opacity-80">
+                      {item.label}
+                    </p>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         )}
@@ -464,10 +682,11 @@ const BusinessProfile: React.FC = () => {
               </div>
             </section>
 
-            {/* Contact Actions */}
+            {/* Contact Actions (Plan-wise Locks) */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <a
                 href={`tel:${business.phone}`}
+                onClick={() => trackBusinessEvent(business.id, 'calls')}
                 className="flex flex-col items-center justify-center p-6 bg-white border border-slate-100 rounded-[2rem] shadow-xl hover:-translate-y-2 hover:shadow-2xl transition-all group"
               >
                 <div className="h-14 w-14 pamphlet-green text-white rounded-full flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
@@ -477,32 +696,71 @@ const BusinessProfile: React.FC = () => {
                   {t.call}
                 </span>
               </a>
-              <a
-                href={`https://wa.me/91${business.whatsapp.replace(/\D/g, '')}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex flex-col items-center justify-center p-6 bg-white border border-slate-100 rounded-[2rem] shadow-xl hover:-translate-y-2 hover:shadow-2xl transition-all group"
-              >
-                <div className="h-14 w-14 bg-green-500 text-white rounded-full flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
-                  <MessageCircle className="h-7 w-7" />
-                </div>
-                <span className="text-xs font-black text-brand-navy uppercase tracking-widest">
-                  {t.whatsapp}
-                </span>
-              </a>
-              <a
-                href={mapsHref}
-                target="_blank"
-                rel="noreferrer"
-                className="flex flex-col items-center justify-center p-6 bg-white border border-slate-100 rounded-[2rem] shadow-xl hover:-translate-y-2 hover:shadow-2xl transition-all group"
-              >
-                <div className="h-14 w-14 pamphlet-navy text-white rounded-full flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
-                  <MapPin className="h-7 w-7" />
-                </div>
-                <span className="text-xs font-black text-brand-navy uppercase tracking-widest">
-                  {t.location}
-                </span>
-              </a>
+
+              {caps.whatsapp ? (
+                <a
+                  href={`https://wa.me/91${business.whatsapp.replace(/\D/g, '')}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => trackBusinessEvent(business.id, 'whatsapp')}
+                  className="flex flex-col items-center justify-center p-6 bg-white border border-slate-100 rounded-[2rem] shadow-xl hover:-translate-y-2 hover:shadow-2xl transition-all group"
+                >
+                  <div className="h-14 w-14 bg-green-500 text-white rounded-full flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
+                    <MessageCircle className="h-7 w-7" />
+                  </div>
+                  <span className="text-xs font-black text-brand-navy uppercase tracking-widest">
+                    {t.whatsapp}
+                  </span>
+                </a>
+              ) : (
+                <Link
+                  to="/pricing"
+                  className="flex flex-col items-center justify-center p-6 bg-slate-100/80 border border-dashed border-slate-300 rounded-[2rem] text-center opacity-80 hover:opacity-100 transition-opacity"
+                >
+                  <div className="h-14 w-14 bg-slate-300 text-slate-600 rounded-full flex items-center justify-center mb-4">
+                    <Lock className="h-6 w-6" />
+                  </div>
+                  <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider">
+                    WhatsApp
+                  </span>
+                  <span className="text-[9px] font-bold text-slate-400 mt-0.5">
+                    {language === 'hi' ? 'पेड प्लान में' : 'Starter+'}
+                  </span>
+                </Link>
+              )}
+
+              {caps.map ? (
+                <a
+                  href={mapsHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => trackBusinessEvent(business.id, 'maps')}
+                  className="flex flex-col items-center justify-center p-6 bg-white border border-slate-100 rounded-[2rem] shadow-xl hover:-translate-y-2 hover:shadow-2xl transition-all group"
+                >
+                  <div className="h-14 w-14 pamphlet-navy text-white rounded-full flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
+                    <MapPin className="h-7 w-7" />
+                  </div>
+                  <span className="text-xs font-black text-brand-navy uppercase tracking-widest">
+                    {t.location}
+                  </span>
+                </a>
+              ) : (
+                <Link
+                  to="/pricing"
+                  className="flex flex-col items-center justify-center p-6 bg-slate-100/80 border border-dashed border-slate-300 rounded-[2rem] text-center opacity-80 hover:opacity-100 transition-opacity"
+                >
+                  <div className="h-14 w-14 bg-slate-300 text-slate-600 rounded-full flex items-center justify-center mb-4">
+                    <Lock className="h-6 w-6" />
+                  </div>
+                  <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider">
+                    {t.location}
+                  </span>
+                  <span className="text-[9px] font-bold text-slate-400 mt-0.5">
+                    {language === 'hi' ? 'पेड प्लान में' : 'Starter+'}
+                  </span>
+                </Link>
+              )}
+
               <button
                 onClick={shareProfile}
                 className="flex flex-col items-center justify-center p-6 bg-white border border-slate-100 rounded-[2rem] shadow-xl hover:-translate-y-2 hover:shadow-2xl transition-all group"
@@ -515,6 +773,99 @@ const BusinessProfile: React.FC = () => {
                 </span>
               </button>
             </div>
+
+            {/* Photo Gallery (1 Free / 5 Starter / 15 Premium & VIP) */}
+            {galleryPhotos.length > 1 && (
+              <section className="bg-white rounded-[2.5rem] p-7 md:p-8 shadow-xl border border-slate-100">
+                <div className="flex items-center justify-between mb-5">
+                  <h3 className="text-lg font-black text-brand-navy flex items-center gap-2.5 uppercase tracking-tight italic">
+                    <ImageIcon className="h-5 w-5 text-brand-green" />
+                    {language === 'hi' ? 'फोटो गैलरी' : 'Photo Gallery'}
+                  </h3>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                    {galleryPhotos.length} / {isAdmin ? 15 : caps.totalPhotos}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                  {galleryPhotos.map((photoUrl, idx) => (
+                    <button
+                      key={`${photoUrl}-${idx}`}
+                      type="button"
+                      onClick={() => setLightboxImage(photoUrl)}
+                      className="aspect-square rounded-2xl overflow-hidden bg-slate-100 border border-slate-100 group"
+                    >
+                      <img
+                        src={photoUrl}
+                        alt={`${business.name} ${idx + 1}`}
+                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                        referrerPolicy="no-referrer"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Business Video (Premium / VIP) */}
+            {youtubeEmbed && (
+              <section className="bg-white rounded-[2.5rem] p-7 md:p-8 shadow-xl border border-slate-100">
+                <h3 className="text-lg font-black text-brand-navy flex items-center gap-2.5 uppercase tracking-tight italic mb-5">
+                  <Video className="h-5 w-5 text-rose-500" />
+                  {language === 'hi' ? 'बिजनेस वीडियो' : 'Business Video'}
+                </h3>
+                <div className="aspect-video w-full rounded-2xl overflow-hidden bg-slate-900 shadow-inner">
+                  <iframe
+                    src={youtubeEmbed}
+                    title={`${business.name} video`}
+                    className="w-full h-full"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+              </section>
+            )}
+
+            {/* Social Media Links (Premium / VIP) */}
+            {hasSocialLinks && (
+              <section className="bg-white rounded-[2.5rem] p-7 md:p-8 shadow-xl border border-slate-100">
+                <h3 className="text-lg font-black text-brand-navy flex items-center gap-2.5 uppercase tracking-tight italic mb-5">
+                  <ExternalLink className="h-5 w-5 text-brand-green" />
+                  {language === 'hi' ? 'सोशल मीडिया पर जुड़ें' : 'Connect on Social Media'}
+                </h3>
+                <div className="flex flex-wrap gap-3">
+                  {igUrl && (
+                    <a
+                      href={igUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-5 py-3 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow hover:scale-105 transition-transform flex items-center gap-2"
+                    >
+                      Instagram <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                  {fbUrl && (
+                    <a
+                      href={fbUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-5 py-3 bg-blue-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow hover:scale-105 transition-transform flex items-center gap-2"
+                    >
+                      Facebook <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                  {ytUrl && (
+                    <a
+                      href={ytUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-5 py-3 bg-red-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow hover:scale-105 transition-transform flex items-center gap-2"
+                    >
+                      YouTube <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                </div>
+              </section>
+            )}
           </div>
 
           {/* Sidebar / Permanent Dynamic QR */}
@@ -527,7 +878,10 @@ const BusinessProfile: React.FC = () => {
                 {language === 'hi' ? 'परमानेंट डायनामिक QR' : 'Permanent Live QR'}
               </div>
 
-              <div className="qr-container relative inline-block p-6 bg-slate-50 rounded-[2.5rem] mb-5 shadow-inner ring-4 ring-slate-100">
+              <div
+                ref={qrWrapperRef}
+                className="qr-container relative inline-block p-6 bg-slate-50 rounded-[2.5rem] mb-5 shadow-inner ring-4 ring-slate-100"
+              >
                 <QRCodeSVG
                   value={permanentUrl}
                   size={200}
@@ -559,12 +913,31 @@ const BusinessProfile: React.FC = () => {
                 </span>
               </button>
 
-              <button
-                onClick={downloadQR}
-                className="flex items-center justify-center gap-3 w-full py-4 pamphlet-green text-white rounded-[1.5rem] font-black shadow-xl shadow-emerald-200 hover:scale-105 transition-all uppercase tracking-widest text-xs"
-              >
-                <QrIcon className="h-5 w-5" /> {t.downloadQR}
-              </button>
+              <div className="space-y-2.5">
+                <button
+                  onClick={downloadQR}
+                  className="flex items-center justify-center gap-3 w-full py-4 pamphlet-green text-white rounded-[1.5rem] font-black shadow-xl shadow-emerald-200 hover:scale-105 transition-all uppercase tracking-widest text-xs"
+                >
+                  <QrIcon className="h-5 w-5" /> {t.downloadQR}
+                </button>
+                {canDownloadPoster && (
+                  <button
+                    type="button"
+                    disabled={posterBusy}
+                    onClick={handleDownloadPoster}
+                    className="flex items-center justify-center gap-2 w-full py-3.5 bg-brand-navy text-white rounded-[1.5rem] font-black hover:bg-brand-navy/90 transition-all uppercase tracking-widest text-[11px] disabled:opacity-60"
+                  >
+                    <Download className="h-4 w-4 text-emerald-400" />
+                    {posterBusy
+                      ? language === 'hi'
+                        ? 'पोस्टर बन रहा है...'
+                        : 'Creating Poster...'
+                      : language === 'hi'
+                        ? 'प्रोमो पोस्टर डाउनलोड करें'
+                        : 'Download Promo Poster'}
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="bg-brand-navy rounded-[2.5rem] p-8 text-white relative overflow-hidden">
@@ -799,6 +1172,123 @@ const BusinessProfile: React.FC = () => {
                 />
               </div>
 
+              {/* Plan-gated Media & Social Fields */}
+              <div className="pt-3 border-t border-slate-100 space-y-4">
+                <p className="text-[10px] font-black uppercase tracking-widest text-brand-navy flex items-center gap-1.5">
+                  <Crown className="h-3.5 w-3.5 text-amber-500" />
+                  {language === 'hi'
+                    ? 'गैलरी, वीडियो और सोशल मीडिया'
+                    : 'Gallery, Video & Social Links'}
+                </p>
+
+                {isAdmin || caps.maxExtraPhotos > 0 ? (
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                      {language === 'hi'
+                        ? `अतिरिक्त फोटो लिंक (हर लाइन में 1 लिंक, अधिकतम ${isAdmin ? 14 : caps.maxExtraPhotos})`
+                        : `Extra Photo URLs (1 per line, max ${isAdmin ? 14 : caps.maxExtraPhotos})`}
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={galleryText}
+                      onChange={(e) => setGalleryText(e.target.value)}
+                      placeholder="https://images.unsplash.com/..."
+                      className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
+                    />
+                  </div>
+                ) : (
+                  <div className="p-3 bg-slate-50 border border-dashed border-slate-200 rounded-xl text-[11px] font-bold text-slate-500 flex items-center gap-2">
+                    <Lock className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
+                    {language === 'hi'
+                      ? 'अतिरिक्त फोटो गैलरी Starter (5 फोटो) व Premium/VIP (15 फोटो) में मिलती है।'
+                      : 'Photo gallery unlocks on Starter (5 photos) and Premium/VIP (15 photos).'}
+                  </div>
+                )}
+
+                {isAdmin || caps.video ? (
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                      YouTube Video URL
+                    </label>
+                    <input
+                      value={editForm.videoUrl || ''}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, videoUrl: e.target.value })
+                      }
+                      placeholder="https://youtu.be/..."
+                      className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                    />
+                  </div>
+                ) : (
+                  <div className="p-3 bg-slate-50 border border-dashed border-slate-200 rounded-xl text-[11px] font-bold text-slate-500 flex items-center gap-2">
+                    <Lock className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
+                    {language === 'hi'
+                      ? 'YouTube वीडियो और सोशल लिंक Premium/VIP प्लान में उपलब्ध हैं।'
+                      : 'Video embed & Social links unlock on Premium/VIP plans.'}
+                  </div>
+                )}
+
+                {(isAdmin || caps.social) && (
+                  <div className="grid sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                        Instagram URL
+                      </label>
+                      <input
+                        value={editForm.instagramUrl || ''}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, instagramUrl: e.target.value })
+                        }
+                        placeholder="https://instagram.com/..."
+                        className="w-full mt-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                        Facebook URL
+                      </label>
+                      <input
+                        value={editForm.facebookUrl || ''}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, facebookUrl: e.target.value })
+                        }
+                        placeholder="https://facebook.com/..."
+                        className="w-full mt-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                        YouTube Channel
+                      </label>
+                      <input
+                        value={editForm.youtubeUrl || ''}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, youtubeUrl: e.target.value })
+                        }
+                        placeholder="https://youtube.com/..."
+                        className="w-full mt-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {(isAdmin || caps.banner) && (
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-amber-600 tracking-widest">
+                      VIP Home Banner Image URL
+                    </label>
+                    <input
+                      value={editForm.bannerUrl || ''}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, bannerUrl: e.target.value })
+                      }
+                      placeholder="https://images.unsplash.com/..."
+                      className="w-full mt-1 px-4 py-3 bg-amber-50/50 border border-amber-200 rounded-xl font-bold text-sm"
+                    />
+                  </div>
+                )}
+              </div>
+
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"
@@ -817,6 +1307,30 @@ const BusinessProfile: React.FC = () => {
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* Gallery Lightbox Modal */}
+      {lightboxImage && (
+        <div
+          className="fixed inset-0 z-[2100] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setLightboxImage(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxImage(null)}
+            aria-label="Close preview"
+            className="absolute top-5 right-5 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center"
+          >
+            <X className="h-6 w-6" />
+          </button>
+          <img
+            src={lightboxImage}
+            alt="Preview"
+            className="max-w-full max-h-[88vh] rounded-2xl object-contain shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+            referrerPolicy="no-referrer"
+          />
         </div>
       )}
 

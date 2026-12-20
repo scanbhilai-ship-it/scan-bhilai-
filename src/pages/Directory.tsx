@@ -7,6 +7,12 @@ import { useBusinesses } from '../context/BusinessContext';
 import { Business } from '../types';
 import { getPublicSiteOrigin } from '../utils/siteUrl';
 import {
+  getPlanCapabilities,
+  isBusinessPubliclyLive,
+  sortBusinessesByPlan,
+} from '../utils/planFeatures';
+import { trackBusinessEvent } from '../utils/leadTracker';
+import {
   Search,
   ShieldCheck,
   Phone,
@@ -31,9 +37,13 @@ const Directory: React.FC = () => {
   const [showCategoryQr, setShowCategoryQr] = useState(false);
   const publicOrigin = getPublicSiteOrigin();
 
+  const liveBusinesses = useMemo(
+    () => sortBusinessesByPlan(businesses.filter(isBusinessPubliclyLive)),
+    [businesses]
+  );
+
   const filteredBusinesses = useMemo(() => {
-    return businesses.filter((bus) => {
-      if (bus.isActive === false) return false;
+    return liveBusinesses.filter((bus) => {
       const q = searchQuery.toLowerCase();
       const matchesSearch =
         bus.name.toLowerCase().includes(q) ||
@@ -46,7 +56,7 @@ const Directory: React.FC = () => {
 
       return matchesSearch && matchesCategory;
     });
-  }, [businesses, searchQuery, selectedCategory]);
+  }, [liveBusinesses, searchQuery, selectedCategory]);
 
   const categories = Object.keys(t.categories).filter((c) => c !== 'more');
 
@@ -62,8 +72,8 @@ const Directory: React.FC = () => {
           <div className="max-w-7xl mx-auto flex flex-col items-center relative z-10">
             <span className="bg-white/10 text-emerald-300 px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-3 border border-white/10">
               {language === 'hi'
-                ? `मास्टर QR डायरेक्टरी (${businesses.length} बिजनेस)`
-                : `Master QR Directory (${businesses.length} Businesses)`}
+                ? `मास्टर QR डायरेक्टरी (${liveBusinesses.length} बिजनेस)`
+                : `Master QR Directory (${liveBusinesses.length} Businesses)`}
             </span>
             <h2 className="text-4xl font-black text-white mb-8 italic uppercase tracking-tighter">
               {t.directory}
@@ -199,20 +209,39 @@ const Directory: React.FC = () => {
                     <div className="mt-auto flex items-center gap-3 pt-6 border-t border-slate-50">
                       <a
                         href={`tel:${bus.phone}`}
-                        onClick={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          trackBusinessEvent(bus.id, 'calls');
+                        }}
                         className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-navy text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-navy/90 hover:scale-105 active:scale-95"
                       >
                         <Phone className="h-3 w-3" /> {t.call}
                       </a>
-                      <a
-                        href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 hover:scale-105 active:scale-95 shadow-lg shadow-emerald-900/10"
-                      >
-                        <MessageCircle className="h-3 w-3" /> {t.whatsapp}
-                      </a>
+                      {getPlanCapabilities(bus.plan).whatsapp ? (
+                        <a
+                          href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            trackBusinessEvent(bus.id, 'whatsapp');
+                          }}
+                          className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 hover:scale-105 active:scale-95 shadow-lg shadow-emerald-900/10"
+                        >
+                          <MessageCircle className="h-3 w-3" /> {t.whatsapp}
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/business/${bus.id}`);
+                          }}
+                          className="flex-1 flex items-center justify-center gap-2 py-3 bg-slate-100 text-brand-navy rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-slate-200"
+                        >
+                          <QrCode className="h-3 w-3" /> {language === 'hi' ? 'कार्ड देखें' : 'View Card'}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </motion.div>

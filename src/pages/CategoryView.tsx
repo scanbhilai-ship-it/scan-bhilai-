@@ -7,6 +7,12 @@ import { useBusinesses } from '../context/BusinessContext';
 import { Business } from '../types';
 import { getPublicSiteOrigin } from '../utils/siteUrl';
 import {
+  getPlanCapabilities,
+  isBusinessPubliclyLive,
+  sortBusinessesByPlan,
+} from '../utils/planFeatures';
+import { trackBusinessEvent } from '../utils/leadTracker';
+import {
   ArrowLeft,
   Star,
   Phone,
@@ -26,8 +32,13 @@ const CategoryView: React.FC = () => {
   const [showCategoryQr, setShowCategoryQr] = useState(false);
   const [selectedQrBiz, setSelectedQrBiz] = useState<Business | null>(null);
 
-  const list = businesses.filter(
-    (b) => b.category === id && b.isActive !== false
+  const list = sortBusinessesByPlan(
+    businesses.filter(
+      (b) =>
+        b.category === id &&
+        isBusinessPubliclyLive(b) &&
+        getPlanCapabilities(b.plan).categoryListing
+    )
   );
   const categoryName = t.categories[id as keyof typeof t.categories] || id || '';
   const publicOrigin = getPublicSiteOrigin();
@@ -152,7 +163,10 @@ const CategoryView: React.FC = () => {
                       <div className="mt-auto flex items-center gap-3 pt-6 border-t border-slate-50">
                         <a
                           href={`tel:${bus.phone}`}
-                          onClick={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            trackBusinessEvent(bus.id, 'calls');
+                          }}
                           className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-navy text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-navy/90 hover:scale-105 active:scale-95"
                         >
                           <Phone className="h-3 w-3" /> {t.call}
@@ -161,7 +175,10 @@ const CategoryView: React.FC = () => {
                           href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
                           target="_blank"
                           rel="noreferrer"
-                          onClick={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            trackBusinessEvent(bus.id, 'whatsapp');
+                          }}
                           className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 hover:scale-105 active:scale-95 shadow-lg shadow-emerald-900/10"
                         >
                           <MessageCircle className="h-3.5 w-3.5" /> {t.whatsapp}
@@ -173,17 +190,30 @@ const CategoryView: React.FC = () => {
               ))}
             </div>
           ) : (
-            <div className="bg-white rounded-3xl p-12 text-center border border-dashed border-slate-200">
+            <div className="bg-white rounded-3xl p-12 text-center border border-dashed border-slate-200 max-w-xl mx-auto">
               <div className="w-16 h-16 bg-slate-50 text-slate-300 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Search className="h-8 w-8" />
               </div>
-              <p className="text-slate-500 font-medium">{t.noBusinesses}</p>
-              <Link
-                to="/register"
-                className="mt-4 inline-block text-emerald-600 font-bold hover:underline"
-              >
-                {t.addYourBusiness}
-              </Link>
+              <p className="text-slate-600 font-bold">{t.noBusinesses}</p>
+              <p className="text-xs text-slate-400 font-bold mt-2">
+                {language === 'hi'
+                  ? 'कैटेगरी लिस्टिंग केवल Premium और VIP प्लान में शामिल है।'
+                  : 'Category page listing is included exclusively in Premium & VIP plans.'}
+              </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  to="/pricing"
+                  className="px-5 py-2.5 bg-brand-navy text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-brand-navy/90 transition-colors"
+                >
+                  {language === 'hi' ? 'प्लान देखें' : 'View Plans'}
+                </Link>
+                <Link
+                  to={`/directory?category=${id || 'all'}`}
+                  className="px-5 py-2.5 bg-slate-100 text-brand-navy rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-200 transition-colors"
+                >
+                  {language === 'hi' ? 'सभी बिजनेस देखें' : 'Browse Directory'}
+                </Link>
+              </div>
             </div>
           )}
         </div>

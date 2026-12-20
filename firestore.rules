@@ -62,12 +62,16 @@ service cloud.firestore {
       return plan in ['free', 'starter', 'premium', 'vip'];
     }
 
+    function isValidBillingCycle(cycle) {
+      return cycle in ['30d', '3m', '6m', '12m'];
+    }
+
     function isValidPlanAmount(plan, amount) {
       return amount is number && (
         (plan == 'free' && amount == 0) ||
-        (plan == 'starter' && (amount == 1299 || amount == 999)) ||
-        (plan == 'premium' && (amount == 3249 || amount == 2499)) ||
-        (plan == 'vip' && (amount == 6499 || amount == 4999))
+        (plan == 'starter' && (amount == 1299 || amount == 2199 || amount == 3899 || amount == 999)) ||
+        (plan == 'premium' && (amount == 3249 || amount == 5499 || amount == 9749 || amount == 2499)) ||
+        (plan == 'vip' && (amount == 6499 || amount == 10999 || amount == 19499 || amount == 4999))
       );
     }
 
@@ -87,8 +91,9 @@ service cloud.firestore {
         'id', 'name', 'category', 'phone', 'whatsapp', 'location', 'address',
         'timings', 'description', 'descriptionHi', 'offerTitle', 'offerBadge',
         'image', 'rating', 'reviews', 'isVerified', 'isFeatured', 'isActive',
-        'plan', 'planAmount', 'paymentStatus', 'paymentRef', 'validUntil',
-        'ownerId', 'createdAt', 'updatedAt'
+        'plan', 'billingCycle', 'planAmount', 'paymentStatus', 'paymentRef', 'validUntil',
+        'ownerId', 'gallery', 'videoUrl', 'instagramUrl', 'facebookUrl', 'youtubeUrl',
+        'bannerUrl', 'createdAt', 'updatedAt'
       ]) &&
       data.id == expectedId &&
       isValidId(data.id) &&
@@ -110,13 +115,36 @@ service cloud.firestore {
       data.isFeatured is bool &&
       data.isActive is bool &&
       data.plan is string && isValidPlan(data.plan) &&
+      (!('billingCycle' in data) || (data.billingCycle is string && isValidBillingCycle(data.billingCycle))) &&
       isValidPlanAmount(data.plan, data.planAmount) &&
       data.paymentStatus is string && isValidPaymentStatus(data.paymentStatus) &&
       data.paymentRef is string && data.paymentRef.size() <= 120 &&
       data.validUntil is string && data.validUntil.size() <= 40 &&
       data.ownerId is string && isValidId(data.ownerId) &&
+      (!('gallery' in data) || (data.gallery is list && data.gallery.size() <= 14 && (data.gallery.size() == 0 || (data.gallery[0] is string && data.gallery[0].size() <= 1000)))) &&
+      (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 300)) &&
+      (!('instagramUrl' in data) || (data.instagramUrl is string && data.instagramUrl.size() <= 300)) &&
+      (!('facebookUrl' in data) || (data.facebookUrl is string && data.facebookUrl.size() <= 300)) &&
+      (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 300)) &&
+      (!('bannerUrl' in data) || (data.bannerUrl is string && data.bannerUrl.size() <= 1000)) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
+    }
+
+    function isValidBusinessStats(data) {
+      return data.keys().hasAll(['views', 'calls', 'whatsapp', 'maps', 'shares', 'updatedAt']) &&
+      data.keys().hasOnly(['views', 'calls', 'whatsapp', 'maps', 'shares', 'updatedAt']) &&
+      data.views is number && data.views >= 0 && data.views <= 10000000 &&
+      data.calls is number && data.calls >= 0 && data.calls <= 10000000 &&
+      data.whatsapp is number && data.whatsapp >= 0 && data.whatsapp <= 10000000 &&
+      data.maps is number && data.maps >= 0 && data.maps <= 10000000 &&
+      data.shares is number && data.shares >= 0 && data.shares <= 10000000 &&
+      data.updatedAt is timestamp;
+    }
+
+    function isSingleCounterIncrement(field) {
+      return incoming().diff(existing()).affectedKeys().hasOnly([field, 'updatedAt']) &&
+        incoming()[field] == existing()[field] + 1;
     }
 
     function isValidNetworkSettings(data) {
@@ -196,7 +224,8 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly([
               'name', 'category', 'phone', 'whatsapp', 'location', 'address',
               'timings', 'description', 'descriptionHi', 'offerTitle', 'offerBadge',
-              'image', 'updatedAt'
+              'image', 'gallery', 'videoUrl', 'instagramUrl', 'facebookUrl', 'youtubeUrl',
+              'bannerUrl', 'updatedAt'
             ])
           ) || (
             existing().ownerId == request.auth.uid &&
@@ -205,6 +234,35 @@ service cloud.firestore {
           )
         );
 
+      allow delete: if isValidId(businessId) && isAdmin();
+    }
+
+    match /businessStats/{businessId} {
+      allow get: if isValidId(businessId) && (
+        isAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/businesses/$(businessId)) && get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid)
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(businessId) &&
+        isValidBusinessStats(incoming()) &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/businesses/$(businessId)) &&
+        incoming().views <= 1 &&
+        incoming().calls <= 1 &&
+        incoming().whatsapp <= 1 &&
+        incoming().maps <= 1 &&
+        incoming().shares <= 1 &&
+        (incoming().views + incoming().calls + incoming().whatsapp + incoming().maps + incoming().shares) == 1;
+      allow update: if isValidId(businessId) &&
+        isValidBusinessStats(incoming()) &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/businesses/$(businessId)) && (
+          isSingleCounterIncrement('views') ||
+          isSingleCounterIncrement('calls') ||
+          isSingleCounterIncrement('whatsapp') ||
+          isSingleCounterIncrement('maps') ||
+          isSingleCounterIncrement('shares')
+        );
       allow delete: if isValidId(businessId) && isAdmin();
     }
 

@@ -1,8 +1,17 @@
 import React, { useState, useMemo } from 'react';
 import Footer from '../components/Footer';
 import QrShareModal from '../components/QrShareModal';
+import PlanTierBreakdown from '../components/PlanTierBreakdown';
+import PlanComparisonTable from '../components/PlanComparisonTable';
+import VipBannerCarousel from '../components/VipBannerCarousel';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
+import {
+  getPlanCapabilities,
+  isBusinessPubliclyLive,
+  sortBusinessesByPlan,
+} from '../utils/planFeatures';
+import { trackBusinessEvent } from '../utils/leadTracker';
 import {
   Search,
   Home as HomeIcon,
@@ -36,7 +45,17 @@ import {
 import { motion } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { Business, PLAN_PRICES, PLAN_MRP_PRICES } from '../types';
+import {
+  Business,
+  BillingCycle,
+  BILLING_CYCLES,
+  BILLING_CYCLE_DISCOUNT,
+  PLAN_CYCLE_PRICES,
+  PLAN_CYCLE_MRP,
+  PLAN_CYCLE_MONTHLY,
+  getCycleLabel,
+  getCycleShortLabel,
+} from '../types';
 import { getPublicSiteOrigin } from '../utils/siteUrl';
 
 const Home: React.FC = () => {
@@ -47,6 +66,7 @@ const Home: React.FC = () => {
   const [masterFilterCategory, setMasterFilterCategory] = useState<string>('all');
   const [previewQrBusiness, setPreviewQrBusiness] = useState<Business | null>(null);
   const [showCategoryQr, setShowCategoryQr] = useState(false);
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>('3m');
 
   const categories = [
     { id: 'property', icon: <HomeIcon className="h-5 w-5" />, label: t.categories.property, color: 'bg-indigo-900' },
@@ -66,14 +86,26 @@ const Home: React.FC = () => {
     { id: 'more', icon: <Plus className="h-5 w-5" />, label: t.categories.more, color: 'bg-slate-400' },
   ];
 
-  const featured = useMemo(
-    () => businesses.filter((b) => b.isFeatured && b.isActive !== false),
+  const liveBusinesses = useMemo(
+    () => sortBusinessesByPlan(businesses.filter(isBusinessPubliclyLive)),
     [businesses]
   );
 
+  const vipBannerBusinesses = useMemo(
+    () =>
+      liveBusinesses.filter(
+        (b) => b.plan === 'vip' && (Boolean(b.bannerUrl) || b.isFeatured)
+      ),
+    [liveBusinesses]
+  );
+
+  const featured = useMemo(
+    () => liveBusinesses.filter((b) => b.isFeatured),
+    [liveBusinesses]
+  );
+
   const allMasterBusinesses = useMemo(() => {
-    return businesses.filter((b) => {
-      if (b.isActive === false) return false;
+    return liveBusinesses.filter((b) => {
       const matchesCat =
         masterFilterCategory === 'all' || b.category === masterFilterCategory;
       const q = searchQuery.trim().toLowerCase();
@@ -85,7 +117,7 @@ const Home: React.FC = () => {
         (b.address || '').toLowerCase().includes(q);
       return matchesCat && matchesSearch;
     });
-  }, [businesses, masterFilterCategory, searchQuery]);
+  }, [liveBusinesses, masterFilterCategory, searchQuery]);
 
   const masterTitle =
     language === 'hi'
@@ -167,7 +199,7 @@ const Home: React.FC = () => {
                 className="inline-flex items-center gap-2 bg-emerald-50 text-brand-green px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-widest mb-4"
               >
                 <div className="w-2 h-2 bg-brand-green rounded-full animate-pulse" />
-                {t.bhilaiDurg} {t.digitalDirectory} • {businesses.length}{' '}
+                {t.bhilaiDurg} {t.digitalDirectory} • {liveBusinesses.length}{' '}
                 {language === 'hi' ? 'लाइव QR प्रोफाइल' : 'Live QR Profiles'}
               </motion.div>
 
@@ -242,6 +274,9 @@ const Home: React.FC = () => {
           </div>
         </section>
 
+        {/* Auto-Rotating VIP Spotlight Banner */}
+        <VipBannerCarousel businesses={vipBannerBusinesses} />
+
         {/* Categories Section */}
         <section className="max-w-7xl mx-auto mt-6 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between mb-6">
@@ -306,7 +341,7 @@ const Home: React.FC = () => {
                 to="/directory"
                 className="text-[10px] font-black text-brand-navy flex items-center gap-2 hover:gap-3 transition-all uppercase tracking-[0.2em] bg-white px-5 py-2.5 rounded-full shadow-sm hover:shadow-md border border-slate-100 group w-fit"
               >
-                {t.viewAll} ({businesses.length}){' '}
+                {t.viewAll} ({liveBusinesses.length}){' '}
                 <ArrowRight className="h-3.5 w-3.5 text-brand-green group-hover:translate-x-1 transition-transform" />
               </Link>
             </div>
@@ -321,7 +356,7 @@ const Home: React.FC = () => {
                     : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                {t.all} ({businesses.length})
+                {t.all} ({liveBusinesses.length})
               </button>
               {categories
                 .filter((c) => c.id !== 'more')
@@ -440,20 +475,39 @@ const Home: React.FC = () => {
                         <div className="mt-auto flex items-center gap-3 pt-4 border-t border-slate-50">
                           <a
                             href={`tel:${bus.phone}`}
-                            onClick={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              trackBusinessEvent(bus.id, 'calls');
+                            }}
                             className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-navy text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-navy/90 active:scale-95"
                           >
                             <Phone className="h-3.5 w-3.5" /> {t.call}
                           </a>
-                          <a
-                            href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 active:scale-95 shadow-lg shadow-emerald-900/10"
-                          >
-                            <Zap className="h-3.5 w-3.5" /> {t.whatsapp}
-                          </a>
+                          {getPlanCapabilities(bus.plan).whatsapp ? (
+                            <a
+                              href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                trackBusinessEvent(bus.id, 'whatsapp');
+                              }}
+                              className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 active:scale-95 shadow-lg shadow-emerald-900/10"
+                            >
+                              <Zap className="h-3.5 w-3.5" /> {t.whatsapp}
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate(`/business/${bus.id}`);
+                              }}
+                              className="flex-1 flex items-center justify-center gap-2 py-3 bg-slate-100 text-brand-navy rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-slate-200"
+                            >
+                              <QrCode className="h-3.5 w-3.5" /> {language === 'hi' ? 'कार्ड देखें' : 'View Card'}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </motion.div>
@@ -531,7 +585,7 @@ const Home: React.FC = () => {
                   href="#master-qr-profiles"
                   className="text-brand-navy font-black text-[10px] uppercase tracking-widest hover:underline px-2"
                 >
-                  {businesses.length}{' '}
+                  {liveBusinesses.length}{' '}
                   {language === 'hi'
                     ? 'बिजनेस प्रोफाइल जुड़े हैं →'
                     : 'Connected QR Profiles →'}
@@ -764,13 +818,60 @@ const Home: React.FC = () => {
 
         {/* Growth Plans Section */}
         <section className="max-w-7xl mx-auto mt-16 px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
+          <div className="text-center mb-10">
             <div className="bg-slate-200 text-slate-600 inline-block px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-3">
               {t.pricingPlans}
             </div>
             <h3 className="text-3xl font-black text-brand-navy uppercase italic tracking-tighter">
               {t.choosePlan}
             </h3>
+            <p className="text-xs md:text-sm text-slate-500 font-bold mt-2">
+              {language === 'hi'
+                ? 'जितना लंबा प्लान लेंगे, हर महीना उतना ही सस्ता पड़ेगा!'
+                : 'Longer duration = bigger savings every month!'}
+            </p>
+            <div className="mt-5 inline-flex flex-wrap justify-center gap-2 bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
+              {BILLING_CYCLES.map((c) => {
+                const active = billingCycle === c;
+                const badge =
+                  c === '12m'
+                    ? language === 'hi'
+                      ? '25% छूट'
+                      : 'Save 25%'
+                    : c === '6m'
+                      ? language === 'hi'
+                        ? '15% छूट'
+                        : 'Save 15%'
+                      : language === 'hi'
+                        ? '10% छूट'
+                        : '10% off';
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setBillingCycle(c)}
+                    className={`px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+                      active
+                        ? 'bg-brand-navy text-white shadow-md'
+                        : 'text-slate-600 hover:bg-white/70'
+                    }`}
+                  >
+                    <span>{getCycleShortLabel(c, language)}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[8px] font-black ${
+                        active
+                          ? c === '12m'
+                            ? 'bg-brand-gold text-brand-navy'
+                            : 'bg-emerald-400 text-slate-900'
+                          : 'bg-emerald-100 text-emerald-700'
+                      }`}
+                    >
+                      {badge}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4 xl:items-stretch">
@@ -826,23 +927,33 @@ const Home: React.FC = () => {
                 <div className="text-center mb-5">
                   <div className="flex items-baseline justify-center gap-1.5 flex-wrap">
                     <span className="text-3xl font-black text-slate-900">
-                      ₹{PLAN_PRICES.starter.toLocaleString('en-IN')}
+                      ₹{PLAN_CYCLE_PRICES.starter[billingCycle].toLocaleString('en-IN')}
                     </span>
                     <span className="text-sm font-bold text-slate-400 line-through">
-                      {PLAN_MRP_PRICES.starter.toLocaleString('en-IN')}
+                      {PLAN_CYCLE_MRP.starter[billingCycle].toLocaleString('en-IN')}
                     </span>
                     <span className="text-xs font-bold text-slate-700">
-                      10% off
+                      {BILLING_CYCLE_DISCOUNT[billingCycle]}
                     </span>
                   </div>
                   <div className="mt-2 inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md text-[10px] font-bold">
-                    {language === 'hi' ? 'छूट लागू हो गई' : 'Discount applied'}
+                    {language === 'hi'
+                      ? `₹${(PLAN_CYCLE_MRP.starter[billingCycle] - PLAN_CYCLE_PRICES.starter[billingCycle]).toLocaleString('en-IN')} की बचत`
+                      : `Save ₹${(PLAN_CYCLE_MRP.starter[billingCycle] - PLAN_CYCLE_PRICES.starter[billingCycle]).toLocaleString('en-IN')}`}
                     <CheckCircle className="h-3.5 w-3.5 fill-emerald-600 text-white" />
                   </div>
-                  <span className="block text-slate-400 font-bold uppercase text-[10px] mt-1.5">
-                    {t.year}
+                  <span className="block text-slate-500 font-black uppercase text-[10px] mt-1.5">
+                    {getCycleLabel(billingCycle, language)} •{' '}
+                    <span className="text-brand-green">
+                      ₹{PLAN_CYCLE_MONTHLY.starter[billingCycle]}/{language === 'hi' ? 'महीना' : 'mo'}
+                    </span>
                   </span>
                 </div>
+                <PlanTierBreakdown
+                  plan="starter"
+                  selectedCycle={billingCycle}
+                  onSelectCycle={setBillingCycle}
+                />
                 <ul className="space-y-3 mb-7 flex-1">
                   {t.plans.starterFeatures.map((f, i) => (
                     <li
@@ -855,7 +966,7 @@ const Home: React.FC = () => {
                   ))}
                 </ul>
                 <Link
-                  to="/register?plan=starter"
+                  to={`/register?plan=starter&cycle=${billingCycle}`}
                   className="starter-plan w-full py-3 text-center text-white rounded-xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-emerald-100 active:scale-95 transition-transform"
                 >
                   {t.selectPlan}
@@ -877,23 +988,33 @@ const Home: React.FC = () => {
                 <div className="text-center mb-5">
                   <div className="flex items-baseline justify-center gap-1.5 flex-wrap">
                     <span className="text-3xl font-black text-slate-900">
-                      ₹{PLAN_PRICES.premium.toLocaleString('en-IN')}
+                      ₹{PLAN_CYCLE_PRICES.premium[billingCycle].toLocaleString('en-IN')}
                     </span>
                     <span className="text-sm font-bold text-slate-400 line-through">
-                      {PLAN_MRP_PRICES.premium.toLocaleString('en-IN')}
+                      {PLAN_CYCLE_MRP.premium[billingCycle].toLocaleString('en-IN')}
                     </span>
                     <span className="text-xs font-bold text-slate-700">
-                      10% off
+                      {BILLING_CYCLE_DISCOUNT[billingCycle]}
                     </span>
                   </div>
                   <div className="mt-2 inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md text-[10px] font-bold">
-                    {language === 'hi' ? 'छूट लागू हो गई' : 'Discount applied'}
+                    {language === 'hi'
+                      ? `₹${(PLAN_CYCLE_MRP.premium[billingCycle] - PLAN_CYCLE_PRICES.premium[billingCycle]).toLocaleString('en-IN')} की बचत`
+                      : `Save ₹${(PLAN_CYCLE_MRP.premium[billingCycle] - PLAN_CYCLE_PRICES.premium[billingCycle]).toLocaleString('en-IN')}`}
                     <CheckCircle className="h-3.5 w-3.5 fill-emerald-600 text-white" />
                   </div>
-                  <span className="block text-slate-400 font-bold uppercase text-[10px] mt-1.5">
-                    {t.year}
+                  <span className="block text-slate-500 font-black uppercase text-[10px] mt-1.5">
+                    {getCycleLabel(billingCycle, language)} •{' '}
+                    <span className="text-brand-green">
+                      ₹{PLAN_CYCLE_MONTHLY.premium[billingCycle]}/{language === 'hi' ? 'महीना' : 'mo'}
+                    </span>
                   </span>
                 </div>
+                <PlanTierBreakdown
+                  plan="premium"
+                  selectedCycle={billingCycle}
+                  onSelectCycle={setBillingCycle}
+                />
                 <ul className="space-y-3 mb-7 flex-1">
                   {t.plans.premiumFeatures.map((f, i) => (
                     <li
@@ -906,7 +1027,7 @@ const Home: React.FC = () => {
                   ))}
                 </ul>
                 <Link
-                  to="/register?plan=premium"
+                  to={`/register?plan=premium&cycle=${billingCycle}`}
                   className="premium-plan w-full py-3 text-center text-white rounded-xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-blue-100 active:scale-95 transition-transform"
                 >
                   {t.startGrowing}
@@ -925,23 +1046,33 @@ const Home: React.FC = () => {
                 <div className="text-center mb-5">
                   <div className="flex items-baseline justify-center gap-1.5 flex-wrap">
                     <span className="text-3xl font-black text-slate-900">
-                      ₹{PLAN_PRICES.vip.toLocaleString('en-IN')}
+                      ₹{PLAN_CYCLE_PRICES.vip[billingCycle].toLocaleString('en-IN')}
                     </span>
                     <span className="text-sm font-bold text-slate-400 line-through">
-                      {PLAN_MRP_PRICES.vip.toLocaleString('en-IN')}
+                      {PLAN_CYCLE_MRP.vip[billingCycle].toLocaleString('en-IN')}
                     </span>
                     <span className="text-xs font-bold text-slate-700">
-                      10% off
+                      {BILLING_CYCLE_DISCOUNT[billingCycle]}
                     </span>
                   </div>
                   <div className="mt-2 inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md text-[10px] font-bold">
-                    {language === 'hi' ? 'छूट लागू हो गई' : 'Discount applied'}
+                    {language === 'hi'
+                      ? `₹${(PLAN_CYCLE_MRP.vip[billingCycle] - PLAN_CYCLE_PRICES.vip[billingCycle]).toLocaleString('en-IN')} की बचत`
+                      : `Save ₹${(PLAN_CYCLE_MRP.vip[billingCycle] - PLAN_CYCLE_PRICES.vip[billingCycle]).toLocaleString('en-IN')}`}
                     <CheckCircle className="h-3.5 w-3.5 fill-emerald-600 text-white" />
                   </div>
-                  <span className="block text-slate-400 font-bold uppercase text-[10px] mt-1.5">
-                    {t.year}
+                  <span className="block text-slate-500 font-black uppercase text-[10px] mt-1.5">
+                    {getCycleLabel(billingCycle, language)} •{' '}
+                    <span className="text-brand-green">
+                      ₹{PLAN_CYCLE_MONTHLY.vip[billingCycle]}/{language === 'hi' ? 'महीना' : 'mo'}
+                    </span>
                   </span>
                 </div>
+                <PlanTierBreakdown
+                  plan="vip"
+                  selectedCycle={billingCycle}
+                  onSelectCycle={setBillingCycle}
+                />
                 <ul className="space-y-3 mb-7 flex-1">
                   {t.plans.vipFeatures.map((f, i) => (
                     <li
@@ -954,7 +1085,7 @@ const Home: React.FC = () => {
                   ))}
                 </ul>
                 <Link
-                  to="/register?plan=vip"
+                  to={`/register?plan=vip&cycle=${billingCycle}`}
                   className="vip-plan w-full py-3 text-center text-white rounded-xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-orange-100 active:scale-95 transition-transform"
                 >
                   {t.goVip}
@@ -962,10 +1093,11 @@ const Home: React.FC = () => {
               </div>
             </div>
           </div>
-          <p className="text-center text-xs font-bold text-slate-500 mt-6">
+          <PlanComparisonTable />
+          <p className="text-center text-xs font-bold text-slate-500 mt-4">
             {language === 'hi'
-              ? 'पहले 30 दिन ₹0 फ्री में आज़माएं — फिर पसंद आने पर Starter (₹1,299), Premium (₹3,249) या VIP (₹6,499) में अपग्रेड करें। आपका QR कोड कभी नहीं बदलेगा!'
-              : 'Try ₹0 Free for 30 days — upgrade anytime to Starter (₹1,299), Premium (₹3,249), or VIP (₹6,499). Your permanent QR code stays the same!'}
+              ? 'पहले 30 दिन ₹0 फ्री में आज़माएं — फिर 90 दिन (10% छूट), 180 दिन (15% छूट) या 365 दिन (25% छूट) में अपग्रेड करें। आपका QR कोड कभी नहीं बदलेगा!'
+              : 'Try ₹0 Free for 30 days — upgrade anytime to 90 Days (10% off), 180 Days (15% off), or 365 Days (25% off). Your permanent QR code stays the same!'}
           </p>
         </section>
 

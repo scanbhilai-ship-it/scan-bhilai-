@@ -115,7 +115,7 @@
         },
         "plan": {
           "type": "string",
-          "description": "Membership tier (30-day free trial or paid annual plan).",
+          "description": "Membership tier (30-day free trial or paid 3m/6m/12m plan).",
           "enum": [
             "free",
             "starter",
@@ -123,9 +123,19 @@
             "vip"
           ]
         },
+        "billingCycle": {
+          "type": "string",
+          "description": "Optional billing duration: 30d (free trial), 3m (90 days), 6m (180 days), or 12m (365 days).",
+          "enum": [
+            "30d",
+            "3m",
+            "6m",
+            "12m"
+          ]
+        },
         "planAmount": {
           "type": "number",
-          "description": "Membership fee in INR (0 for free trial, 1299 starter, 3249 premium, 6499 vip; legacy 999/2499/4999 also accepted)."
+          "description": "Membership fee in INR (free=0; starter=1299/2199/3899; premium=3249/5499/9749; vip=6499/10999/19499; legacy 999/2499/4999 also accepted)."
         },
         "paymentStatus": {
           "type": "string",
@@ -152,6 +162,35 @@
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gallery": {
+          "type": "array",
+          "description": "Optional list of extra photo URLs (up to 4 for Starter, up to 14 for Premium/VIP)."
+        },
+        "videoUrl": {
+          "type": "string",
+          "description": "Optional YouTube business video URL (Premium/VIP).",
+          "maxLength": 300
+        },
+        "instagramUrl": {
+          "type": "string",
+          "description": "Optional Instagram profile URL (Premium/VIP).",
+          "maxLength": 300
+        },
+        "facebookUrl": {
+          "type": "string",
+          "description": "Optional Facebook page URL (Premium/VIP).",
+          "maxLength": 300
+        },
+        "youtubeUrl": {
+          "type": "string",
+          "description": "Optional YouTube channel URL (Premium/VIP).",
+          "maxLength": 300
+        },
+        "bannerUrl": {
+          "type": "string",
+          "description": "Optional custom wide banner image URL for Home Page VIP carousel.",
+          "maxLength": 1000
         },
         "createdAt": {
           "type": "string",
@@ -190,6 +229,46 @@
         "validUntil",
         "ownerId",
         "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BusinessStats": {
+      "title": "BusinessStats",
+      "description": "Aggregate customer interaction counters per business profile.",
+      "type": "object",
+      "properties": {
+        "views": {
+          "type": "number",
+          "description": "Total profile views."
+        },
+        "calls": {
+          "type": "number",
+          "description": "Total call button clicks."
+        },
+        "whatsapp": {
+          "type": "number",
+          "description": "Total WhatsApp button clicks."
+        },
+        "maps": {
+          "type": "number",
+          "description": "Total Google Map direction clicks."
+        },
+        "shares": {
+          "type": "number",
+          "description": "Total share button clicks."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last interaction timestamp."
+        }
+      },
+      "required": [
+        "views",
+        "calls",
+        "whatsapp",
+        "maps",
+        "shares",
         "updatedAt"
       ]
     },
@@ -330,6 +409,12 @@
         "$ref": "#/entities/Business"
       },
       "description": "Permanent QR business profiles indexed by immutable businessId slug."
+    },
+    "/businessStats/{businessId}": {
+      "schema": {
+        "$ref": "#/entities/BusinessStats"
+      },
+      "description": "Customer interaction counters (views, calls, whatsapp, maps, shares) per business."
     },
     "/networkSettings/{settingId}": {
       "schema": {

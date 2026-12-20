@@ -1,0 +1,140 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Crown, ChevronLeft, ChevronRight, ArrowRight, Sparkles } from 'lucide-react';
+import { Business } from '../types';
+import { useLanguage } from '../context/LanguageContext';
+
+interface VipBannerCarouselProps {
+  businesses: Business[];
+}
+
+const VipBannerCarousel: React.FC<VipBannerCarouselProps> = ({ businesses }) => {
+  const navigate = useNavigate();
+  const { language } = useLanguage();
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const count = businesses.length;
+
+  useEffect(() => {
+    if (count <= 1) return;
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % count);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [count]);
+
+  if (count === 0) return null;
+
+  const currentIdx = activeIndex % count;
+  const current = businesses[currentIdx];
+  const bannerImage = current.bannerUrl || current.image;
+
+  const goPrev = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setActiveIndex((prev) => (prev - 1 + count) % count);
+  };
+
+  const goNext = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setActiveIndex((prev) => (prev + 1) % count);
+  };
+
+  return (
+    <section className="max-w-7xl mx-auto px-4 mt-10">
+      <div className="flex items-center justify-between mb-3 px-1">
+        <div className="flex items-center gap-2">
+          <Crown className="h-4 w-4 text-amber-500" />
+          <h3 className="text-xs sm:text-sm font-black text-brand-navy uppercase tracking-wider">
+            {language === 'hi' ? 'VIP स्पॉटलाइट बैनर' : 'VIP Spotlight Banner'}
+          </h3>
+        </div>
+        {count > 1 && (
+          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+            {currentIdx + 1} / {count}
+          </span>
+        )}
+      </div>
+
+      <div
+        onClick={() => navigate(`/business/${current.id}`)}
+        className="relative h-52 sm:h-64 md:h-72 rounded-3xl overflow-hidden shadow-xl cursor-pointer group border border-amber-200/60"
+      >
+        <img
+          key={current.id}
+          src={bannerImage}
+          alt={current.name}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-brand-navy/95 via-brand-navy/65 to-transparent" />
+
+        <div className="absolute inset-0 p-6 sm:p-10 flex flex-col justify-between">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1 bg-amber-400 text-brand-navy px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest shadow">
+              <Crown className="h-3 w-3" />
+              VIP
+            </span>
+            {current.offerBadge && (
+              <span className="inline-flex items-center gap-1 bg-brand-red text-white px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest shadow">
+                <Sparkles className="h-3 w-3" />
+                {current.offerBadge}
+              </span>
+            )}
+          </div>
+
+          <div className="max-w-lg">
+            <h4 className="text-2xl sm:text-3xl font-black text-white uppercase tracking-tight leading-tight drop-shadow">
+              {current.name}
+            </h4>
+            <p className="text-xs sm:text-sm text-emerald-300 font-bold mt-1.5 line-clamp-1">
+              {current.offerTitle || current.address}
+            </p>
+            <div className="mt-4 inline-flex items-center gap-2 bg-white text-brand-navy px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest group-hover:bg-emerald-400 transition-colors shadow">
+              {language === 'hi' ? 'प्रोफाइल देखें' : 'View Profile'}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </div>
+          </div>
+        </div>
+
+        {count > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label="Previous VIP banner"
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/85 hover:bg-white text-brand-navy flex items-center justify-center shadow-lg transition-colors"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label="Next VIP banner"
+              className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/85 hover:bg-white text-brand-navy flex items-center justify-center shadow-lg transition-colors"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+
+            <div className="absolute bottom-4 right-6 flex items-center gap-1.5">
+              {businesses.map((b, i) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  aria-label={`Slide ${i + 1}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveIndex(i);
+                  }}
+                  className={`h-2 rounded-full transition-all ${
+                    i === currentIdx ? 'w-6 bg-amber-400' : 'w-2 bg-white/50 hover:bg-white'
+                  }`}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+};
+
+export default VipBannerCarousel;

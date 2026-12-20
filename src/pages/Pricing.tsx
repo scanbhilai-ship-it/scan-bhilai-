@@ -1,13 +1,34 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Footer from '../components/Footer';
+import PlanTierBreakdown from '../components/PlanTierBreakdown';
+import PlanComparisonTable from '../components/PlanComparisonTable';
 import { useLanguage } from '../context/LanguageContext';
 import { motion } from 'motion/react';
 import { CheckCircle, CheckCircle2, ShieldCheck, Sparkles, ArrowRight } from 'lucide-react';
-import { PLAN_PRICES, PLAN_MRP_PRICES } from '../types';
+import {
+  BillingCycle,
+  BILLING_CYCLES,
+  BILLING_CYCLE_DISCOUNT,
+  PLAN_CYCLE_PRICES,
+  PLAN_CYCLE_MRP,
+  PLAN_CYCLE_MONTHLY,
+  getCycleLabel,
+  getCycleShortLabel,
+} from '../types';
 
 const PricingPage: React.FC = () => {
   const { t, language } = useLanguage();
+  const [cycle, setCycle] = useState<BillingCycle>('3m');
+
+  const cycleLabel = getCycleLabel(cycle, language);
+  const discountTag = BILLING_CYCLE_DISCOUNT[cycle];
+  const savingsText = (plan: 'starter' | 'premium' | 'vip') => {
+    const saved = PLAN_CYCLE_MRP[plan][cycle] - PLAN_CYCLE_PRICES[plan][cycle];
+    return language === 'hi'
+      ? `₹${saved.toLocaleString('en-IN')} की बचत`
+      : `Save ₹${saved.toLocaleString('en-IN')}`;
+  };
 
   return (
     <div className="min-h-screen bg-white flex flex-col">
@@ -16,22 +37,73 @@ const PricingPage: React.FC = () => {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="text-center mb-12"
+            className="text-center mb-10"
           >
             <span className="text-brand-green font-black uppercase tracking-widest text-[10px] bg-emerald-50 px-4 py-1.5 rounded-full mb-4 inline-flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5" />
               {language === 'hi'
-                ? '₹0 में शुरू करें • कभी भी अपग्रेड करें'
-                : 'Start Free (30 Days) • Upgrade Anytime'}
+                ? '₹0 में शुरू करें • लंबा प्लान = ज़्यादा बचत'
+                : 'Start Free (30 Days) • Longer Plan = Bigger Savings'}
             </span>
             <h1 className="text-4xl md:text-6xl font-black text-brand-navy tracking-tighter uppercase italic">
               {t.choosePlan}
             </h1>
             <p className="mt-4 text-slate-500 max-w-2xl mx-auto font-medium">
               {language === 'hi'
-                ? 'पहले 30 दिन बिल्कुल फ्री में जुड़ें और रिज़ल्ट देखें — या अभी पेड प्लान चुनकर तुरंत कैटेगरी लिस्टिंग, ऑफर और ज़्यादा ग्राहक पाएं।'
-                : 'Start with a 30-day Free Trial to experience real customer scans — or go paid today for Category Listing, WhatsApp leads, and Featured growth.'}
+                ? '3 महीने, 6 महीने या 1 साल चुनें — जितना लंबा प्लान लेंगे, हर महीना उतना ही सस्ता पड़ेगा!'
+                : 'Pick 3 Months, 6 Months, or 1 Year — the longer you commit, the lower your monthly cost!'}
             </p>
+
+            {/* Billing Duration Selector */}
+            <div className="mt-8 inline-flex flex-wrap justify-center gap-2 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 shadow-inner">
+              {BILLING_CYCLES.map((c) => {
+                const active = cycle === c;
+                const badge =
+                  c === '12m'
+                    ? language === 'hi'
+                      ? '25% छूट'
+                      : 'Save 25%'
+                    : c === '6m'
+                      ? language === 'hi'
+                        ? '15% छूट'
+                        : 'Save 15%'
+                      : language === 'hi'
+                        ? '10% छूट'
+                        : '10% off';
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setCycle(c)}
+                    className={`px-4 sm:px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 ${
+                      active
+                        ? 'bg-brand-navy text-white shadow-lg scale-[1.02]'
+                        : 'text-slate-600 hover:bg-white/70'
+                    }`}
+                  >
+                    <span>{getCycleShortLabel(c, language)}</span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[9px] font-black ${
+                        active
+                          ? c === '12m'
+                            ? 'bg-brand-gold text-brand-navy'
+                            : 'bg-emerald-400 text-slate-900'
+                          : 'bg-emerald-100 text-emerald-700'
+                      }`}
+                    >
+                      {badge}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {cycle === '12m' && (
+              <p className="mt-3 text-xs font-black text-emerald-700">
+                {language === 'hi'
+                  ? '★ सबसे ज़्यादा बचत — 3 महीने की तुलना में पूरे 1 साल पर लगभग 1 महीना से भी ज़्यादा फ्री!'
+                  : '★ Best Value — Save 25% compared to paying every 3 months!'}
+              </p>
+            )}
           </motion.div>
 
           {/* 4-Plan Grid */}
@@ -91,23 +163,31 @@ const PricingPage: React.FC = () => {
                 <div className="text-center mb-5">
                   <div className="flex items-baseline justify-center gap-2 flex-wrap">
                     <span className="text-4xl font-black text-slate-900">
-                      ₹{PLAN_PRICES.starter.toLocaleString('en-IN')}
+                      ₹{PLAN_CYCLE_PRICES.starter[cycle].toLocaleString('en-IN')}
                     </span>
                     <span className="text-base font-bold text-slate-400 line-through">
-                      {PLAN_MRP_PRICES.starter.toLocaleString('en-IN')}
+                      {PLAN_CYCLE_MRP.starter[cycle].toLocaleString('en-IN')}
                     </span>
                     <span className="text-sm font-bold text-slate-700">
-                      10% off
+                      {discountTag}
                     </span>
                   </div>
                   <div className="mt-2 inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-3 py-1 rounded-md text-[11px] font-bold">
-                    {language === 'hi' ? 'छूट लागू हो गई' : 'Discount applied'}
+                    {savingsText('starter')}
                     <CheckCircle2 className="h-3.5 w-3.5 fill-emerald-600 text-white" />
                   </div>
-                  <span className="text-slate-400 font-bold uppercase text-xs block mt-2">
-                    {t.year}
+                  <span className="text-slate-500 font-black uppercase text-xs block mt-2">
+                    {cycleLabel} •{' '}
+                    <span className="text-brand-green">
+                      ₹{PLAN_CYCLE_MONTHLY.starter[cycle].toLocaleString('en-IN')}/{language === 'hi' ? 'महीना' : 'mo'}
+                    </span>
                   </span>
                 </div>
+                <PlanTierBreakdown
+                  plan="starter"
+                  selectedCycle={cycle}
+                  onSelectCycle={setCycle}
+                />
                 <ul className="space-y-3 mb-7 flex-1">
                   {t.plans.starterFeatures.map((f, i) => (
                     <li
@@ -120,7 +200,7 @@ const PricingPage: React.FC = () => {
                   ))}
                 </ul>
                 <Link
-                  to="/register?plan=starter"
+                  to={`/register?plan=starter&cycle=${cycle}`}
                   className="bg-emerald-500 hover:bg-emerald-600 w-full py-4 text-center text-white rounded-xl font-black uppercase tracking-widest text-xs shadow-lg shadow-emerald-100 active:scale-95 transition-all"
                 >
                   {t.selectPlan}
@@ -142,21 +222,24 @@ const PricingPage: React.FC = () => {
                 <div className="text-center mb-5">
                   <div className="flex items-baseline justify-center gap-2 flex-wrap">
                     <span className="text-4xl font-black text-slate-900">
-                      ₹{PLAN_PRICES.premium.toLocaleString('en-IN')}
+                      ₹{PLAN_CYCLE_PRICES.premium[cycle].toLocaleString('en-IN')}
                     </span>
                     <span className="text-base font-bold text-slate-400 line-through">
-                      {PLAN_MRP_PRICES.premium.toLocaleString('en-IN')}
+                      {PLAN_CYCLE_MRP.premium[cycle].toLocaleString('en-IN')}
                     </span>
                     <span className="text-sm font-bold text-slate-700">
-                      10% off
+                      {discountTag}
                     </span>
                   </div>
                   <div className="mt-2 inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-3 py-1 rounded-md text-[11px] font-bold">
-                    {language === 'hi' ? 'छूट लागू हो गई' : 'Discount applied'}
+                    {savingsText('premium')}
                     <CheckCircle2 className="h-3.5 w-3.5 fill-emerald-600 text-white" />
                   </div>
-                  <span className="text-slate-400 font-bold uppercase text-xs block mt-2">
-                    {t.year}
+                  <span className="text-slate-500 font-black uppercase text-xs block mt-2">
+                    {cycleLabel} •{' '}
+                    <span className="text-brand-green">
+                      ₹{PLAN_CYCLE_MONTHLY.premium[cycle].toLocaleString('en-IN')}/{language === 'hi' ? 'महीना' : 'mo'}
+                    </span>
                   </span>
                   <span className="inline-block mt-2 bg-emerald-50 text-brand-green px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">
                     {language === 'hi'
@@ -164,6 +247,11 @@ const PricingPage: React.FC = () => {
                       : 'Includes Category Listing'}
                   </span>
                 </div>
+                <PlanTierBreakdown
+                  plan="premium"
+                  selectedCycle={cycle}
+                  onSelectCycle={setCycle}
+                />
                 <ul className="space-y-3 mb-7 flex-1">
                   {t.plans.premiumFeatures.map((f, i) => (
                     <li
@@ -176,7 +264,7 @@ const PricingPage: React.FC = () => {
                   ))}
                 </ul>
                 <Link
-                  to="/register?plan=premium"
+                  to={`/register?plan=premium&cycle=${cycle}`}
                   className="bg-brand-navy hover:bg-brand-navy/90 w-full py-4 text-center text-white rounded-xl font-black uppercase tracking-widest text-xs shadow-lg shadow-blue-100 active:scale-95 transition-all italic"
                 >
                   {t.startGrowing}
@@ -195,23 +283,31 @@ const PricingPage: React.FC = () => {
                 <div className="text-center mb-5">
                   <div className="flex items-baseline justify-center gap-2 flex-wrap">
                     <span className="text-4xl font-black text-slate-900">
-                      ₹{PLAN_PRICES.vip.toLocaleString('en-IN')}
+                      ₹{PLAN_CYCLE_PRICES.vip[cycle].toLocaleString('en-IN')}
                     </span>
                     <span className="text-base font-bold text-slate-400 line-through">
-                      {PLAN_MRP_PRICES.vip.toLocaleString('en-IN')}
+                      {PLAN_CYCLE_MRP.vip[cycle].toLocaleString('en-IN')}
                     </span>
                     <span className="text-sm font-bold text-slate-700">
-                      10% off
+                      {discountTag}
                     </span>
                   </div>
                   <div className="mt-2 inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-3 py-1 rounded-md text-[11px] font-bold">
-                    {language === 'hi' ? 'छूट लागू हो गई' : 'Discount applied'}
+                    {savingsText('vip')}
                     <CheckCircle2 className="h-3.5 w-3.5 fill-emerald-600 text-white" />
                   </div>
-                  <span className="text-slate-400 font-bold uppercase text-xs block mt-2">
-                    {t.year}
+                  <span className="text-slate-500 font-black uppercase text-xs block mt-2">
+                    {cycleLabel} •{' '}
+                    <span className="text-brand-green">
+                      ₹{PLAN_CYCLE_MONTHLY.vip[cycle].toLocaleString('en-IN')}/{language === 'hi' ? 'महीना' : 'mo'}
+                    </span>
                   </span>
                 </div>
+                <PlanTierBreakdown
+                  plan="vip"
+                  selectedCycle={cycle}
+                  onSelectCycle={setCycle}
+                />
                 <ul className="space-y-3 mb-7 flex-1">
                   {t.plans.vipFeatures.map((f, i) => (
                     <li
@@ -224,7 +320,7 @@ const PricingPage: React.FC = () => {
                   ))}
                 </ul>
                 <Link
-                  to="/register?plan=vip"
+                  to={`/register?plan=vip&cycle=${cycle}`}
                   className="bg-orange-500 hover:bg-orange-600 w-full py-4 text-center text-white rounded-xl font-black uppercase tracking-widest text-xs shadow-lg shadow-orange-100 active:scale-95 transition-all"
                 >
                   {t.goVip}
@@ -232,6 +328,8 @@ const PricingPage: React.FC = () => {
               </div>
             </div>
           </div>
+
+          <PlanComparisonTable />
 
           {/* Upgrade / How Free Trial Works Banner */}
           <div className="max-w-5xl mx-auto mb-16 bg-gradient-to-r from-brand-navy to-slate-900 text-white rounded-[2rem] p-6 md:p-10 shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
@@ -248,8 +346,8 @@ const PricingPage: React.FC = () => {
               </h3>
               <p className="text-xs md:text-sm text-white/75 mt-2 max-w-2xl leading-relaxed">
                 {language === 'hi'
-                  ? 'अभी ₹0 देकर Free Trial शुरू करें। 30 दिन बाद अपनी पसंद से Starter (₹1,299/yr), Premium (₹3,249/yr) या VIP (₹6,499/yr) चुनकर अपग्रेड करें — आपका QR कोड वही रहेगा। जो अभी पेमेंट करेंगे, उन्हें पहले ही दिन से पूरे फायदे और कैटेगरी लिस्टिंग मिलेगी!'
-                  : 'Join free today for 30 days with zero risk. After 30 days, upgrade to Starter (₹1,299/yr), Premium (₹3,249/yr), or VIP (₹6,499/yr) while keeping the exact same permanent QR code. Businesses paying today unlock full benefits & Category Listing from Day 1.'}
+                  ? 'अभी ₹0 देकर 30 दिन Free Trial शुरू करें। उसके बाद अपनी सुविधा से 3 महीने, 6 महीने या 1 साल का प्लान चुनें — आपका QR कोड वही रहेगा और 1 साल पर पूरे 25% तक की बचत मिलेगी।'
+                  : 'Start free today for 30 days with zero risk. Upgrade anytime to 3-Month, 6-Month (15% off), or 1-Year (25% off) plans while keeping the exact same permanent QR code.'}
               </p>
             </div>
             <Link

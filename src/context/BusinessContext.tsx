@@ -36,11 +36,16 @@ import {
 import {
   Business,
   BusinessPlan,
+  BillingCycle,
+  StoredBillingCycle,
+  BILLING_CYCLE_DAYS,
   NetworkSettings,
   PaymentStatus,
-  PLAN_PRICES,
+  PLAN_CYCLE_PRICES,
+  getCycleFromAmount,
 } from '../types';
 import { mockBusinesses } from '../data';
+import { getPlanCapabilities } from '../utils/planFeatures';
 
 export const VALID_CATEGORIES = [
   'property',
@@ -138,6 +143,26 @@ export function sanitizeBusinessInput(
     ? Math.min(1000000, Math.max(0, Math.round(reviewsNum)))
     : 1;
 
+  const validCycle: StoredBillingCycle =
+    validPlan === 'free'
+      ? '30d'
+      : raw.billingCycle === '6m' || raw.billingCycle === '12m' || raw.billingCycle === '3m'
+        ? raw.billingCycle
+        : getCycleFromAmount(validPlan, raw.planAmount);
+
+  const computedPlanAmount =
+    validPlan === 'free'
+      ? 0
+      : PLAN_CYCLE_PRICES[validPlan][validCycle as BillingCycle];
+
+  const cleanGallery = Array.isArray(raw.gallery)
+    ? raw.gallery
+        .filter((u): u is string => typeof u === 'string')
+        .map((u) => u.trim().slice(0, 1000))
+        .filter((u) => /^https?:\/\//i.test(u))
+        .slice(0, 14)
+    : [];
+
   return {
     id: cleanId || `biz-${Date.now()}`,
     name: safeName,
@@ -165,7 +190,8 @@ export function sanitizeBusinessInput(
     isFeatured: Boolean(raw.isFeatured),
     isActive: raw.isActive !== undefined ? Boolean(raw.isActive) : true,
     plan: validPlan,
-    planAmount: PLAN_PRICES[validPlan],
+    billingCycle: validCycle,
+    planAmount: computedPlanAmount,
     paymentStatus: validPaymentStatus,
     paymentRef: (raw.paymentRef || '').trim().slice(0, 120),
     validUntil: (raw.validUntil || '').trim().slice(0, 40),
@@ -173,6 +199,12 @@ export function sanitizeBusinessInput(
       (raw.ownerId || fallbackOwnerId || 'system')
         .replace(/[^a-zA-Z0-9_\-]/g, '')
         .slice(0, 128) || 'system',
+    gallery: cleanGallery,
+    videoUrl: (raw.videoUrl || '').trim().slice(0, 300),
+    instagramUrl: (raw.instagramUrl || '').trim().slice(0, 300),
+    facebookUrl: (raw.facebookUrl || '').trim().slice(0, 300),
+    youtubeUrl: (raw.youtubeUrl || '').trim().slice(0, 300),
+    bannerUrl: (raw.bannerUrl || '').trim().slice(0, 1000),
   };
 }
 
@@ -196,9 +228,16 @@ export interface CreateBusinessInput {
   isFeatured?: boolean;
   isActive?: boolean;
   plan?: BusinessPlan;
+  billingCycle?: StoredBillingCycle;
   paymentStatus?: PaymentStatus;
   paymentRef?: string;
   validUntil?: string;
+  gallery?: string[];
+  videoUrl?: string;
+  instagramUrl?: string;
+  facebookUrl?: string;
+  youtubeUrl?: string;
+  bannerUrl?: string;
 }
 
 interface BusinessContextValue {
@@ -489,20 +528,33 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         ? input.plan
         : 'starter';
 
+    const chosenCycle: StoredBillingCycle =
+      chosenPlan === 'free'
+        ? '30d'
+        : input.billingCycle === '6m' || input.billingCycle === '12m' || input.billingCycle === '3m'
+          ? input.billingCycle
+          : '3m';
+
     const sanitized = sanitizeBusinessInput(
       {
         ...input,
         id: candidateId,
         ownerId: currentUid,
         plan: chosenPlan,
-        planAmount: PLAN_PRICES[chosenPlan],
+        billingCycle: chosenCycle,
+        planAmount:
+          chosenPlan === 'free'
+            ? 0
+            : PLAN_CYCLE_PRICES[chosenPlan][chosenCycle as BillingCycle],
         paymentStatus: adminCreate ? input.paymentStatus || 'paid' : 'pending',
         paymentRef: input.paymentRef || (chosenPlan === 'free' ? 'FREE-TRIAL-30D' : ''),
         validUntil: adminCreate
           ? input.validUntil ||
             (chosenPlan === 'free'
               ? getDaysFromToday(30)
-              : getOneYearFromToday())
+              : chosenCycle === '12m'
+                ? getOneYearFromToday()
+                : getDaysFromToday(BILLING_CYCLE_DAYS[chosenCycle as BillingCycle]))
           : '',
         isVerified: adminCreate ? Boolean(input.isVerified ?? true) : false,
         isFeatured: adminCreate ? Boolean(input.isFeatured ?? false) : false,
@@ -549,6 +601,18 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
 
       if (adminUpdate) {
         const nextPlan = (updates.plan || existingData.plan || 'starter') as BusinessPlan;
+        const nextCycle: StoredBillingCycle =
+          nextPlan === 'free'
+            ? '30d'
+            : updates.billingCycle === '6m' ||
+                updates.billingCycle === '12m' ||
+                updates.billingCycle === '3m'
+              ? updates.billingCycle
+              : existingData.billingCycle === '6m' ||
+                  existingData.billingCycle === '12m' ||
+                  existingData.billingCycle === '3m'
+                ? existingData.billingCycle
+                : getCycleFromAmount(nextPlan, existingData.planAmount);
         const merged = sanitizeBusinessInput(
           {
             ...existingData,
@@ -556,7 +620,11 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
             id: existingData.id,
             ownerId: existingData.ownerId,
             plan: nextPlan,
-            planAmount: PLAN_PRICES[nextPlan],
+            billingCycle: nextCycle,
+            planAmount:
+              nextPlan === 'free'
+                ? 0
+                : PLAN_CYCLE_PRICES[nextPlan][nextCycle as BillingCycle],
           },
           existingData.ownerId
         );
@@ -587,6 +655,7 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
           },
           existingData.ownerId
         );
+        const ownerCaps = getPlanCapabilities(existingData.plan);
         await updateDoc(ref, {
           name: merged.name,
           category: merged.category,
@@ -600,6 +669,12 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
           offerTitle: merged.offerTitle,
           offerBadge: merged.offerBadge,
           image: merged.image,
+          gallery: (merged.gallery || []).slice(0, ownerCaps.maxExtraPhotos),
+          videoUrl: ownerCaps.video ? merged.videoUrl || '' : existingData.videoUrl || '',
+          instagramUrl: ownerCaps.social ? merged.instagramUrl || '' : existingData.instagramUrl || '',
+          facebookUrl: ownerCaps.social ? merged.facebookUrl || '' : existingData.facebookUrl || '',
+          youtubeUrl: ownerCaps.social ? merged.youtubeUrl || '' : existingData.youtubeUrl || '',
+          bannerUrl: ownerCaps.banner ? merged.bannerUrl || '' : existingData.bannerUrl || '',
           updatedAt: serverTimestamp(),
         });
       }
