@@ -1,10 +1,18 @@
-export type BusinessPlan = 'starter' | 'premium' | 'vip';
+export type BusinessPlan = 'free' | 'starter' | 'premium' | 'vip';
 export type PaymentStatus = 'pending' | 'paid' | 'expired';
 
 export const PLAN_PRICES: Record<BusinessPlan, number> = {
-  starter: 999,
-  premium: 2499,
-  vip: 4999,
+  free: 0,
+  starter: 1299,
+  premium: 3249,
+  vip: 6499,
+};
+
+export const PLAN_MRP_PRICES: Record<BusinessPlan, number> = {
+  free: 0,
+  starter: 1443,
+  premium: 3610,
+  vip: 7221,
 };
 
 export type CategoryType =

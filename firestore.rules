@@ -59,14 +59,15 @@ service cloud.firestore {
     }
 
     function isValidPlan(plan) {
-      return plan in ['starter', 'premium', 'vip'];
+      return plan in ['free', 'starter', 'premium', 'vip'];
     }
 
     function isValidPlanAmount(plan, amount) {
       return amount is number && (
-        (plan == 'starter' && amount == 999) ||
-        (plan == 'premium' && amount == 2499) ||
-        (plan == 'vip' && amount == 4999)
+        (plan == 'free' && amount == 0) ||
+        (plan == 'starter' && (amount == 1299 || amount == 999)) ||
+        (plan == 'premium' && (amount == 3249 || amount == 2499)) ||
+        (plan == 'vip' && (amount == 6499 || amount == 4999))
       );
     }
 

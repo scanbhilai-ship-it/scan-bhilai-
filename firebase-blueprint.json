@@ -115,8 +115,9 @@
         },
         "plan": {
           "type": "string",
-          "description": "Paid annual membership tier.",
+          "description": "Membership tier (30-day free trial or paid annual plan).",
           "enum": [
+            "free",
             "starter",
             "premium",
             "vip"
@@ -124,7 +125,7 @@
         },
         "planAmount": {
           "type": "number",
-          "description": "Annual membership fee in INR (999, 2499, or 4999)."
+          "description": "Membership fee in INR (0 for free trial, 1299 starter, 3249 premium, 6499 vip; legacy 999/2499/4999 also accepted)."
         },
         "paymentStatus": {
           "type": "string",

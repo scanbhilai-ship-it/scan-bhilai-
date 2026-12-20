@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import Footer from '../components/Footer';
+import QrShareModal from '../components/QrShareModal';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
+import { Business } from '../types';
+import { getPublicSiteOrigin } from '../utils/siteUrl';
 import {
   ArrowLeft,
   Star,
@@ -11,6 +14,7 @@ import {
   ShieldCheck,
   Search,
   MapPin,
+  QrCode,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -19,11 +23,15 @@ const CategoryView: React.FC = () => {
   const { t, language } = useLanguage();
   const { businesses } = useBusinesses();
   const navigate = useNavigate();
+  const [showCategoryQr, setShowCategoryQr] = useState(false);
+  const [selectedQrBiz, setSelectedQrBiz] = useState<Business | null>(null);
 
   const list = businesses.filter(
     (b) => b.category === id && b.isActive !== false
   );
-  const categoryName = t.categories[id as keyof typeof t.categories] || id;
+  const categoryName = t.categories[id as keyof typeof t.categories] || id || '';
+  const publicOrigin = getPublicSiteOrigin();
+  const categoryUrl = `${publicOrigin}/category/${id || ''}`;
 
   return (
     <motion.div
@@ -34,21 +42,33 @@ const CategoryView: React.FC = () => {
     >
       <main className="flex-1 bg-[#f8fafc] py-12 px-4">
         <div className="max-w-7xl mx-auto">
-          <div className="flex items-center gap-6 mb-12">
-            <button
-              onClick={() => navigate('/')}
-              className="h-12 w-12 bg-white shadow-xl border border-slate-100 text-brand-navy rounded-full flex items-center justify-center hover:bg-slate-50 transition-all hover:scale-110 active:scale-95"
-            >
-              <ArrowLeft className="h-6 w-6" />
-            </button>
-            <div className="flex flex-col">
-              <span className="text-[10px] font-black text-brand-green uppercase tracking-[0.2em] mb-1">
-                Browsing Category
-              </span>
-              <h2 className="text-4xl font-black text-brand-navy uppercase tracking-tighter italic">
-                {categoryName}
-              </h2>
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-12">
+            <div className="flex items-center gap-6">
+              <button
+                onClick={() => navigate('/')}
+                className="h-12 w-12 bg-white shadow-xl border border-slate-100 text-brand-navy rounded-full flex items-center justify-center hover:bg-slate-50 transition-all hover:scale-110 active:scale-95"
+              >
+                <ArrowLeft className="h-6 w-6" />
+              </button>
+              <div className="flex flex-col">
+                <span className="text-[10px] font-black text-brand-green uppercase tracking-[0.2em] mb-1">
+                  {language === 'hi' ? 'कैटेगरी देखें' : 'Browsing Category'}
+                </span>
+                <h2 className="text-4xl font-black text-brand-navy uppercase tracking-tighter italic">
+                  {categoryName}
+                </h2>
+              </div>
             </div>
+
+            {id && (
+              <button
+                onClick={() => setShowCategoryQr(true)}
+                className="inline-flex items-center gap-2 px-5 py-3 bg-white border border-slate-200 hover:border-brand-green text-brand-navy rounded-2xl shadow-sm font-black text-xs uppercase tracking-widest transition-all hover:scale-105"
+              >
+                <QrCode className="h-4 w-4 text-brand-green" />
+                {language === 'hi' ? 'कैटेगरी QR शेयर करें' : 'Category QR'}
+              </button>
+            )}
           </div>
 
           {list.length > 0 ? (
@@ -89,6 +109,22 @@ const CategoryView: React.FC = () => {
                           </div>
                         )}
                       </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedQrBiz(bus);
+                        }}
+                        title={
+                          language === 'hi'
+                            ? 'इस बिजनेस का अलग QR देखें'
+                            : 'View unique business QR'
+                        }
+                        className="absolute top-4 right-4 bg-white/95 hover:bg-white text-brand-navy px-2.5 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 shadow transition-transform hover:scale-105"
+                      >
+                        <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
+                      </button>
                     </div>
 
                     <div className="p-6 flex-1 flex flex-col">
@@ -152,6 +188,54 @@ const CategoryView: React.FC = () => {
           )}
         </div>
       </main>
+
+      <QrShareModal
+        isOpen={showCategoryQr && Boolean(id)}
+        onClose={() => setShowCategoryQr(false)}
+        title={categoryName}
+        badgeLabel={
+          language === 'hi' ? 'यूनिक कैटेगरी QR' : 'Unique Category QR'
+        }
+        subtitle={
+          language === 'hi'
+            ? 'यह QR कोड स्कैन करने पर सीधे यही कैटेगरी खुलेगी — अपने ग्राहकों के साथ आसानी से शेयर करें।'
+            : 'Scanning this QR opens only this category directly — easy to print or share.'
+        }
+        url={categoryUrl}
+        fileName={`category-${id || 'list'}-QR.png`}
+      />
+
+      <QrShareModal
+        isOpen={Boolean(selectedQrBiz)}
+        onClose={() => setSelectedQrBiz(null)}
+        title={selectedQrBiz?.name || ''}
+        badgeLabel={
+          language === 'hi'
+            ? 'परमानेंट बिजनेस QR'
+            : 'Permanent Business QR'
+        }
+        subtitle={
+          language === 'hi'
+            ? 'यह QR सिर्फ इसी बिजनेस की प्रोफाइल खोलेगा — डायरेक्ट किसी को भी शेयर करें।'
+            : 'This unique QR opens only this business profile directly — share anytime.'
+        }
+        url={
+          selectedQrBiz ? `${publicOrigin}/business/${selectedQrBiz.id}` : ''
+        }
+        fileName={`${selectedQrBiz?.id || 'business'}-Permanent-QR.png`}
+        primaryActionLabel={
+          language === 'hi' ? 'फुल प्रोफाइल खोलें' : 'Open Full Profile'
+        }
+        onPrimaryAction={
+          selectedQrBiz
+            ? () => {
+                const bizId = selectedQrBiz.id;
+                setSelectedQrBiz(null);
+                navigate(`/business/${bizId}`);
+              }
+            : undefined
+        }
+      />
 
       <Footer />
     </motion.div>

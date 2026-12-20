@@ -60,6 +60,12 @@ export const VALID_CATEGORIES = [
   'more',
 ] as const;
 
+export function getDaysFromToday(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().split('T')[0];
+}
+
 export function getOneYearFromToday(): string {
   const d = new Date();
   d.setFullYear(d.getFullYear() + 1);
@@ -101,7 +107,10 @@ export function sanitizeBusinessInput(
     : 'shops';
 
   const validPlan: BusinessPlan =
-    raw.plan === 'vip' || raw.plan === 'premium' || raw.plan === 'starter'
+    raw.plan === 'vip' ||
+    raw.plan === 'premium' ||
+    raw.plan === 'starter' ||
+    raw.plan === 'free'
       ? raw.plan
       : 'starter';
 
@@ -473,7 +482,10 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const adminCreate = Boolean(options?.asAdmin && isAdmin);
     const chosenPlan: BusinessPlan =
-      input.plan === 'vip' || input.plan === 'premium' || input.plan === 'starter'
+      input.plan === 'vip' ||
+      input.plan === 'premium' ||
+      input.plan === 'starter' ||
+      input.plan === 'free'
         ? input.plan
         : 'starter';
 
@@ -485,9 +497,12 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         plan: chosenPlan,
         planAmount: PLAN_PRICES[chosenPlan],
         paymentStatus: adminCreate ? input.paymentStatus || 'paid' : 'pending',
-        paymentRef: input.paymentRef || '',
+        paymentRef: input.paymentRef || (chosenPlan === 'free' ? 'FREE-TRIAL-30D' : ''),
         validUntil: adminCreate
-          ? input.validUntil || getOneYearFromToday()
+          ? input.validUntil ||
+            (chosenPlan === 'free'
+              ? getDaysFromToday(30)
+              : getOneYearFromToday())
           : '',
         isVerified: adminCreate ? Boolean(input.isVerified ?? true) : false,
         isFeatured: adminCreate ? Boolean(input.isFeatured ?? false) : false,

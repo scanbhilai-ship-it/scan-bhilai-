@@ -3,7 +3,8 @@ import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import Footer from '../components/Footer';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses, VALID_CATEGORIES } from '../context/BusinessContext';
-import { Business, BusinessPlan, PLAN_PRICES } from '../types';
+import { Business, BusinessPlan, PLAN_PRICES, PLAN_MRP_PRICES } from '../types';
+import { getPublicSiteOrigin } from '../utils/siteUrl';
 import {
   Building2,
   Phone,
@@ -43,9 +44,10 @@ const RegisterBusiness: React.FC = () => {
   const defaultPlan: BusinessPlan =
     initialPlanParam === 'vip' ||
     initialPlanParam === 'premium' ||
-    initialPlanParam === 'starter'
+    initialPlanParam === 'starter' ||
+    initialPlanParam === 'free'
       ? initialPlanParam
-      : 'premium';
+      : 'free';
 
   const [selectedPlan, setSelectedPlan] = useState<BusinessPlan>(defaultPlan);
   const [createdBusiness, setCreatedBusiness] = useState<Business | null>(null);
@@ -56,7 +58,8 @@ const RegisterBusiness: React.FC = () => {
     if (
       initialPlanParam === 'vip' ||
       initialPlanParam === 'premium' ||
-      initialPlanParam === 'starter'
+      initialPlanParam === 'starter' ||
+      initialPlanParam === 'free'
     ) {
       setSelectedPlan(initialPlanParam);
     }
@@ -105,11 +108,12 @@ const RegisterBusiness: React.FC = () => {
       return;
     }
 
-    if (!isAdmin && !form.paymentRef.trim()) {
+    const isFreePlan = selectedPlan === 'free';
+    if (!isAdmin && !isFreePlan && !form.paymentRef.trim()) {
       setErrorMsg(
         language === 'hi'
-          ? 'कृपया पेमेंट करने के बाद UPI Transaction / UTR नंबर दर्ज करें (फ्री लिस्टिंग उपलब्ध नहीं है)।'
-          : 'Please complete the plan payment and enter your UPI Transaction / UTR reference number (free listing is not available).'
+          ? 'कृपया पेमेंट करने के बाद UPI Transaction / UTR नंबर दर्ज करें (या ₹0 में शुरू करने के लिए Free Trial प्लान चुनें)।'
+          : 'Please complete the plan payment and enter your UPI Transaction / UTR reference number (or select the 30-Day Free Trial plan to start free).'
       );
       return;
     }
@@ -120,7 +124,7 @@ const RegisterBusiness: React.FC = () => {
         {
           ...form,
           plan: selectedPlan,
-          paymentRef: form.paymentRef.trim(),
+          paymentRef: isFreePlan ? 'FREE-TRIAL-30D' : form.paymentRef.trim(),
           paymentStatus: isAdmin ? 'paid' : 'pending',
           isActive: isAdmin,
           isVerified: isAdmin,
@@ -138,9 +142,12 @@ const RegisterBusiness: React.FC = () => {
   };
 
   if (createdBusiness) {
-    const permanentUrl = `${window.location.origin}/business/${createdBusiness.id}`;
+    const permanentUrl = `${getPublicSiteOrigin()}/business/${createdBusiness.id}`;
+    const isFreeCreated = createdBusiness.plan === 'free';
     const whatsappPaymentText = encodeURIComponent(
-      `Hello Smart QR Team, I have submitted my business "${createdBusiness.name}" (${createdBusiness.plan.toUpperCase()} Plan - ₹${createdBusiness.planAmount}/Year). Payment Ref/UTR: ${createdBusiness.paymentRef || 'Sending Screenshot'}. Permanent ID: ${createdBusiness.id}. Please verify & activate my QR!`
+      isFreeCreated
+        ? `Hello Smart QR Team, I have submitted my business "${createdBusiness.name}" for the 30-Day FREE TRIAL plan. Permanent ID: ${createdBusiness.id}. Please activate my Free Trial QR!`
+        : `Hello Smart QR Team, I have submitted my business "${createdBusiness.name}" (${createdBusiness.plan.toUpperCase()} Plan - ₹${createdBusiness.planAmount}/Year). Payment Ref/UTR: ${createdBusiness.paymentRef || 'Sending Screenshot'}. Permanent ID: ${createdBusiness.id}. Please verify & activate my QR!`
     );
     const whatsappHref = `https://wa.me/91${(
       masterSettings.paymentPhone || '7047100343'
@@ -164,12 +171,20 @@ const RegisterBusiness: React.FC = () => {
 
             <span className="inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-3 bg-amber-50 text-amber-700 border border-amber-200">
               {createdBusiness.isActive
-                ? language === 'hi'
-                  ? 'पेमेंट वेरीफाइड & लाइव'
-                  : 'Paid & Active'
-                : language === 'hi'
-                  ? 'पेमेंट वेरिफिकेशन पेंडिंग'
-                  : 'Payment Verification Pending'}
+                ? isFreeCreated
+                  ? language === 'hi'
+                    ? '30 दिन फ्री ट्रायल लाइव'
+                    : 'Free Trial Active'
+                  : language === 'hi'
+                    ? 'पेमेंट वेरीफाइड & लाइव'
+                    : 'Paid & Active'
+                : isFreeCreated
+                  ? language === 'hi'
+                    ? 'फ्री ट्रायल एक्टिवेशन पेंडिंग'
+                    : 'Free Trial Activation Pending'
+                  : language === 'hi'
+                    ? 'पेमेंट वेरिफिकेशन पेंडिंग'
+                    : 'Payment Verification Pending'}
             </span>
 
             <h2 className="text-2xl font-black text-slate-900 mb-3">
@@ -182,11 +197,15 @@ const RegisterBusiness: React.FC = () => {
             <p className="text-slate-500 mb-6 text-sm leading-relaxed">
               {createdBusiness.isActive
                 ? language === 'hi'
-                  ? 'आपका पेड बिजनेस और परमानेंट QR कोड अब लाइव है और मास्टर QR पेज पर दिख रहा है।'
-                  : 'Your paid business profile and permanent QR code are now active on the Master QR Directory!'
-                : language === 'hi'
-                  ? `आपका ${createdBusiness.plan.toUpperCase()} प्लान (₹${createdBusiness.planAmount}/वर्ष) सबमिट हो गया है। एडमिन द्वारा पेमेंट वेरिफाई होते ही आपका परमानेंट QR कोड और मास्टर QR लिस्टिंग लाइव हो जाएगी।`
-                  : `Your ${createdBusiness.plan.toUpperCase()} plan (₹${createdBusiness.planAmount}/Year) application is saved. Once Admin verifies your payment, your Permanent QR Code & Master QR listing will go live.`}
+                  ? 'आपका बिजनेस और परमानेंट QR कोड अब लाइव है और मास्टर QR पेज पर दिख रहा है।'
+                  : 'Your business profile and permanent QR code are now active on the Master QR Directory!'
+                : isFreeCreated
+                  ? language === 'hi'
+                    ? 'आपका 30 दिन का फ्री ट्रायल (₹0) आवेदन सेव हो गया है। एडमिन अप्रूव करते ही आपका परमानेंट QR लाइव हो जाएगा। 30 दिन बाद आप कभी भी Starter/Premium/VIP में अपग्रेड कर सकते हैं!'
+                    : 'Your 30-Day Free Trial (₹0) request is saved. Once Admin approves, your Permanent QR will go live. After 30 days, upgrade anytime to Starter, Premium, or VIP to stay live!'
+                  : language === 'hi'
+                    ? `आपका ${createdBusiness.plan.toUpperCase()} प्लान (₹${createdBusiness.planAmount}/वर्ष) सबमिट हो गया है। एडमिन द्वारा पेमेंट वेरिफाई होते ही आपका परमानेंट QR कोड और मास्टर QR लिस्टिंग लाइव हो जाएगी।`
+                    : `Your ${createdBusiness.plan.toUpperCase()} plan (₹${createdBusiness.planAmount}/Year) application is saved. Once Admin verifies your payment, your Permanent QR Code & Master QR listing will go live.`}
             </p>
 
             {createdBusiness.isActive ? (
@@ -199,12 +218,15 @@ const RegisterBusiness: React.FC = () => {
             ) : (
               <div className="bg-amber-50/70 rounded-2xl p-5 mb-6 border border-amber-100 text-left text-xs space-y-2">
                 <p className="font-black text-brand-navy">
-                  Plan: {createdBusiness.plan.toUpperCase()} (₹
-                  {createdBusiness.planAmount}/Year)
+                  {isFreeCreated
+                    ? 'Plan: 30-Day Free Trial (₹0 today)'
+                    : `Plan: ${createdBusiness.plan.toUpperCase()} (₹${createdBusiness.planAmount}/Year)`}
                 </p>
-                <p className="font-bold text-slate-600">
-                  Payment Ref: {createdBusiness.paymentRef || 'Pending'}
-                </p>
+                {!isFreeCreated && (
+                  <p className="font-bold text-slate-600">
+                    Payment Ref: {createdBusiness.paymentRef || 'Pending'}
+                  </p>
+                )}
                 <p className="font-bold text-slate-600">
                   Reserved Permanent ID: /business/{createdBusiness.id}
                 </p>
@@ -220,9 +242,13 @@ const RegisterBusiness: React.FC = () => {
                   className="w-full py-4 bg-green-600 text-white rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg flex items-center justify-center gap-2"
                 >
                   <MessageCircle className="h-4 w-4" />
-                  {language === 'hi'
-                    ? 'WhatsApp पर पेमेंट स्क्रीनशॉट भेजें'
-                    : 'Send Payment Screenshot on WhatsApp'}
+                  {isFreeCreated
+                    ? language === 'hi'
+                      ? 'WhatsApp पर फ्री ट्रायल जल्दी चालू कराएं'
+                      : 'Request Fast Free Trial Activation on WhatsApp'
+                    : language === 'hi'
+                      ? 'WhatsApp पर पेमेंट स्क्रीनशॉट भेजें'
+                      : 'Send Payment Screenshot on WhatsApp'}
                 </a>
               )}
               <div className="flex flex-col sm:flex-row gap-3">
@@ -259,16 +285,16 @@ const RegisterBusiness: React.FC = () => {
             <span className="inline-flex items-center gap-1.5 bg-brand-navy text-brand-gold px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest mb-3 shadow">
               <Crown className="h-3.5 w-3.5" />
               {language === 'hi'
-                ? 'पेड बिजनेस मेंबरशिप • फ्री लिस्टिंग नहीं'
-                : 'PAID ANNUAL MEMBERSHIP • NO FREE LISTINGS'}
+                ? '30 दिन फ्री ट्रायल या पेड ग्रोथ प्लान'
+                : '30-DAY FREE TRIAL OR PAID ANNUAL PLANS'}
             </span>
             <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tighter uppercase italic">
               {t.registration.title}
             </h1>
             <p className="mt-3 text-slate-500 text-xs md:text-sm font-bold max-w-xl mx-auto">
               {language === 'hi'
-                ? 'अपना प्लान चुनें, पेमेंट करें और भिलाई-दुर्ग मास्टर QR नेटवर्क पर अपना परमानेंट QR कोड लाइव करवाएं।'
-                : 'Select your annual plan, complete payment, and activate your Permanent QR Code on the Bhilai-Durg Master QR Network.'}
+                ? 'पहले 30 दिन ₹0 में शुरू करें या अभी पेड प्लान चुनकर तुरंत कैटेगरी लिस्टिंग व पूरा लाभ पाएं।'
+                : 'Start free for 30 days with ₹0 today — or choose a paid plan to unlock Category Listing & full growth from Day 1.'}
             </p>
           </div>
 
@@ -365,38 +391,65 @@ const RegisterBusiness: React.FC = () => {
             )}
 
             <form onSubmit={handleSubmit} className="p-6 md:p-10 space-y-6">
-              {/* Step 1: Mandatory Paid Plan Selection */}
+              {/* Step 1: Plan Selection (Free Trial + Paid Plans) */}
               <div className="space-y-3">
                 <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1 flex items-center gap-1.5">
                   <Sparkles className="h-3.5 w-3.5 text-brand-green" />
                   {language === 'hi'
-                    ? '1. अपना पेड मेंबरशिप प्लान चुनें (अनिवाय) *'
-                    : '1. Choose Annual Paid Plan (Required) *'}
+                    ? '1. अपना प्लान चुनें (₹0 फ्री ट्रायल या पेड प्लान) *'
+                    : '1. Choose Your Plan (Free Trial or Paid Annual) *'}
                 </label>
-                <div className="grid sm:grid-cols-3 gap-3">
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {(
                     [
                       {
+                        id: 'free' as BusinessPlan,
+                        label: t.plans.free,
+                        price: PLAN_PRICES.free,
+                        mrp: PLAN_MRP_PRICES.free,
+                        suffix: language === 'hi' ? ' / 30 दिन' : ' / 30d',
+                        sub:
+                          language === 'hi'
+                            ? '₹0 आज • बाद में अपग्रेड'
+                            : '₹0 Today • Upgrade Later',
+                      },
+                      {
                         id: 'starter' as BusinessPlan,
                         label: t.plans.starter,
-                        price: 999,
-                        sub: language === 'hi' ? 'बेसिक QR + लिस्टिंग' : 'Basic QR & Listing',
+                        price: PLAN_PRICES.starter,
+                        mrp: PLAN_MRP_PRICES.starter,
+                        suffix: '/yr',
+                        sub:
+                          language === 'hi'
+                            ? 'बेसिक QR + 5 फोटो'
+                            : 'Basic QR + 5 Photos',
                       },
                       {
                         id: 'premium' as BusinessPlan,
                         label: t.plans.premium,
-                        price: 2499,
-                        sub: language === 'hi' ? 'फीचर्ड + 15 फोटो' : 'Featured + 15 Photos',
+                        price: PLAN_PRICES.premium,
+                        mrp: PLAN_MRP_PRICES.premium,
+                        suffix: '/yr',
+                        sub:
+                          language === 'hi'
+                            ? 'कैटेगरी + फीचर्ड'
+                            : 'Category + Featured',
                       },
                       {
                         id: 'vip' as BusinessPlan,
                         label: t.plans.vip,
-                        price: 4999,
-                        sub: language === 'hi' ? 'टॉप रैंक + बैनर' : 'Top Priority + Banner',
+                        price: PLAN_PRICES.vip,
+                        mrp: PLAN_MRP_PRICES.vip,
+                        suffix: '/yr',
+                        sub:
+                          language === 'hi'
+                            ? 'टॉप रैंक + बैनर'
+                            : 'Top Priority + Banner',
                       },
                     ] as const
                   ).map((p) => {
                     const active = selectedPlan === p.id;
+                    const isFreeCard = p.id === 'free';
                     return (
                       <button
                         key={p.id}
@@ -404,24 +457,48 @@ const RegisterBusiness: React.FC = () => {
                         onClick={() => setSelectedPlan(p.id)}
                         className={`p-4 rounded-2xl border-2 text-left transition-all ${
                           active
-                            ? 'border-brand-green bg-emerald-50/60 shadow-md'
+                            ? isFreeCard
+                              ? 'border-sky-500 bg-sky-50 shadow-md'
+                              : 'border-brand-green bg-emerald-50/60 shadow-md'
                             : 'border-slate-200 bg-slate-50 hover:border-slate-300'
                         }`}
                       >
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-[10px] font-black uppercase tracking-widest text-brand-navy">
+                        <div className="flex items-center justify-between mb-1 gap-1">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-brand-navy">
                             {p.label}
                           </span>
                           {active && (
-                            <CheckCircle2 className="h-4 w-4 text-brand-green" />
+                            <CheckCircle2
+                              className={`h-4 w-4 flex-shrink-0 ${
+                                isFreeCard ? 'text-sky-600' : 'text-brand-green'
+                              }`}
+                            />
                           )}
                         </div>
-                        <p className="text-2xl font-black text-brand-navy">
-                          ₹{p.price}
-                          <span className="text-[10px] font-bold text-slate-400">
-                            /yr
+                        <div className="flex items-baseline gap-1.5 flex-wrap">
+                          <span className="text-xl font-black text-slate-900">
+                            {p.price === 0 ? '₹0' : `₹${p.price.toLocaleString('en-IN')}`}
                           </span>
-                        </p>
+                          {p.mrp > 0 && (
+                            <>
+                              <span className="text-xs font-bold text-slate-400 line-through">
+                                {p.mrp.toLocaleString('en-IN')}
+                              </span>
+                              <span className="text-[10px] font-bold text-slate-700">
+                                10% off
+                              </span>
+                            </>
+                          )}
+                          <span className="text-[10px] font-bold text-slate-400">
+                            {p.suffix}
+                          </span>
+                        </div>
+                        {p.mrp > 0 && (
+                          <div className="mt-1.5 inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded text-[9px] font-bold">
+                            {language === 'hi' ? 'छूट लागू हो गई' : 'Discount applied'}
+                            <CheckCircle2 className="h-3 w-3 fill-emerald-600 text-white" />
+                          </div>
+                        )}
                         <p className="text-[10px] font-bold text-slate-500 mt-1">
                           {p.sub}
                         </p>
@@ -675,95 +752,137 @@ const RegisterBusiness: React.FC = () => {
                 />
               </div>
 
-              {/* Step 2: Payment & UPI QR Section */}
-              <div className="bg-slate-900 text-white rounded-3xl p-6 md:p-8 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
-                  <div>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-brand-gold">
-                      <Lock className="h-3.5 w-3.5" />
-                      {language === 'hi' ? 'पेमेंट अनिवार्य है' : 'PAID ACTIVATION'}
-                    </span>
-                    <h4 className="text-lg font-black uppercase italic mt-1">
-                      {language === 'hi'
-                        ? `प्लान शुल्क: ₹${planPrice} / वर्ष`
-                        : `Plan Fee: ₹${planPrice} / Year`}
-                    </h4>
-                  </div>
-                  <span className="px-3 py-1 bg-brand-green text-white rounded-full text-[10px] font-black uppercase tracking-widest w-fit">
-                    {selectedPlan.toUpperCase()} PLAN
-                  </span>
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-center gap-6">
-                  <div className="bg-white p-3.5 rounded-2xl flex-shrink-0">
-                    <QRCodeSVG value={upiUri} size={120} level="M" />
-                  </div>
-                  <div className="space-y-2 text-xs text-white/85 flex-1">
-                    <p className="font-black text-white text-sm flex items-center gap-1.5">
-                      <IndianRupee className="h-4 w-4 text-brand-green" />
-                      {language === 'hi'
-                        ? 'UPI से ₹' + planPrice + ' पेमेंट करें:'
-                        : `Scan UPI QR or Pay ₹${planPrice} to activate:`}
-                    </p>
-                    <p className="font-bold">
-                      UPI ID:{' '}
-                      <span className="text-emerald-300">
-                        {masterSettings.upiId || '7047100343@ybl'}
-                      </span>
-                    </p>
-                    <p className="font-bold">
-                      PhonePe / GPay / WhatsApp:{' '}
-                      <span className="text-emerald-300">
-                        +91 {masterSettings.paymentPhone || '7047100343'}
-                      </span>
-                    </p>
-                    <p className="text-[11px] text-white/60 leading-relaxed">
-                      {language === 'hi'
-                        ? 'पेमेंट करने के बाद नीचे Transaction ID / UTR नंबर डालें। एडमिन पेमेंट कन्फर्म करते ही आपका परमानेंट QR लाइव हो जाएगा।'
-                        : 'After paying, enter your UPI Transaction / UTR ID below. Admin will verify payment and activate your permanent QR.'}
-                    </p>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-[10px] font-black uppercase text-white/60 tracking-widest">
+              {/* Step 2: Free Trial Info OR Paid UPI QR Section */}
+              {selectedPlan === 'free' ? (
+                <div className="bg-gradient-to-br from-sky-600 to-brand-navy text-white rounded-3xl p-6 md:p-8 space-y-3">
+                  <span className="inline-flex items-center gap-1.5 bg-white/15 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest">
+                    <Sparkles className="h-3.5 w-3.5 text-brand-gold" />
                     {language === 'hi'
-                      ? 'UPI Transaction ID / UTR नंबर *'
-                      : 'UPI Transaction ID / UTR Reference *'}
-                  </label>
-                  <input
-                    required={!isAdmin}
-                    type="text"
-                    value={form.paymentRef}
-                    onChange={(e) =>
-                      setForm({ ...form, paymentRef: e.target.value })
-                    }
-                    className="w-full mt-2 px-4 py-3.5 bg-white/10 border border-white/20 rounded-xl font-bold text-sm text-white placeholder:text-white/40 focus:outline-none focus:border-brand-green"
-                    placeholder={
-                      language === 'hi'
-                        ? 'जैसे: UTR 432198765432 या WhatsApp पेमेंट'
-                        : 'e.g. UTR 432198765432'
-                    }
-                  />
+                      ? 'आज कोई पेमेंट नहीं • ₹0 फ्री ट्रायल'
+                      : 'NO PAYMENT TODAY • ₹0 FREE TRIAL'}
+                  </span>
+                  <h4 className="text-lg md:text-xl font-black uppercase italic">
+                    {language === 'hi'
+                      ? '30 दिन बिल्कुल फ्री में आज़माएं!'
+                      : 'Try Everything Basic Free for 30 Days!'}
+                  </h4>
+                  <p className="text-xs md:text-sm text-white/85 leading-relaxed">
+                    {language === 'hi'
+                      ? 'अभी आपको कोई UPI पेमेंट या UTR डालने की ज़रूरत नहीं है। एडमिन अप्रूव होते ही आपका परमानेंट QR चालू हो जाएगा। 30 दिन बाद आप Starter (₹1,299), Premium (₹3,249 - कैटेगरी लिस्टिंग सहित), या VIP (₹6,499) में अपग्रेड कर सकते हैं।'
+                      : 'No UPI payment or UTR is needed today. Your permanent QR activates after quick Admin verification. After 30 days, upgrade to Starter (₹1,299), Premium (₹3,249 incl. Category Listing), or VIP (₹6,499) without changing your QR.'}
+                  </p>
                 </div>
-              </div>
+              ) : (
+                <div className="bg-slate-900 text-white rounded-3xl p-6 md:p-8 space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
+                    <div>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-brand-gold">
+                        <Lock className="h-3.5 w-3.5" />
+                        {language === 'hi' ? 'पेमेंट अनिवार्य है' : 'PAID ACTIVATION'}
+                      </span>
+                      <div className="flex items-baseline gap-2 flex-wrap mt-1">
+                        <h4 className="text-xl font-black uppercase italic">
+                          ₹{planPrice.toLocaleString('en-IN')}
+                        </h4>
+                        <span className="text-sm font-bold text-white/45 line-through">
+                          {PLAN_MRP_PRICES[selectedPlan].toLocaleString('en-IN')}
+                        </span>
+                        <span className="text-xs font-bold text-emerald-300">
+                          10% off
+                        </span>
+                        <span className="text-[10px] font-bold text-white/60 uppercase">
+                          / {language === 'hi' ? 'वर्ष' : 'Year'}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 inline-flex items-center gap-1.5 bg-emerald-500/20 text-emerald-300 px-2.5 py-0.5 rounded text-[10px] font-bold">
+                        {language === 'hi' ? 'छूट लागू हो गई' : 'Discount applied'}
+                        <CheckCircle2 className="h-3.5 w-3.5 fill-emerald-400 text-slate-900" />
+                      </div>
+                    </div>
+                    <span className="px-3 py-1 bg-brand-green text-white rounded-full text-[10px] font-black uppercase tracking-widest w-fit">
+                      {selectedPlan.toUpperCase()} PLAN
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-center gap-6">
+                    <div className="bg-white p-3.5 rounded-2xl flex-shrink-0">
+                      <QRCodeSVG value={upiUri} size={120} level="M" />
+                    </div>
+                    <div className="space-y-2 text-xs text-white/85 flex-1">
+                      <p className="font-black text-white text-sm flex items-center gap-1.5">
+                        <IndianRupee className="h-4 w-4 text-brand-green" />
+                        {language === 'hi'
+                          ? `UPI से ₹${planPrice.toLocaleString('en-IN')} पेमेंट करें:`
+                          : `Scan UPI QR or Pay ₹${planPrice.toLocaleString('en-IN')} to activate:`}
+                      </p>
+                      <p className="font-bold">
+                        UPI ID:{' '}
+                        <span className="text-emerald-300">
+                          {masterSettings.upiId || '7047100343@ybl'}
+                        </span>
+                      </p>
+                      <p className="font-bold">
+                        PhonePe / GPay / WhatsApp:{' '}
+                        <span className="text-emerald-300">
+                          +91 {masterSettings.paymentPhone || '7047100343'}
+                        </span>
+                      </p>
+                      <p className="text-[11px] text-white/60 leading-relaxed">
+                        {language === 'hi'
+                          ? 'पेमेंट करने के बाद नीचे Transaction ID / UTR नंबर डालें। एडमिन पेमेंट कन्फर्म करते ही आपका परमानेंट QR लाइव हो जाएगा।'
+                          : 'After paying, enter your UPI Transaction / UTR ID below. Admin will verify payment and activate your permanent QR.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-white/60 tracking-widest">
+                      {language === 'hi'
+                        ? 'UPI Transaction ID / UTR नंबर *'
+                        : 'UPI Transaction ID / UTR Reference *'}
+                    </label>
+                    <input
+                      required={!isAdmin}
+                      type="text"
+                      value={form.paymentRef}
+                      onChange={(e) =>
+                        setForm({ ...form, paymentRef: e.target.value })
+                      }
+                      className="w-full mt-2 px-4 py-3.5 bg-white/10 border border-white/20 rounded-xl font-bold text-sm text-white placeholder:text-white/40 focus:outline-none focus:border-brand-green"
+                      placeholder={
+                        language === 'hi'
+                          ? 'जैसे: UTR 432198765432 या WhatsApp पेमेंट'
+                          : 'e.g. UTR 432198765432'
+                      }
+                    />
+                  </div>
+                </div>
+              )}
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-5 bg-brand-green text-white rounded-2xl font-black uppercase tracking-[0.2em] text-xs md:text-sm shadow-xl shadow-emerald-900/20 hover:scale-[1.01] active:scale-95 transition-all flex items-center justify-center gap-3 italic disabled:opacity-60"
+                className={`w-full py-5 text-white rounded-2xl font-black uppercase tracking-[0.2em] text-xs md:text-sm shadow-xl hover:scale-[1.01] active:scale-95 transition-all flex items-center justify-center gap-3 italic disabled:opacity-60 ${
+                  selectedPlan === 'free'
+                    ? 'bg-sky-600 shadow-sky-900/20'
+                    : 'bg-brand-green shadow-emerald-900/20'
+                }`}
               >
                 {submitting
                   ? language === 'hi'
                     ? 'सेव हो रहा है...'
                     : 'Submitting...'
                   : user
-                    ? language === 'hi'
-                      ? `₹${planPrice} प्लान के साथ सबमिट करें`
-                      : `Submit Paid Listing (₹${planPrice}/yr)`
+                    ? selectedPlan === 'free'
+                      ? language === 'hi'
+                        ? '30 दिन फ्री ट्रायल शुरू करें (₹0)'
+                        : 'Start 30-Day Free Trial (₹0)'
+                      : language === 'hi'
+                        ? `₹${planPrice.toLocaleString('en-IN')} प्लान के साथ सबमिट करें`
+                        : `Submit Paid Listing (₹${planPrice.toLocaleString('en-IN')}/yr)`
                     : language === 'hi'
                       ? 'Google से लॉगिन करके सबमिट करें'
-                      : 'Sign In & Submit Paid Listing'}{' '}
+                      : 'Sign In & Continue'}{' '}
                 <ArrowRight className="h-5 w-5" />
               </button>
             </form>

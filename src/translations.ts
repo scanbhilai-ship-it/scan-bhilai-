@@ -32,6 +32,10 @@ export const translations = {
       step4: "Direct Connection via\nCall, WhatsApp or\nLocation."
     },
     plans: {
+      free: "Free Trial Plan",
+      freeBadge: "Start ₹0 • Risk-Free",
+      freeDuration: "30 Days Free",
+      freeHook: "Try free first, get real customers — upgrade later to stay live!",
       starter: "Starter Plan",
       premium: "Premium Plan",
       vip: "VIP Plan",
@@ -40,8 +44,16 @@ export const translations = {
       moreVisibility: "More Visibility",
       moreCredibility: "More Credibility",
       moreGrowth: "More Growth",
-      starterFeatures: ["Basic Business Profile", "QR Code", "Call & WhatsApp Button", "Location on Map", "Upto 5 Photos", "Category Listing"],
-      premiumFeatures: ["Everything in Starter Plan", "Featured Listing", "Upto 15 Photos", "Business Video", "Social Media Links", "Monthly Promotion (1 Post)"],
+      freeFeatures: [
+        "30-Day Free Trial (Then Upgrade)",
+        "Basic Digital Business Card",
+        "Permanent QR Code (Share Anytime)",
+        "1 Cover Photo Only",
+        "Direct Call Button",
+        "Upgrade Anytime to Unlock Full Benefits"
+      ],
+      starterFeatures: ["Basic Business Profile", "QR Code", "Call & WhatsApp Button", "Location on Map", "Upto 5 Photos"],
+      premiumFeatures: ["Everything in Starter Plan", "Category Listing", "Featured Listing", "Upto 15 Photos", "Business Video", "Social Media Links", "Monthly Promotion (1 Post)"],
       vipFeatures: ["Everything in Premium Plan", "Top Priority Listing", "Monthly 4 Promotions", "Festival Offers Promotion", "Lead Generation Support", "Custom Banner on Home Page"]
     },
     registration: {
@@ -114,6 +126,7 @@ export const translations = {
     goBack: "Go Back",
     noBusinesses: "No businesses found in this category yet.",
     addYourBusiness: "Add your business here",
+    startFree: "Start Free (30 Days)",
     selectPlan: "Select Plan",
     startGrowing: "Start Growing",
     goVip: "Go VIP",
@@ -225,6 +238,10 @@ export const translations = {
       step4: "कॉल, व्हाट्सएप या\nलोकेशन पर सीधा संपर्क।"
     },
     plans: {
+      free: "फ्री ट्रायल प्लान",
+      freeBadge: "₹0 में शुरू • बिना रिस्क",
+      freeDuration: "30 दिन बिल्कुल फ्री",
+      freeHook: "पहले फ्री में आज़माएं, कस्टमर पाएं — फिर पसंद आने पर अपग्रेड करें!",
       starter: "स्टार्टर प्लान",
       premium: "प्रीमियम प्लान",
       vip: "वीआईपी प्लान",
@@ -233,8 +250,16 @@ export const translations = {
       moreVisibility: "ज़्यादा विजिबिलिटी",
       moreCredibility: "ज़्यादा विश्वसनीयता",
       moreGrowth: "ज़्यादा ग्रोथ",
-      starterFeatures: ["बेसिक बिजनेस प्रोफाइल", "क्यूआर कोड", "कॉल और व्हाट्सएप बटन", "नक्शे पर लोकेशन", "अधिकतम 5 फोटो", "कैटेगरी लिस्टिंग"],
-      premiumFeatures: ["स्टार्टर प्लान की सभी चीजें", "फिचर लिस्टिंग", "अधिकतम 15 फोटो", "बिजनेस वीडियो", "सोशल मीडिया लिंक", "मासिक प्रमोशन (1 पोस्ट)"],
+      freeFeatures: [
+        "30 दिन फ्री ट्रायल (बाद में पेड प्लान)",
+        "बेसिक डिजिटल बिजनेस कार्ड",
+        "परमानेंट QR कोड (कभी भी शेयर करें)",
+        "सिर्फ 1 कवर फोटो",
+        "सीधा कॉल बटन",
+        "कभी भी अपग्रेड करके सभी फायदे खोलें"
+      ],
+      starterFeatures: ["बेसिक बिजनेस प्रोफाइल", "क्यूआर कोड", "कॉल और व्हाट्सएप बटन", "नक्शे पर लोकेशन", "अधिकतम 5 फोटो"],
+      premiumFeatures: ["स्टार्टर प्लान की सभी चीजें", "कैटेगरी लिस्टिंग", "फिचर लिस्टिंग", "अधिकतम 15 फोटो", "बिजनेस वीडियो", "सोशल मीडिया लिंक", "मासिक प्रमोशन (1 पोस्ट)"],
       vipFeatures: ["प्रीमियम प्लान की सभी चीजें", "टॉप प्रायोरिटी लिस्टिंग", "मासिक 4 प्रमोशन", "फेस्टिवल ऑफर्स प्रमोशन", "लीड जनरेशन सपोर्ट", "होम पेज पर कस्टम बैनर"]
     },
     registration: {
@@ -307,6 +332,7 @@ export const translations = {
     goBack: "पीछे जाएं",
     noBusinesses: "इस कैटेगरी में अभी कोई बिजनेस नहीं मिला।",
     addYourBusiness: "अपना बिजनेस यहाँ जोड़ें",
+    startFree: "30 दिन फ्री शुरू करें",
     selectPlan: "प्लान चुनें",
     startGrowing: "बढ़ना शुरू करें",
     goVip: "वीआईपी बनें",

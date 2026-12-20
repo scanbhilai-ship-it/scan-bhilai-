@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import Footer from '../components/Footer';
+import QrShareModal from '../components/QrShareModal';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import {
@@ -31,12 +32,12 @@ import {
   Star,
   Store,
   MessageSquare,
-  X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { Business } from '../types';
+import { Business, PLAN_PRICES, PLAN_MRP_PRICES } from '../types';
+import { getPublicSiteOrigin } from '../utils/siteUrl';
 
 const Home: React.FC = () => {
   const { t, language } = useLanguage();
@@ -45,6 +46,7 @@ const Home: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [masterFilterCategory, setMasterFilterCategory] = useState<string>('all');
   const [previewQrBusiness, setPreviewQrBusiness] = useState<Business | null>(null);
+  const [showCategoryQr, setShowCategoryQr] = useState(false);
 
   const categories = [
     { id: 'property', icon: <HomeIcon className="h-5 w-5" />, label: t.categories.property, color: 'bg-indigo-900' },
@@ -336,6 +338,16 @@ const Home: React.FC = () => {
                     {cat.label}
                   </button>
                 ))}
+              {masterFilterCategory !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setShowCategoryQr(true)}
+                  className="px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest whitespace-nowrap bg-brand-navy text-white flex items-center gap-1.5 shadow-md hover:bg-brand-navy/90 transition-all"
+                >
+                  <QrCode className="h-3.5 w-3.5 text-emerald-400" />
+                  {language === 'hi' ? 'कैटेगरी QR' : 'Category QR'}
+                </button>
+              )}
             </div>
 
             {allMasterBusinesses.length > 0 ? (
@@ -530,7 +542,7 @@ const Home: React.FC = () => {
             <div className="md:w-1/3 flex flex-col items-center">
               <div className="master-qr-container p-4 bg-slate-50 rounded-[1.5rem] ring-4 ring-emerald-50 mb-3">
                 <QRCodeSVG
-                  value={`${window.location.origin}/`}
+                  value={`${getPublicSiteOrigin()}/`}
                   size={150}
                   level="H"
                   includeMargin={false}
@@ -761,31 +773,84 @@ const Home: React.FC = () => {
             </h3>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-3 lg:items-center">
+          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4 xl:items-stretch">
+            {/* Free 30-Day Trial */}
+            <div className="bg-gradient-to-b from-sky-50/70 to-white rounded-[2rem] overflow-hidden border-2 border-dashed border-sky-400 shadow-lg flex flex-col relative group hover:shadow-2xl hover:-translate-y-1 transition-all duration-300">
+              <div className="absolute top-3 right-3 bg-sky-600 text-white px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider shadow">
+                {t.plans.freeBadge}
+              </div>
+              <div className="bg-sky-600 p-4 pt-9 text-center text-white">
+                <h4 className="text-lg font-black uppercase tracking-widest italic">
+                  {t.plans.free}
+                </h4>
+              </div>
+              <div className="p-6 flex-1 flex flex-col">
+                <div className="text-center mb-5">
+                  <span className="text-4xl font-black text-brand-navy">₹0</span>
+                  <span className="block text-sky-700 font-black uppercase text-[10px] mt-1 tracking-wider">
+                    {t.plans.freeDuration}
+                  </span>
+                  <div className="mt-2 inline-flex items-center gap-1.5 bg-sky-50 text-sky-700 px-2.5 py-1 rounded-md text-[10px] font-bold">
+                    {language === 'hi' ? '₹0 आज लागू' : 'Free trial applied'}
+                    <CheckCircle className="h-3.5 w-3.5 fill-sky-600 text-white" />
+                  </div>
+                </div>
+                <ul className="space-y-3 mb-7 flex-1">
+                  {t.plans.freeFeatures.map((f, i) => (
+                    <li
+                      key={i}
+                      className="flex items-start gap-2 text-xs font-bold text-slate-600"
+                    >
+                      <CheckCircle className="h-3.5 w-3.5 text-sky-600 flex-shrink-0 mt-0.5" />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  to="/register?plan=free"
+                  className="bg-sky-600 hover:bg-sky-700 w-full py-3 text-center text-white rounded-xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-sky-100 active:scale-95 transition-transform"
+                >
+                  {t.startFree}
+                </Link>
+              </div>
+            </div>
+
             {/* Starter */}
             <div className="bg-white rounded-[2rem] overflow-hidden border border-slate-100 shadow-xl flex flex-col group hover:shadow-2xl hover:-translate-y-1 transition-all duration-300">
-              <div className="starter-plan p-4 text-center text-white">
+              <div className="starter-plan p-4 pt-9 text-center text-white">
                 <h4 className="text-lg font-black uppercase tracking-widest italic">
                   {t.plans.starter}
                 </h4>
               </div>
               <div className="p-6 flex-1 flex flex-col">
-                <div className="text-center mb-6">
-                  <span className="text-4xl font-black text-brand-navy">
-                    ₹999
-                  </span>
-                  <span className="text-slate-400 font-bold uppercase text-[10px]">
-                    {' '}
-                    / {t.year}
+                <div className="text-center mb-5">
+                  <div className="flex items-baseline justify-center gap-1.5 flex-wrap">
+                    <span className="text-3xl font-black text-slate-900">
+                      ₹{PLAN_PRICES.starter.toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-sm font-bold text-slate-400 line-through">
+                      {PLAN_MRP_PRICES.starter.toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-xs font-bold text-slate-700">
+                      10% off
+                    </span>
+                  </div>
+                  <div className="mt-2 inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md text-[10px] font-bold">
+                    {language === 'hi' ? 'छूट लागू हो गई' : 'Discount applied'}
+                    <CheckCircle className="h-3.5 w-3.5 fill-emerald-600 text-white" />
+                  </div>
+                  <span className="block text-slate-400 font-bold uppercase text-[10px] mt-1.5">
+                    {t.year}
                   </span>
                 </div>
-                <ul className="space-y-3 mb-8 flex-1">
+                <ul className="space-y-3 mb-7 flex-1">
                   {t.plans.starterFeatures.map((f, i) => (
                     <li
                       key={i}
-                      className="flex items-center gap-2 text-xs font-bold text-slate-600"
+                      className="flex items-start gap-2 text-xs font-bold text-slate-600"
                     >
-                      <CheckCircle className="h-3.5 w-3.5 text-brand-green" /> {f}
+                      <CheckCircle className="h-3.5 w-3.5 text-brand-green flex-shrink-0 mt-0.5" />
+                      <span>{f}</span>
                     </li>
                   ))}
                 </ul>
@@ -799,32 +864,44 @@ const Home: React.FC = () => {
             </div>
 
             {/* Premium */}
-            <div className="bg-white rounded-[2rem] overflow-hidden border-4 border-brand-navy shadow-2xl flex flex-col relative z-10 group hover:shadow-brand-navy/20 transition-all duration-300 transform lg:scale-105">
+            <div className="bg-white rounded-[2rem] overflow-hidden border-4 border-brand-navy shadow-2xl flex flex-col relative z-10 group hover:shadow-brand-navy/20 transition-all duration-300 transform xl:scale-[1.03]">
               <div className="absolute top-3 right-3 bg-brand-gold text-brand-navy px-2 py-1 rounded-full text-[8px] font-black uppercase italic shadow-lg">
                 {t.mostPopular}
               </div>
-              <div className="premium-plan p-4 text-center text-white">
+              <div className="premium-plan p-4 pt-9 text-center text-white">
                 <h4 className="text-lg font-black uppercase tracking-widest italic">
                   {t.plans.premium}
                 </h4>
               </div>
               <div className="p-6 flex-1 flex flex-col">
-                <div className="text-center mb-6">
-                  <span className="text-4xl font-black text-brand-navy">
-                    ₹2499
-                  </span>
-                  <span className="text-slate-400 font-bold uppercase text-[10px]">
-                    {' '}
-                    / {t.year}
+                <div className="text-center mb-5">
+                  <div className="flex items-baseline justify-center gap-1.5 flex-wrap">
+                    <span className="text-3xl font-black text-slate-900">
+                      ₹{PLAN_PRICES.premium.toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-sm font-bold text-slate-400 line-through">
+                      {PLAN_MRP_PRICES.premium.toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-xs font-bold text-slate-700">
+                      10% off
+                    </span>
+                  </div>
+                  <div className="mt-2 inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md text-[10px] font-bold">
+                    {language === 'hi' ? 'छूट लागू हो गई' : 'Discount applied'}
+                    <CheckCircle className="h-3.5 w-3.5 fill-emerald-600 text-white" />
+                  </div>
+                  <span className="block text-slate-400 font-bold uppercase text-[10px] mt-1.5">
+                    {t.year}
                   </span>
                 </div>
-                <ul className="space-y-3 mb-8 flex-1">
+                <ul className="space-y-3 mb-7 flex-1">
                   {t.plans.premiumFeatures.map((f, i) => (
                     <li
                       key={i}
-                      className="flex items-center gap-2 text-xs font-bold text-slate-700"
+                      className="flex items-start gap-2 text-xs font-bold text-slate-700"
                     >
-                      <CheckCircle className="h-3.5 w-3.5 text-brand-green" /> {f}
+                      <CheckCircle className="h-3.5 w-3.5 text-brand-green flex-shrink-0 mt-0.5" />
+                      <span>{f}</span>
                     </li>
                   ))}
                 </ul>
@@ -839,28 +916,40 @@ const Home: React.FC = () => {
 
             {/* VIP */}
             <div className="bg-white rounded-[2rem] overflow-hidden border border-slate-100 shadow-xl flex flex-col group hover:shadow-2xl hover:-translate-y-1 transition-all duration-300">
-              <div className="vip-plan p-4 text-center text-white">
+              <div className="vip-plan p-4 pt-9 text-center text-white">
                 <h4 className="text-lg font-black uppercase tracking-widest italic">
                   {t.plans.vip}
                 </h4>
               </div>
               <div className="p-6 flex-1 flex flex-col">
-                <div className="text-center mb-6">
-                  <span className="text-4xl font-black text-brand-navy">
-                    ₹4999
-                  </span>
-                  <span className="text-slate-400 font-bold uppercase text-[10px]">
-                    {' '}
-                    / {t.year}
+                <div className="text-center mb-5">
+                  <div className="flex items-baseline justify-center gap-1.5 flex-wrap">
+                    <span className="text-3xl font-black text-slate-900">
+                      ₹{PLAN_PRICES.vip.toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-sm font-bold text-slate-400 line-through">
+                      {PLAN_MRP_PRICES.vip.toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-xs font-bold text-slate-700">
+                      10% off
+                    </span>
+                  </div>
+                  <div className="mt-2 inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md text-[10px] font-bold">
+                    {language === 'hi' ? 'छूट लागू हो गई' : 'Discount applied'}
+                    <CheckCircle className="h-3.5 w-3.5 fill-emerald-600 text-white" />
+                  </div>
+                  <span className="block text-slate-400 font-bold uppercase text-[10px] mt-1.5">
+                    {t.year}
                   </span>
                 </div>
-                <ul className="space-y-3 mb-8 flex-1">
+                <ul className="space-y-3 mb-7 flex-1">
                   {t.plans.vipFeatures.map((f, i) => (
                     <li
                       key={i}
-                      className="flex items-center gap-2 text-xs font-bold text-slate-600"
+                      className="flex items-start gap-2 text-xs font-bold text-slate-600"
                     >
-                      <CheckCircle className="h-3.5 w-3.5 text-brand-green" /> {f}
+                      <CheckCircle className="h-3.5 w-3.5 text-brand-green flex-shrink-0 mt-0.5" />
+                      <span>{f}</span>
                     </li>
                   ))}
                 </ul>
@@ -873,6 +962,11 @@ const Home: React.FC = () => {
               </div>
             </div>
           </div>
+          <p className="text-center text-xs font-bold text-slate-500 mt-6">
+            {language === 'hi'
+              ? 'पहले 30 दिन ₹0 फ्री में आज़माएं — फिर पसंद आने पर Starter (₹1,299), Premium (₹3,249) या VIP (₹6,499) में अपग्रेड करें। आपका QR कोड कभी नहीं बदलेगा!'
+              : 'Try ₹0 Free for 30 days — upgrade anytime to Starter (₹1,299), Premium (₹3,249), or VIP (₹6,499). Your permanent QR code stays the same!'}
+          </p>
         </section>
 
         {/* Benefits & Visibility Section */}
@@ -941,54 +1035,58 @@ const Home: React.FC = () => {
         </section>
       </main>
 
-      {/* Quick QR Preview Modal for Individual Business */}
-      {previewQrBusiness && (
-        <div
-          className="fixed inset-0 z-[2000] bg-brand-navy/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setPreviewQrBusiness(null)}
-        >
-          <div
-            className="bg-white rounded-3xl max-w-sm w-full p-8 text-center shadow-2xl relative"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={() => setPreviewQrBusiness(null)}
-              className="absolute top-4 right-4 p-2 rounded-full hover:bg-slate-100 text-slate-400"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <span className="inline-block bg-emerald-50 text-brand-green px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-4">
-              {language === 'hi' ? 'परमानेंट बिजनेस QR' : 'Permanent Business QR'}
-            </span>
-            <h4 className="font-black text-xl text-brand-navy uppercase tracking-tighter mb-4">
-              {previewQrBusiness.name}
-            </h4>
-            <div className="inline-block p-5 bg-slate-50 rounded-3xl ring-4 ring-slate-100 mb-4">
-              <QRCodeSVG
-                value={`${window.location.origin}/business/${previewQrBusiness.id}`}
-                size={180}
-                level="H"
-                includeMargin={false}
-              />
-            </div>
-            <p className="text-xs text-slate-500 font-bold mb-6">
-              {language === 'hi'
-                ? 'इस बिजनेस में कोई भी बदलाव करने पर यही QR कोड हमेशा अपडेटेड प्रोफाइल खोलेगा।'
-                : 'Any profile updates reflect automatically on this exact QR code.'}
-            </p>
-            <button
-              onClick={() => {
+      {/* Quick QR Share Modal for Individual Business */}
+      <QrShareModal
+        isOpen={Boolean(previewQrBusiness)}
+        onClose={() => setPreviewQrBusiness(null)}
+        title={previewQrBusiness?.name || ''}
+        badgeLabel={
+          language === 'hi' ? 'परमानेंट बिजनेस QR' : 'Permanent Business QR'
+        }
+        subtitle={
+          language === 'hi'
+            ? 'इस बिजनेस में कोई भी बदलाव करने पर यही QR कोड हमेशा अपडेटेड प्रोफाइल खोलेगा — इसे डायरेक्ट किसी को भी शेयर करें।'
+            : 'This unique QR opens only this business profile directly and updates automatically.'
+        }
+        url={
+          previewQrBusiness
+            ? `${getPublicSiteOrigin()}/business/${previewQrBusiness.id}`
+            : ''
+        }
+        fileName={`${previewQrBusiness?.id || 'business'}-Permanent-QR.png`}
+        primaryActionLabel={
+          language === 'hi' ? 'फुल प्रोफाइल खोलें' : 'Open Full Profile'
+        }
+        onPrimaryAction={
+          previewQrBusiness
+            ? () => {
                 const id = previewQrBusiness.id;
                 setPreviewQrBusiness(null);
                 navigate(`/business/${id}`);
-              }}
-              className="w-full py-3.5 pamphlet-green text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg"
-            >
-              {language === 'hi' ? 'फुल प्रोफाइल खोलें' : 'Open Full Profile'}
-            </button>
-          </div>
-        </div>
-      )}
+              }
+            : undefined
+        }
+      />
+
+      {/* Quick QR Share Modal for Selected Category */}
+      <QrShareModal
+        isOpen={showCategoryQr && masterFilterCategory !== 'all'}
+        onClose={() => setShowCategoryQr(false)}
+        title={
+          t.categories[masterFilterCategory as keyof typeof t.categories] ||
+          masterFilterCategory
+        }
+        badgeLabel={
+          language === 'hi' ? 'यूनिक कैटेगरी QR' : 'Unique Category QR'
+        }
+        subtitle={
+          language === 'hi'
+            ? 'यह QR कोड स्कैन करने पर सीधे यही कैटेगरी खुलेगी।'
+            : 'Scanning this unique QR opens only this category directly.'
+        }
+        url={`${getPublicSiteOrigin()}/category/${masterFilterCategory}`}
+        fileName={`category-${masterFilterCategory}-QR.png`}
+      />
 
       <Footer />
     </motion.div>

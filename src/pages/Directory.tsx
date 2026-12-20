@@ -1,8 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Footer from '../components/Footer';
+import QrShareModal from '../components/QrShareModal';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
+import { Business } from '../types';
+import { getPublicSiteOrigin } from '../utils/siteUrl';
 import {
   Search,
   ShieldCheck,
@@ -20,9 +23,13 @@ const Directory: React.FC = () => {
   const { businesses } = useBusinesses();
   const navigate = useNavigate();
   const initialSearch = searchParams.get('search') || '';
+  const initialCategory = searchParams.get('category') || 'all';
 
   const [searchQuery, setSearchQuery] = useState(initialSearch);
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
+  const [selectedQrBiz, setSelectedQrBiz] = useState<Business | null>(null);
+  const [showCategoryQr, setShowCategoryQr] = useState(false);
+  const publicOrigin = getPublicSiteOrigin();
 
   const filteredBusinesses = useMemo(() => {
     return businesses.filter((bus) => {
@@ -102,6 +109,16 @@ const Directory: React.FC = () => {
                 {t.categories[cat as keyof typeof t.categories]}
               </button>
             ))}
+            {selectedCategory !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setShowCategoryQr(true)}
+                className="ml-auto px-5 py-3 rounded-2xl text-xs font-black uppercase tracking-widest whitespace-nowrap bg-brand-navy text-white flex items-center gap-2 hover:bg-brand-navy/90 transition-all"
+              >
+                <QrCode className="h-4 w-4 text-emerald-400" />
+                {language === 'hi' ? 'कैटेगरी QR' : 'Category QR'}
+              </button>
+            )}
           </div>
 
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
@@ -142,9 +159,21 @@ const Directory: React.FC = () => {
                       )}
                     </div>
 
-                    <div className="absolute top-4 right-4 bg-white/95 text-brand-navy px-2.5 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 shadow">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedQrBiz(bus);
+                      }}
+                      title={
+                        language === 'hi'
+                          ? 'इस बिजनेस का अलग QR देखें'
+                          : 'View unique business QR'
+                      }
+                      className="absolute top-4 right-4 bg-white/95 hover:bg-white text-brand-navy px-2.5 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 shadow transition-transform hover:scale-105"
+                    >
                       <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
-                    </div>
+                    </button>
                   </div>
 
                   <div className="p-6 flex-1 flex flex-col">
@@ -201,6 +230,57 @@ const Directory: React.FC = () => {
           )}
         </div>
       </main>
+
+      <QrShareModal
+        isOpen={showCategoryQr && selectedCategory !== 'all'}
+        onClose={() => setShowCategoryQr(false)}
+        title={
+          t.categories[selectedCategory as keyof typeof t.categories] ||
+          selectedCategory
+        }
+        badgeLabel={
+          language === 'hi' ? 'यूनिक कैटेगरी QR' : 'Unique Category QR'
+        }
+        subtitle={
+          language === 'hi'
+            ? 'यह QR कोड सीधे यही कैटेगरी खोलेगा।'
+            : 'Scanning this QR opens only this category directly.'
+        }
+        url={`${publicOrigin}/category/${selectedCategory}`}
+        fileName={`category-${selectedCategory}-QR.png`}
+      />
+
+      <QrShareModal
+        isOpen={Boolean(selectedQrBiz)}
+        onClose={() => setSelectedQrBiz(null)}
+        title={selectedQrBiz?.name || ''}
+        badgeLabel={
+          language === 'hi'
+            ? 'परमानेंट बिजनेस QR'
+            : 'Permanent Business QR'
+        }
+        subtitle={
+          language === 'hi'
+            ? 'यह QR सिर्फ इसी बिजनेस की प्रोफाइल खोलेगा — डायरेक्ट किसी को भी शेयर करें।'
+            : 'This unique QR opens only this business profile directly — share anytime.'
+        }
+        url={
+          selectedQrBiz ? `${publicOrigin}/business/${selectedQrBiz.id}` : ''
+        }
+        fileName={`${selectedQrBiz?.id || 'business'}-Permanent-QR.png`}
+        primaryActionLabel={
+          language === 'hi' ? 'फुल प्रोफाइल खोलें' : 'Open Full Profile'
+        }
+        onPrimaryAction={
+          selectedQrBiz
+            ? () => {
+                const bizId = selectedQrBiz.id;
+                setSelectedQrBiz(null);
+                navigate(`/business/${bizId}`);
+              }
+            : undefined
+        }
+      />
 
       <Footer />
     </motion.div>

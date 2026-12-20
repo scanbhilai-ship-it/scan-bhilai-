@@ -7,6 +7,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { mockBusinesses } from '../data';
 import { Business } from '../types';
+import { getPublicSiteOrigin } from '../utils/siteUrl';
 import {
   ArrowLeft,
   Phone,
@@ -105,7 +106,7 @@ const BusinessProfile: React.FC = () => {
     return unsubscribe;
   }, [id, isCloudInitialized]);
 
-  const permanentUrl = `${window.location.origin}/business/${id || ''}`;
+  const permanentUrl = `${getPublicSiteOrigin()}/business/${id || ''}`;
   const isPaidAndActive = Boolean(
     business && business.paymentStatus === 'paid' && business.isActive
   );
@@ -357,6 +358,11 @@ const BusinessProfile: React.FC = () => {
               {!business.isActive && (
                 <span className="bg-amber-500 text-white text-[11px] font-black px-4 py-1 rounded-full uppercase tracking-widest shadow-lg">
                   {language === 'hi' ? 'पेंडिंग / छुपा हुआ' : 'Pending / Hidden'}
+                </span>
+              )}
+              {business.plan === 'free' && (
+                <span className="bg-sky-600 text-white text-[11px] font-black px-4 py-1 rounded-full flex items-center gap-1.5 shadow-xl ring-2 ring-white/30 uppercase tracking-widest italic">
+                  {language === 'hi' ? 'फ्री ट्रायल' : 'Free Trial'}
                 </span>
               )}
               {business.plan === 'vip' && (

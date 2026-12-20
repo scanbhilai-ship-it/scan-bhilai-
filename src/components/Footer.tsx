@@ -3,9 +3,12 @@ import { useLanguage } from '../context/LanguageContext';
 import { Phone, Globe, MessageSquare, MapPin } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Link } from 'react-router-dom';
+import { getPublicSiteOrigin, getPublicDisplayHost } from '../utils/siteUrl';
 
 const Footer: React.FC = () => {
   const { t, language } = useLanguage();
+  const publicOrigin = getPublicSiteOrigin();
+  const displayHost = getPublicDisplayHost();
 
   return (
     <footer className="mt-12 border-t border-slate-200 bg-white">
@@ -30,13 +33,13 @@ const Footer: React.FC = () => {
               </a>
               <Link to="/" className="flex items-center gap-2 bg-white/10 backdrop-blur-md text-white px-5 py-3 rounded-xl font-black border border-white/20 hover:bg-white/20 transition-all text-xs uppercase tracking-widest">
                 <Globe className="h-4 w-4" />
-                www.scan-bhilai.vercel.app
+                {displayHost}
               </Link>
             </div>
           </div>
           
           <div className="md:w-1/3 bg-white rounded-[1.5rem] p-4 text-brand-navy text-center border-b-6 border-brand-gold shadow-xl">
-            <QRCodeSVG value={`${window.location.origin}/`} size={120} className="mx-auto mb-3" />
+            <QRCodeSVG value={`${publicOrigin}/`} size={120} className="mx-auto mb-3" />
             <p className="text-[8px] font-black uppercase tracking-widest leading-none opacity-60">Smart QR Business Network</p>
             <p className="text-[10px] font-black text-brand-green uppercase tracking-[0.2em] mt-1">{t.bannerHighlight}</p>
           </div>
@@ -78,7 +81,7 @@ const Footer: React.FC = () => {
             <span className="font-black text-brand-navy tracking-tight text-[10px] uppercase">SMART QR BUSINESS NETWORK</span>
             <div className="ml-2 h-3 w-[1px] bg-slate-200 hidden md:block" />
             <Link to="/" className="text-[10px] font-bold text-brand-green hover:underline hidden md:block">
-              www.scan-bhilai.vercel.app
+              {displayHost}
             </Link>
           </div>
           <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">

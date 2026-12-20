@@ -6,6 +6,7 @@ import {
   VALID_CATEGORIES,
   slugifyBusinessId,
   getOneYearFromToday,
+  getDaysFromToday,
 } from '../context/BusinessContext';
 import {
   LayoutDashboard,
@@ -35,6 +36,7 @@ import {
 import { motion } from 'motion/react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Business, BusinessPlan, PaymentStatus, PLAN_PRICES } from '../types';
+import { getPublicSiteOrigin } from '../utils/siteUrl';
 
 const DEFAULT_FORM = {
   name: '',
@@ -80,7 +82,7 @@ const AdminDashboard: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<'overview' | 'businesses' | 'masterqr'>('overview');
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'pending' | 'expired'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'free' | 'pending' | 'expired'>('all');
 
   const [busyAction, setBusyAction] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -112,7 +114,8 @@ const AdminDashboard: React.FC = () => {
 
   const filteredList = useMemo(() => {
     return adminBusinesses.filter((b) => {
-      if (statusFilter === 'paid' && b.paymentStatus !== 'paid') return false;
+      if (statusFilter === 'paid' && (b.paymentStatus !== 'paid' || b.plan === 'free')) return false;
+      if (statusFilter === 'free' && b.plan !== 'free') return false;
       if (statusFilter === 'pending' && b.paymentStatus !== 'pending') return false;
       if (statusFilter === 'expired' && b.paymentStatus !== 'expired') return false;
       const q = searchQuery.trim().toLowerCase();
@@ -130,8 +133,8 @@ const AdminDashboard: React.FC = () => {
   const activeCount = adminBusinesses.filter((b) => b.isActive).length;
   const pendingPaymentCount = adminBusinesses.filter((b) => b.paymentStatus === 'pending').length;
   const paidRevenue = adminBusinesses
-    .filter((b) => b.paymentStatus === 'paid')
-    .reduce((sum, b) => sum + (b.planAmount || PLAN_PRICES[b.plan] || 999), 0);
+    .filter((b) => b.paymentStatus === 'paid' && b.plan !== 'free')
+    .reduce((sum, b) => sum + (b.planAmount ?? PLAN_PRICES[b.plan] ?? 0), 0);
 
   const openAddModal = () => {
     setEditingBiz(null);
@@ -239,17 +242,25 @@ const AdminDashboard: React.FC = () => {
 
   const handleApproveAndActivate = async (biz: Business) => {
     try {
+      const nextValidUntil =
+        biz.validUntil ||
+        (biz.plan === 'free' ? getDaysFromToday(30) : getOneYearFromToday());
       await updateBusiness(
         biz.id,
         {
           paymentStatus: 'paid',
           isActive: true,
           isVerified: true,
-          validUntil: biz.validUntil || getOneYearFromToday(),
+          validUntil: nextValidUntil,
         },
         { asAdmin: true }
       );
-      notify('ok', `Payment verified! "${biz.name}" is now LIVE on Master QR.`);
+      notify(
+        'ok',
+        biz.plan === 'free'
+          ? `30-Day Free Trial activated! "${biz.name}" is LIVE until ${nextValidUntil}.`
+          : `Payment verified! "${biz.name}" is now LIVE on Master QR.`
+      );
     } catch (err) {
       notify('err', err instanceof Error ? err.message : 'Activation failed.');
     }
@@ -604,23 +615,29 @@ const AdminDashboard: React.FC = () => {
                                 {biz.name}
                               </p>
                               <p className="text-[10px] text-slate-500 font-bold uppercase">
-                                {biz.plan} (₹{biz.planAmount || PLAN_PRICES[biz.plan]}) • /business/{biz.id}
+                                {biz.plan} (₹{biz.planAmount ?? PLAN_PRICES[biz.plan]}) • /business/{biz.id}
                               </p>
                             </div>
                           </div>
                         </td>
                         <td className="px-6 py-4">
                           {biz.paymentStatus === 'paid' && biz.isActive ? (
-                            <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full text-[10px] font-black uppercase">
-                              <CheckCircle className="h-3 w-3" /> Paid & Live
-                            </span>
+                            biz.plan === 'free' ? (
+                              <span className="inline-flex items-center gap-1 text-sky-700 bg-sky-50 px-2.5 py-1 rounded-full text-[10px] font-black uppercase">
+                                <CheckCircle className="h-3 w-3" /> Free Trial Live
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full text-[10px] font-black uppercase">
+                                <CheckCircle className="h-3 w-3" /> Paid & Live
+                              </span>
+                            )
                           ) : biz.paymentStatus === 'expired' ? (
                             <span className="inline-flex items-center gap-1 text-red-700 bg-red-50 px-2.5 py-1 rounded-full text-[10px] font-black uppercase">
                               <XCircle className="h-3 w-3" /> Expired
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full text-[10px] font-black uppercase">
-                              <AlertCircle className="h-3 w-3" /> Payment Pending
+                              <AlertCircle className="h-3 w-3" /> {biz.plan === 'free' ? 'Trial Pending' : 'Payment Pending'}
                             </span>
                           )}
                         </td>
@@ -630,7 +647,7 @@ const AdminDashboard: React.FC = () => {
                               onClick={() => handleApproveAndActivate(biz)}
                               className="px-3 py-1.5 bg-brand-green text-white rounded-lg text-[10px] font-black uppercase"
                             >
-                              Verify & Activate
+                              {biz.plan === 'free' ? 'Activate Trial' : 'Verify & Activate'}
                             </button>
                           )}
                           <button
@@ -693,8 +710,8 @@ const AdminDashboard: React.FC = () => {
                   className="w-full bg-transparent text-sm font-bold focus:outline-none"
                 />
               </div>
-              <div className="flex gap-2">
-                {(['all', 'paid', 'pending', 'expired'] as const).map((f) => (
+              <div className="flex flex-wrap gap-2">
+                {(['all', 'paid', 'free', 'pending', 'expired'] as const).map((f) => (
                   <button
                     key={f}
                     onClick={() => setStatusFilter(f)}
@@ -729,19 +746,25 @@ const AdminDashboard: React.FC = () => {
                           {biz.name}
                         </h4>
                         <span className="px-2 py-0.5 bg-brand-navy text-white rounded text-[10px] font-black uppercase">
-                          {biz.plan} ₹{biz.planAmount || PLAN_PRICES[biz.plan]}
+                          {biz.plan} ₹{biz.planAmount ?? PLAN_PRICES[biz.plan]}
                         </span>
                         {biz.paymentStatus === 'paid' && biz.isActive ? (
-                          <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded text-[10px] font-black uppercase">
-                            Paid & Live
-                          </span>
+                          biz.plan === 'free' ? (
+                            <span className="px-2 py-0.5 bg-sky-50 text-sky-700 rounded text-[10px] font-black uppercase">
+                              Free Trial • Live
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded text-[10px] font-black uppercase">
+                              Paid & Live
+                            </span>
+                          )
                         ) : biz.paymentStatus === 'expired' ? (
                           <span className="px-2 py-0.5 bg-red-50 text-red-700 rounded text-[10px] font-black uppercase">
                             Expired / Paused
                           </span>
                         ) : (
                           <span className="px-2 py-0.5 bg-amber-50 text-amber-700 rounded text-[10px] font-black uppercase">
-                            Payment Pending
+                            {biz.plan === 'free' ? 'Trial Pending' : 'Payment Pending'}
                           </span>
                         )}
                       </div>
@@ -762,7 +785,7 @@ const AdminDashboard: React.FC = () => {
                         onClick={() => handleApproveAndActivate(biz)}
                         className="px-3 py-2 bg-brand-green text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow"
                       >
-                        <BadgeCheck className="h-3.5 w-3.5" /> Verify & Activate
+                        <BadgeCheck className="h-3.5 w-3.5" /> {biz.plan === 'free' ? 'Activate 30d Trial' : 'Verify & Activate'}
                       </button>
                     ) : (
                       <button
@@ -829,7 +852,7 @@ const AdminDashboard: React.FC = () => {
             <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-lg flex flex-col md:flex-row items-center gap-8">
               <div className="admin-master-qr p-6 bg-slate-50 rounded-3xl ring-4 ring-emerald-50 text-center">
                 <QRCodeSVG
-                  value={`${window.location.origin}/`}
+                  value={`${getPublicSiteOrigin()}/`}
                   size={200}
                   level="H"
                 />
@@ -842,7 +865,7 @@ const AdminDashboard: React.FC = () => {
                   Master QR & Payment Collection
                 </h2>
                 <p className="text-sm text-slate-600 font-medium leading-relaxed">
-                  Yeh aapka <strong>Permanent Master QR Code</strong> hai ({window.location.origin}/). Ismein abhi <strong>{activeCount}</strong> paid active businesses dikh rahe hain. Niche apni UPI ID aur Payment WhatsApp number set karein taaki naye businesses registration par aapko seedha pay kar sakein.
+                  Yeh aapka <strong>Permanent Master QR Code</strong> hai ({getPublicSiteOrigin()}/). Ismein abhi <strong>{activeCount}</strong> paid active businesses dikh rahe hain. Niche apni UPI ID aur Payment WhatsApp number set karein taaki naye businesses registration par aapko seedha pay kar sakein.
                 </p>
                 <div className="flex flex-wrap gap-3">
                   <button
@@ -1046,9 +1069,10 @@ const AdminDashboard: React.FC = () => {
                     }
                     className="w-full mt-1 px-3 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-xs"
                   >
-                    <option value="starter">Starter (₹999)</option>
-                    <option value="premium">Premium (₹2499)</option>
-                    <option value="vip">VIP (₹4999)</option>
+                    <option value="free">Free Trial (₹0 - 30d)</option>
+                    <option value="starter">Starter (₹1,299)</option>
+                    <option value="premium">Premium (₹3,249)</option>
+                    <option value="vip">VIP (₹6,499)</option>
                   </select>
                 </div>
                 <div>
@@ -1310,14 +1334,14 @@ const AdminDashboard: React.FC = () => {
             </h4>
             <div className="admin-biz-qr inline-block p-5 bg-slate-50 rounded-3xl ring-4 ring-slate-100 mb-4">
               <QRCodeSVG
-                value={`${window.location.origin}/business/${qrModalBiz.id}`}
+                value={`${getPublicSiteOrigin()}/business/${qrModalBiz.id}`}
                 size={190}
                 level="H"
               />
             </div>
             <button
               onClick={() => {
-                const url = `${window.location.origin}/business/${qrModalBiz.id}`;
+                const url = `${getPublicSiteOrigin()}/business/${qrModalBiz.id}`;
                 navigator.clipboard.writeText(url).then(() => {
                   setCopiedId(qrModalBiz.id);
                   setTimeout(() => setCopiedId(null), 2000);
