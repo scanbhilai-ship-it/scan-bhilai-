@@ -64,6 +64,13 @@ import {
 import { fetchAllBusinessStats } from '../utils/leadTracker';
 import { downloadPromoPoster } from '../utils/promoPoster';
 import AdminPlatformTabs from '../components/AdminPlatformTabs';
+import {
+  downloadKnownFirestoreBackup,
+  BackupResult,
+  BACKUP_KNOWN_ROOT_COLLECTIONS,
+  BACKUP_KNOWN_SUBCOLLECTIONS,
+  BACKUP_LIMITATIONS,
+} from '../utils/adminBackup';
 
 const DEFAULT_FORM = {
   name: '',
@@ -132,6 +139,42 @@ const AdminDashboard: React.FC = () => {
   const [qrModalBiz, setQrModalBiz] = useState<Business | null>(null);
   const [confirmDeleteBiz, setConfirmDeleteBiz] = useState<Business | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Read-only Known Data Backup state (Admin only)
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupResult, setBackupResult] = useState<BackupResult | null>(null);
+  const [showBackupScope, setShowBackupScope] = useState(false);
+
+  const handleDownloadBackup = async () => {
+    if (!isAdmin) {
+      notify('err', 'Admin access required to download backups.');
+      return;
+    }
+    setBackupBusy(true);
+    setBackupResult(null);
+    try {
+      const result = await downloadKnownFirestoreBackup();
+      setBackupResult(result);
+      if (result.manifest.hasErrors) {
+        notify(
+          'err',
+          `Backup downloaded with ${result.manifest.errors.length} error(s). Review details below.`
+        );
+      } else {
+        notify(
+          'ok',
+          `Backup JSON verified & downloaded (${result.manifest.totalDocuments} docs).`
+        );
+      }
+    } catch (err) {
+      notify(
+        'err',
+        err instanceof Error ? err.message : 'Failed to export backup JSON.'
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!authReady || !isAdmin) {
@@ -815,6 +858,135 @@ const AdminDashboard: React.FC = () => {
                   </tbody>
                 </table>
               </div>
+            </div>
+
+            <div className="mt-6 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+              <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                <div className="space-y-1.5">
+                  <h3 className="font-black text-brand-navy uppercase italic text-base flex items-center gap-2">
+                    <ShieldCheck className="h-5 w-5 text-brand-green flex-shrink-0" />
+                    Known Data Backup (Read-Only)
+                  </h3>
+                  <p className="text-xs font-bold text-slate-600">
+                    Downloads explicitly configured Firestore collections &amp; nested subcollections as verified JSON with manifest, timestamps, skipped paths, and errors. Zero database writes occur.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDownloadBackup}
+                  disabled={backupBusy || !isAdmin}
+                  className="px-5 py-3 bg-brand-navy hover:bg-brand-navy/90 disabled:opacity-60 text-white rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 shadow whitespace-nowrap flex-shrink-0"
+                >
+                  <Download className="h-4 w-4 text-emerald-400" />
+                  {backupBusy ? 'Exporting Backup...' : 'Download Backup JSON'}
+                </button>
+              </div>
+
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs font-bold text-amber-900 flex items-start gap-2.5">
+                <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                <span>
+                  Warning: This is a <strong>Known Data Backup</strong>, NOT a guaranteed complete database export. Unknown collections/subcollections, rules-restricted doc IDs, Auth accounts, and Security Rules are not discovered by the browser SDK.
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowBackupScope((prev) => !prev)}
+                className="text-[11px] font-black uppercase tracking-wider text-brand-navy hover:underline"
+              >
+                {showBackupScope ? 'Hide Exact Backup Scope & Limitations ▲' : 'Show Exact Backup Scope & Limitations ▼'}
+              </button>
+
+              {showBackupScope && (
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 grid gap-4 md:grid-cols-2 text-xs text-slate-700">
+                  <div>
+                    <p className="font-black uppercase text-[10px] tracking-wider text-brand-navy mb-2">
+                      Root Collections ({BACKUP_KNOWN_ROOT_COLLECTIONS.length})
+                    </p>
+                    <ul className="space-y-1 font-medium list-disc pl-4">
+                      {BACKUP_KNOWN_ROOT_COLLECTIONS.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="space-y-3">
+                    <div>
+                      <p className="font-black uppercase text-[10px] tracking-wider text-brand-navy mb-2">
+                        Nested Subcollections ({BACKUP_KNOWN_SUBCOLLECTIONS.length})
+                      </p>
+                      <ul className="space-y-1 font-medium list-disc pl-4">
+                        {BACKUP_KNOWN_SUBCOLLECTIONS.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div>
+                      <p className="font-black uppercase text-[10px] tracking-wider text-amber-700 mb-2">
+                        Honest Limitations
+                      </p>
+                      <ul className="space-y-1 font-medium list-disc pl-4 text-slate-600">
+                        {BACKUP_LIMITATIONS.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {backupResult && (
+                <div
+                  className={`rounded-2xl p-4 border text-xs space-y-2 ${
+                    backupResult.manifest.hasErrors
+                      ? 'bg-rose-50 border-rose-200 text-rose-900'
+                      : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  }`}
+                >
+                  <p className="font-black flex items-center gap-1.5">
+                    {backupResult.manifest.hasErrors ? (
+                      <AlertCircle className="h-4 w-4 text-rose-600" />
+                    ) : (
+                      <CheckCircle className="h-4 w-4 text-emerald-600" />
+                    )}
+                    {backupResult.fileName} ({(backupResult.fileSizeBytes / 1024).toFixed(1)} KB) — JSON{' '}
+                    {backupResult.jsonVerified ? 'Parse Verified' : 'Unverified'}
+                  </p>
+                  <p className="font-bold">
+                    Total documents exported: {backupResult.manifest.totalDocuments} • Skipped paths:{' '}
+                    {backupResult.manifest.skippedCount} • Errors:{' '}
+                    {backupResult.manifest.errors.length}
+                  </p>
+                  {backupResult.manifest.errors.length > 0 && (
+                    <div className="bg-white/80 rounded-xl p-3 border border-rose-200 space-y-1">
+                      <p className="font-black text-[10px] uppercase tracking-wider text-rose-700">
+                        Export Errors Reported
+                      </p>
+                      <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
+                        {backupResult.manifest.errors.map((e, idx) => (
+                          <li key={`${e.path}-${idx}`}>
+                            <strong>{e.path}</strong>: {e.message}
+                            {e.code ? ` (${e.code})` : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {backupResult.manifest.skipped.length > 0 && (
+                    <div className="bg-white/80 rounded-xl p-3 border border-slate-200 text-slate-700 space-y-1">
+                      <p className="font-black text-[10px] uppercase tracking-wider text-slate-500">
+                        Skipped / Restricted Paths ({backupResult.manifest.skipped.length})
+                      </p>
+                      <ul className="list-disc pl-4 space-y-0.5 text-[11px] max-h-36 overflow-y-auto">
+                        {backupResult.manifest.skipped.map((s, idx) => (
+                          <li key={`${s.path}-${idx}`}>
+                            <strong>{s.path}</strong>: {s.reason}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </motion.div>
         )}
