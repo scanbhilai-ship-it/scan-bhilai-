@@ -2,437 +2,349 @@
   "entities": {
     "Business": {
       "title": "Business",
-      "description": "A paid local business listing in the Smart QR Business Network with a permanent QR profile URL.",
+      "description": "A local business listing in Scan Bhilai with a permanent QR profile URL.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Permanent unique slug/ID used in the business QR URL (/business/:id).",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "name": {
-          "type": "string",
-          "description": "Display name of the business.",
-          "minLength": 2,
-          "maxLength": 120
-        },
-        "category": {
-          "type": "string",
-          "description": "Business category identifier.",
-          "enum": [
-            "property",
-            "hotels",
-            "industrial",
-            "shops",
-            "repair",
-            "education",
-            "health",
-            "electronics",
-            "transport",
-            "food",
-            "wedding",
-            "gym",
-            "auto",
-            "beauty",
-            "more"
-          ]
-        },
-        "phone": {
-          "type": "string",
-          "description": "Public business contact phone number.",
-          "minLength": 7,
-          "maxLength": 20,
-          "pattern": "^[0-9+\\-\\s()]{7,20}$"
-        },
-        "whatsapp": {
-          "type": "string",
-          "description": "Public business WhatsApp number.",
-          "minLength": 7,
-          "maxLength": 20,
-          "pattern": "^[0-9+\\-\\s()]{7,20}$"
-        },
-        "location": {
-          "type": "string",
-          "description": "Google Maps URL for business directions.",
-          "maxLength": 500
-        },
-        "address": {
-          "type": "string",
-          "description": "Street or area address in Bhilai-Durg.",
-          "maxLength": 250
-        },
-        "timings": {
-          "type": "string",
-          "description": "Business opening hours.",
-          "maxLength": 100
-        },
-        "description": {
-          "type": "string",
-          "description": "Business description in English.",
-          "maxLength": 1500
-        },
-        "descriptionHi": {
-          "type": "string",
-          "description": "Business description in Hindi.",
-          "maxLength": 1500
-        },
-        "offerTitle": {
-          "type": "string",
-          "description": "Current special offer headline shown on the business QR profile.",
-          "maxLength": 120
-        },
-        "offerBadge": {
-          "type": "string",
-          "description": "Short offer badge label such as -10% or DEAL.",
-          "maxLength": 40
-        },
-        "image": {
-          "type": "string",
-          "description": "Cover photo URL for the business profile.",
-          "maxLength": 1000
-        },
-        "rating": {
-          "type": "number",
-          "description": "Display rating out of 5."
-        },
-        "reviews": {
-          "type": "number",
-          "description": "Review count."
-        },
-        "isVerified": {
-          "type": "boolean",
-          "description": "Whether the business is verified by Smart QR admin."
-        },
-        "isFeatured": {
-          "type": "boolean",
-          "description": "Whether the business is highlighted in Featured Businesses."
-        },
-        "isActive": {
-          "type": "boolean",
-          "description": "Whether the paid business appears on the Master QR directory and public QR pages."
-        },
-        "plan": {
-          "type": "string",
-          "description": "Membership tier (30-day free trial or paid 3m/6m/12m plan).",
-          "enum": [
-            "free",
-            "starter",
-            "premium",
-            "vip"
-          ]
-        },
-        "billingCycle": {
-          "type": "string",
-          "description": "Optional billing duration: 30d (free trial), 3m (90 days), 6m (180 days), or 12m (365 days).",
-          "enum": [
-            "30d",
-            "3m",
-            "6m",
-            "12m"
-          ]
-        },
-        "planAmount": {
-          "type": "number",
-          "description": "Membership fee in INR (free=0; starter=1299/2199/3899; premium=3249/5499/9749; vip=6499/10999/19499; legacy 999/2499/4999 also accepted)."
-        },
-        "paymentStatus": {
-          "type": "string",
-          "description": "Membership payment verification status.",
-          "enum": [
-            "pending",
-            "paid",
-            "expired"
-          ]
-        },
-        "paymentRef": {
-          "type": "string",
-          "description": "UPI transaction ID / UTR or payment confirmation note.",
-          "maxLength": 120
-        },
-        "validUntil": {
-          "type": "string",
-          "description": "Subscription expiry date (YYYY-MM-DD).",
-          "maxLength": 40
-        },
-        "ownerId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the business owner or admin creator.",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "gallery": {
-          "type": "array",
-          "description": "Optional list of extra photo URLs (up to 4 for Starter, up to 14 for Premium/VIP)."
-        },
-        "videoUrl": {
-          "type": "string",
-          "description": "Optional YouTube business video URL (Premium/VIP).",
-          "maxLength": 300
-        },
-        "instagramUrl": {
-          "type": "string",
-          "description": "Optional Instagram profile URL (Premium/VIP).",
-          "maxLength": 300
-        },
-        "facebookUrl": {
-          "type": "string",
-          "description": "Optional Facebook page URL (Premium/VIP).",
-          "maxLength": 300
-        },
-        "youtubeUrl": {
-          "type": "string",
-          "description": "Optional YouTube channel URL (Premium/VIP).",
-          "maxLength": 300
-        },
-        "bannerUrl": {
-          "type": "string",
-          "description": "Optional custom wide banner image URL for Home Page VIP carousel.",
-          "maxLength": 1000
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server creation timestamp."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server last-update timestamp."
-        }
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 40 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 20, "pattern": "^[0-9+\\-\\s()]{7,20}$" },
+        "whatsapp": { "type": "string", "minLength": 7, "maxLength": 20, "pattern": "^[0-9+\\-\\s()]{7,20}$" },
+        "location": { "type": "string", "maxLength": 500 },
+        "address": { "type": "string", "maxLength": 250 },
+        "timings": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "descriptionHi": { "type": "string", "maxLength": 1500 },
+        "offerTitle": { "type": "string", "maxLength": 120 },
+        "offerBadge": { "type": "string", "maxLength": 40 },
+        "image": { "type": "string", "maxLength": 1000 },
+        "rating": { "type": "number" },
+        "reviews": { "type": "number" },
+        "isVerified": { "type": "boolean" },
+        "isFeatured": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "plan": { "type": "string", "enum": ["free", "starter", "premium", "vip"] },
+        "billingCycle": { "type": "string", "enum": ["30d", "3m", "6m", "12m"] },
+        "planAmount": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["pending", "paid", "expired"] },
+        "paymentRef": { "type": "string", "maxLength": 120 },
+        "validUntil": { "type": "string", "maxLength": 40 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "gallery": { "type": "array" },
+        "services": { "type": "array" },
+        "videoUrl": { "type": "string", "maxLength": 300 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "facebookUrl": { "type": "string", "maxLength": 300 },
+        "youtubeUrl": { "type": "string", "maxLength": 300 },
+        "bannerUrl": { "type": "string", "maxLength": 1000 },
+        "isDemo": { "type": "boolean" },
+        "isSuspended": { "type": "boolean" },
+        "trustedOffers": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "id",
-        "name",
-        "category",
-        "phone",
-        "whatsapp",
-        "location",
-        "address",
-        "timings",
-        "description",
-        "descriptionHi",
-        "offerTitle",
-        "offerBadge",
-        "image",
-        "rating",
-        "reviews",
-        "isVerified",
-        "isFeatured",
-        "isActive",
-        "plan",
-        "planAmount",
-        "paymentStatus",
-        "paymentRef",
-        "validUntil",
-        "ownerId",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["id", "name", "category", "phone", "whatsapp", "location", "address", "timings", "description", "descriptionHi", "offerTitle", "offerBadge", "image", "rating", "reviews", "isVerified", "isFeatured", "isActive", "plan", "planAmount", "paymentStatus", "paymentRef", "validUntil", "ownerId", "createdAt", "updatedAt"]
     },
     "BusinessStats": {
       "title": "BusinessStats",
-      "description": "Aggregate customer interaction counters per business profile.",
+      "description": "Interaction counters per business profile.",
       "type": "object",
       "properties": {
-        "views": {
-          "type": "number",
-          "description": "Total profile views."
-        },
-        "calls": {
-          "type": "number",
-          "description": "Total call button clicks."
-        },
-        "whatsapp": {
-          "type": "number",
-          "description": "Total WhatsApp button clicks."
-        },
-        "maps": {
-          "type": "number",
-          "description": "Total Google Map direction clicks."
-        },
-        "shares": {
-          "type": "number",
-          "description": "Total share button clicks."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Last interaction timestamp."
-        }
+        "views": { "type": "number" },
+        "calls": { "type": "number" },
+        "whatsapp": { "type": "number" },
+        "maps": { "type": "number" },
+        "shares": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "views",
-        "calls",
-        "whatsapp",
-        "maps",
-        "shares",
-        "updatedAt"
-      ]
+      "required": ["views", "calls", "whatsapp", "maps", "shares", "updatedAt"]
     },
     "NetworkSettings": {
       "title": "NetworkSettings",
-      "description": "Master QR network configuration, UPI payment ID, and initialization status.",
+      "description": "Master QR network config, UPI details, announcement, and demo toggle.",
       "type": "object",
       "properties": {
-        "initialized": {
-          "type": "boolean",
-          "description": "Tracks whether starter businesses have been synced."
-        },
-        "masterTitle": {
-          "type": "string",
-          "description": "Master QR directory headline in English.",
-          "maxLength": 120
-        },
-        "masterTitleHi": {
-          "type": "string",
-          "description": "Master QR directory headline in Hindi.",
-          "maxLength": 120
-        },
-        "masterSubtitle": {
-          "type": "string",
-          "description": "Master QR description in English.",
-          "maxLength": 300
-        },
-        "masterSubtitleHi": {
-          "type": "string",
-          "description": "Master QR description in Hindi.",
-          "maxLength": 300
-        },
-        "upiId": {
-          "type": "string",
-          "description": "Admin UPI ID for receiving membership payments.",
-          "maxLength": 120
-        },
-        "paymentPhone": {
-          "type": "string",
-          "description": "Admin Phone/WhatsApp for payment confirmation.",
-          "maxLength": 20
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Last update timestamp."
-        }
+        "initialized": { "type": "boolean" },
+        "masterTitle": { "type": "string", "maxLength": 120 },
+        "masterTitleHi": { "type": "string", "maxLength": 120 },
+        "masterSubtitle": { "type": "string", "maxLength": 300 },
+        "masterSubtitleHi": { "type": "string", "maxLength": 300 },
+        "upiId": { "type": "string", "maxLength": 120 },
+        "paymentPhone": { "type": "string", "maxLength": 20 },
+        "announcement": { "type": "string", "maxLength": 300 },
+        "announcementHi": { "type": "string", "maxLength": 300 },
+        "showDemoInPublic": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "initialized",
-        "masterTitle",
-        "masterTitleHi",
-        "masterSubtitle",
-        "masterSubtitleHi",
-        "upiId",
-        "paymentPhone",
-        "updatedAt"
-      ]
+      "required": ["initialized", "masterTitle", "masterTitleHi", "masterSubtitle", "masterSubtitleHi", "upiId", "paymentPhone", "updatedAt"]
+    },
+    "LocalOffer": {
+      "title": "LocalOffer",
+      "description": "Merchant-created local offers with approval & expiry dates.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "businessId": { "type": "string", "maxLength": 128 },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "maxLength": 40 },
+        "area": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "itemName": { "type": "string", "maxLength": 120 },
+        "originalPrice": { "type": "number" },
+        "offerPrice": { "type": "number" },
+        "discountPercent": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "endDate": { "type": "string", "maxLength": 20 },
+        "image": { "type": "string", "maxLength": 1000 },
+        "terms": { "type": "string", "maxLength": 500 },
+        "contactPhone": { "type": "string", "maxLength": 20 },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "isActive": { "type": "boolean" },
+        "views": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "businessId", "businessName", "ownerId", "category", "area", "title", "description", "itemName", "startDate", "endDate", "image", "terms", "contactPhone", "approvalStatus", "isActive", "views", "createdAt", "updatedAt"]
+    },
+    "ServiceRequest": {
+      "title": "ServiceRequest",
+      "description": "Public-safe customer request without raw phone number (phone stored in private subcollection).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 60 },
+        "area": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 40 },
+        "serviceTitle": { "type": "string", "maxLength": 140 },
+        "budget": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "preferredContact": { "type": "string", "enum": ["call", "whatsapp", "platform"] },
+        "preferredTime": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "shareContactWithMatches": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "displayName", "city", "area", "category", "serviceTitle", "budget", "description", "preferredContact", "preferredTime", "status", "shareContactWithMatches", "createdAt", "updatedAt"]
+    },
+    "JobListing": {
+      "title": "JobListing",
+      "description": "Local job vacancy moderated by Admin with auto expiry deadline.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "maxLength": 120 },
+        "salaryRange": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "qualification": { "type": "string", "maxLength": 160 },
+        "experience": { "type": "string", "maxLength": 80 },
+        "contactMethod": { "type": "string", "maxLength": 160 },
+        "deadline": { "type": "string", "maxLength": 20 },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "companyName", "title", "category", "location", "salaryRange", "description", "qualification", "experience", "contactMethod", "deadline", "approvalStatus", "isActive", "createdAt", "updatedAt"]
+    },
+    "PropertyListing": {
+      "title": "PropertyListing",
+      "description": "Owner or agent property listing reviewed before publication.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "propertyType": { "type": "string", "enum": ["flat", "house", "plot", "shop", "office", "other"] },
+        "listingType": { "type": "string", "enum": ["sale", "rent"] },
+        "posterRole": { "type": "string", "enum": ["owner", "agent"] },
+        "city": { "type": "string", "maxLength": 60 },
+        "area": { "type": "string", "maxLength": 120 },
+        "price": { "type": "number" },
+        "title": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "photos": { "type": "array" },
+        "contactPreference": { "type": "string", "maxLength": 140 },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "propertyType", "listingType", "posterRole", "city", "area", "price", "title", "description", "photos", "contactPreference", "approvalStatus", "isActive", "createdAt", "updatedAt"]
+    },
+    "BusinessOpportunity": {
+      "title": "BusinessOpportunity",
+      "description": "Business Idea, Investor Match, or Buy/Sell application (contact PII isolated in private subcollection).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "applicationId": { "type": "string", "maxLength": 40 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["idea", "investor", "buy_sell"] },
+        "title": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 60 },
+        "city": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "estimatedCost": { "type": "number" },
+        "ownInvestment": { "type": "number" },
+        "requiredInvestment": { "type": "number" },
+        "budgetRange": { "type": "string", "maxLength": 80 },
+        "partnerType": { "type": "string", "maxLength": 120 },
+        "involvement": { "type": "string", "enum": ["active", "passive", "either"] },
+        "listingSide": { "type": "string", "enum": ["selling", "buying"] },
+        "experience": { "type": "string", "maxLength": 300 },
+        "timeline": { "type": "string", "maxLength": 100 },
+        "supportingUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "reviewing", "matched", "verified", "closed"] },
+        "isVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "applicationId", "ownerId", "type", "title", "category", "city", "description", "status", "isVerified", "createdAt", "updatedAt"]
+    },
+    "DigitalService": {
+      "title": "DigitalService",
+      "description": "One-time digital service catalog editable by Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "titleHi": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "descriptionHi": { "type": "string", "maxLength": 600 },
+        "price": { "type": "number" },
+        "priceLabel": { "type": "string", "maxLength": 60 },
+        "priceLabelHi": { "type": "string", "maxLength": 60 },
+        "category": { "type": "string", "maxLength": 40 },
+        "isActive": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "titleHi", "description", "descriptionHi", "price", "priceLabel", "priceLabelHi", "category", "isActive", "sortOrder", "updatedAt"]
+    },
+    "ServiceOrder": {
+      "title": "ServiceOrder",
+      "description": "Customer request/order for a one-time digital service.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "serviceId": { "type": "string", "maxLength": 128 },
+        "serviceTitle": { "type": "string", "maxLength": 120 },
+        "quotedPrice": { "type": "number" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "requirements": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["new", "assigned", "in_progress", "delivered", "cancelled"] },
+        "paymentStatus": { "type": "string", "enum": ["pending", "paid"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "serviceId", "serviceTitle", "quotedPrice", "customerName", "phone", "businessName", "requirements", "status", "paymentStatus", "createdAt", "updatedAt"]
+    },
+    "BusinessEnquiry": {
+      "title": "BusinessEnquiry",
+      "description": "Private customer enquiry sent to a specific merchant.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "businessId": { "type": "string", "maxLength": 128 },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "businessOwnerId": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 20 },
+        "message": { "type": "string", "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["new", "replied", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "businessId", "businessName", "businessOwnerId", "senderId", "customerName", "customerPhone", "message", "status", "createdAt", "updatedAt"]
+    },
+    "ListingReport": {
+      "title": "ListingReport",
+      "description": "User report for incorrect or misleading business, offer, job, property, or request.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "reporterId": { "type": "string", "maxLength": 128 },
+        "targetType": { "type": "string", "enum": ["business", "offer", "request", "job", "property"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reporterId", "targetType", "targetId", "reason", "details", "status", "createdAt", "updatedAt"]
+    },
+    "SiteAnalyticsDay": {
+      "title": "SiteAnalyticsDay",
+      "description": "Daily aggregate privacy-conscious platform analytics.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "maxLength": 16 },
+        "visits": { "type": "number" },
+        "uniqueVisits": { "type": "number" },
+        "masterQrScans": { "type": "number" },
+        "offerViews": { "type": "number" },
+        "requests": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dateKey", "visits", "uniqueVisits", "masterQrScans", "offerViews", "requests", "updatedAt"]
     },
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Private user account profile isolated per owner.",
+      "description": "Private user profile isolated per owner.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "description": "Firebase Auth UID.",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "description": "User email address.",
-          "maxLength": 200
-        },
-        "displayName": {
-          "type": "string",
-          "description": "User display name.",
-          "maxLength": 120
-        },
-        "role": {
-          "type": "string",
-          "description": "Standard user role.",
-          "enum": [
-            "owner"
-          ]
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Creation timestamp."
-        }
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner"] },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "uid",
-        "email",
-        "displayName",
-        "role",
-        "createdAt"
-      ]
+      "required": ["uid", "email", "displayName", "role", "createdAt"]
     },
     "AdminRole": {
       "title": "AdminRole",
-      "description": "Explicit admin grant record.",
+      "description": "Explicit admin role grant.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "description": "Admin Firebase Auth UID.",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "description": "Admin email address.",
-          "maxLength": 200
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Creation timestamp."
-        }
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "uid",
-        "email",
-        "createdAt"
-      ]
+      "required": ["uid", "email", "createdAt"]
     }
   },
   "firestore": {
-    "/businesses/{businessId}": {
-      "schema": {
-        "$ref": "#/entities/Business"
-      },
-      "description": "Permanent QR business profiles indexed by immutable businessId slug."
-    },
-    "/businessStats/{businessId}": {
-      "schema": {
-        "$ref": "#/entities/BusinessStats"
-      },
-      "description": "Customer interaction counters (views, calls, whatsapp, maps, shares) per business."
-    },
-    "/networkSettings/{settingId}": {
-      "schema": {
-        "$ref": "#/entities/NetworkSettings"
-      },
-      "description": "Master QR page and payment configuration (document 'master')."
-    },
-    "/users/{userId}": {
-      "schema": {
-        "$ref": "#/entities/UserProfile"
-      },
-      "description": "Private user account records isolated per user."
-    },
-    "/admins/{userId}": {
-      "schema": {
-        "$ref": "#/entities/AdminRole"
-      },
-      "description": "Admin role directory."
-    }
+    "/businesses/{businessId}": { "schema": { "$ref": "#/entities/Business" }, "description": "Permanent QR business profiles." },
+    "/businessStats/{businessId}": { "schema": { "$ref": "#/entities/BusinessStats" }, "description": "Customer interaction counters per business." },
+    "/networkSettings/{settingId}": { "schema": { "$ref": "#/entities/NetworkSettings" }, "description": "Master QR config, UPI details & announcement." },
+    "/offers/{offerId}": { "schema": { "$ref": "#/entities/LocalOffer" }, "description": "Local business offers." },
+    "/serviceRequests/{requestId}": { "schema": { "$ref": "#/entities/ServiceRequest" }, "description": "Public-safe customer requests." },
+    "/serviceRequests/{requestId}/private/{docId}": { "schema": { "type": "object" }, "description": "Owner/Admin-only contact phone for requests." },
+    "/serviceRequests/{requestId}/quotes/{quoteId}": { "schema": { "type": "object" }, "description": "Merchant quotations responding to requests." },
+    "/jobs/{jobId}": { "schema": { "$ref": "#/entities/JobListing" }, "description": "Local jobs directory." },
+    "/properties/{propertyId}": { "schema": { "$ref": "#/entities/PropertyListing" }, "description": "Property Finder listings." },
+    "/opportunities/{oppId}": { "schema": { "$ref": "#/entities/BusinessOpportunity" }, "description": "Business Opportunity Network listings." },
+    "/opportunities/{oppId}/private/{docId}": { "schema": { "type": "object" }, "description": "Owner/Admin-only applicant contact details." },
+    "/digitalServices/{serviceId}": { "schema": { "$ref": "#/entities/DigitalService" }, "description": "One-time digital services catalog." },
+    "/serviceOrders/{orderId}": { "schema": { "$ref": "#/entities/ServiceOrder" }, "description": "Digital service customer orders." },
+    "/enquiries/{enquiryId}": { "schema": { "$ref": "#/entities/BusinessEnquiry" }, "description": "Private enquiries sent to businesses." },
+    "/reports/{reportId}": { "schema": { "$ref": "#/entities/ListingReport" }, "description": "Moderation reports." },
+    "/siteAnalytics/{dateKey}": { "schema": { "$ref": "#/entities/SiteAnalyticsDay" }, "description": "Daily aggregate platform analytics." },
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Private user profiles." },
+    "/users/{userId}/savedItems/{itemId}": { "schema": { "type": "object" }, "description": "Saved businesses and favorite offers per user." },
+    "/admins/{userId}": { "schema": { "$ref": "#/entities/AdminRole" }, "description": "Admin role grants." }
   }
 }

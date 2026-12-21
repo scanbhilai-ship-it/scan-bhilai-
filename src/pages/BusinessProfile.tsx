@@ -21,7 +21,18 @@ import {
   trackBusinessEvent,
 } from '../utils/leadTracker';
 import { downloadPromoPoster } from '../utils/promoPoster';
+import ReportModal from '../components/ReportModal';
 import {
+  createBusinessEnquiry,
+  fetchSavedItems,
+  toggleSavedItem,
+} from '../utils/platformApi';
+import {
+  Bookmark,
+  BookmarkCheck,
+  Flag,
+  Send,
+  Wrench,
   ArrowLeft,
   Phone,
   MessageCircle,
@@ -81,6 +92,14 @@ const BusinessProfile: React.FC = () => {
   const [saveMessage, setSaveMessage] = useState('');
   const [editForm, setEditForm] = useState<Partial<Business>>({});
   const [galleryText, setGalleryText] = useState('');
+
+  // Customer Save / Enquiry / Report state
+  const [isSaved, setIsSaved] = useState(false);
+  const [showReport, setShowReport] = useState(false);
+  const [showEnquiry, setShowEnquiry] = useState(false);
+  const [enqForm, setEnqForm] = useState({ customerName: '', customerPhone: '', message: '' });
+  const [enqSending, setEnqSending] = useState(false);
+  const [enqStatus, setEnqStatus] = useState('');
 
   useEffect(() => {
     if (!id) {
@@ -169,6 +188,69 @@ const BusinessProfile: React.FC = () => {
       cancelled = true;
     };
   }, [business?.id, isAdmin, isOwner]);
+
+  useEffect(() => {
+    if (!user?.uid || !business?.id) {
+      setIsSaved(false);
+      return;
+    }
+    let cancelled = false;
+    fetchSavedItems(user.uid)
+      .then((items) => {
+        if (!cancelled) {
+          setIsSaved(items.some((i) => i.itemType === 'business' && i.itemId === business.id));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, business?.id]);
+
+  const handleToggleSave = async () => {
+    if (!user || !business) {
+      setSaveMessage(language === 'hi' ? 'सेव करने के लिए पहले अकाउंट में लॉगिन करें।' : 'Please sign in from My Account to save this business.');
+      return;
+    }
+    const saved = await toggleSavedItem(user.uid, {
+      itemType: 'business',
+      itemId: business.id,
+      title: business.name,
+      subtitle: business.address || business.category,
+      image: business.image,
+    });
+    setIsSaved(saved);
+  };
+
+  const handleSendEnquiry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !business) {
+      setEnqStatus(language === 'hi' ? 'इन्क्वायरी भेजने के लिए कृपया लॉगिन करें।' : 'Please sign in with Google first.');
+      return;
+    }
+    if (business.isDemo) {
+      setEnqStatus(language === 'hi' ? 'यह डेमो प्रोफाइल है।' : 'Enquiries are disabled on demo preview profiles.');
+      return;
+    }
+    setEnqSending(true);
+    setEnqStatus('');
+    try {
+      await createBusinessEnquiry({
+        businessId: business.id,
+        businessName: business.name,
+        businessOwnerId: business.ownerId,
+        customerName: enqForm.customerName || user.displayName || 'Customer',
+        customerPhone: enqForm.customerPhone,
+        message: enqForm.message,
+      });
+      setEnqStatus(language === 'hi' ? 'आपकी इन्क्वायरी बिजनेस मालिक को भेज दी गई है!' : 'Your enquiry has been sent to the business owner!');
+      setEnqForm({ customerName: '', customerPhone: '', message: '' });
+    } catch (err) {
+      setEnqStatus(err instanceof Error ? err.message : 'Failed to send enquiry.');
+    } finally {
+      setEnqSending(false);
+    }
+  };
 
   const openEditModal = () => {
     if (!business) return;
@@ -522,11 +604,17 @@ const BusinessProfile: React.FC = () => {
                 {t.categories[business.category as keyof typeof t.categories] ||
                   business.category}
               </span>
-              {business.isVerified && (
-                <span className="bg-white/15 backdrop-blur-md text-white text-[11px] font-black px-4 py-1 rounded-full flex items-center gap-1.5 border border-white/20 shadow-lg">
-                  <ShieldCheck className="h-3.5 w-3.5 text-brand-green" />{' '}
-                  {t.verified}
+              {business.isDemo ? (
+                <span className="bg-amber-500 text-white text-[11px] font-black px-4 py-1 rounded-full uppercase tracking-widest shadow-lg">
+                  DEMO
                 </span>
+              ) : (
+                business.isVerified && (
+                  <span className="bg-white/15 backdrop-blur-md text-white text-[11px] font-black px-4 py-1 rounded-full flex items-center gap-1.5 border border-white/20 shadow-lg">
+                    <ShieldCheck className="h-3.5 w-3.5 text-brand-green" />{' '}
+                    {t.verified}
+                  </span>
+                )
               )}
               {!business.isActive && (
                 <span className="bg-amber-500 text-white text-[11px] font-black px-4 py-1 rounded-full uppercase tracking-widest shadow-lg">
@@ -654,8 +742,138 @@ const BusinessProfile: React.FC = () => {
                     <span>{business.timings || '10:00 AM - 9:00 PM'}</span>
                   </div>
                 </div>
+
+                {Array.isArray(business.services) && business.services.length > 0 && (
+                  <div className="mt-6 pt-5 border-t border-slate-100">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-brand-navy flex items-center gap-1.5 mb-3">
+                      <Wrench className="h-3.5 w-3.5 text-brand-green" />
+                      {language === 'hi' ? 'उपलब्ध सेवाएं / प्रोडक्ट्स' : 'Services Offered'}
+                    </h4>
+                    <div className="flex flex-wrap gap-2">
+                      {business.services.map((srv, idx) => (
+                        <span
+                          key={idx}
+                          className="px-3 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-100 text-xs font-bold"
+                        >
+                          {srv}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="mt-6 pt-5 border-t border-slate-100 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleToggleSave}
+                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border ${
+                      isSaved
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-white text-brand-navy border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    {isSaved ? <BookmarkCheck className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
+                    {isSaved
+                      ? language === 'hi'
+                        ? 'सेव है'
+                        : 'Saved'
+                      : language === 'hi'
+                        ? 'सेव करें'
+                        : 'Save'}
+                  </button>
+                  {!business.isDemo && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEnqStatus('');
+                          setShowEnquiry(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-brand-navy text-white hover:bg-brand-navy/90"
+                      >
+                        <Send className="h-3.5 w-3.5 text-emerald-400" />
+                        {language === 'hi' ? 'इन्क्वायरी भेजें' : 'Send Enquiry'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowReport(true)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100"
+                      >
+                        <Flag className="h-3.5 w-3.5" />
+                        {language === 'hi' ? 'रिपोर्ट करें' : 'Report'}
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             </section>
+
+            {showEnquiry && (
+              <div className="fixed inset-0 z-[2000] bg-brand-navy/60 backdrop-blur-sm flex items-center justify-center p-4">
+                <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+                  <button
+                    onClick={() => setShowEnquiry(false)}
+                    className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                  <h3 className="text-lg font-black text-brand-navy uppercase mb-1">
+                    {language === 'hi' ? 'इन्क्वायरी भेजें' : 'Send Enquiry'}
+                  </h3>
+                  <p className="text-xs text-slate-500 mb-4">{business.name}</p>
+                  <form onSubmit={handleSendEnquiry} className="space-y-3">
+                    <input
+                      type="text"
+                      required
+                      placeholder={language === 'hi' ? 'आपका नाम' : 'Your Name'}
+                      value={enqForm.customerName}
+                      onChange={(e) => setEnqForm({ ...enqForm, customerName: e.target.value })}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                    />
+                    <input
+                      type="tel"
+                      required
+                      placeholder={language === 'hi' ? 'मोबाइल नंबर' : 'Mobile Number'}
+                      value={enqForm.customerPhone}
+                      onChange={(e) => setEnqForm({ ...enqForm, customerPhone: e.target.value })}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                    />
+                    <textarea
+                      required
+                      rows={3}
+                      placeholder={language === 'hi' ? 'आपकी आवश्यकता लिखें...' : 'What do you need?'}
+                      value={enqForm.message}
+                      onChange={(e) => setEnqForm({ ...enqForm, message: e.target.value })}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    />
+                    {enqStatus && (
+                      <p className="text-xs font-bold text-emerald-700">{enqStatus}</p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={enqSending}
+                      className="w-full rounded-xl bg-brand-green text-white py-3 text-xs font-black uppercase tracking-widest disabled:opacity-60"
+                    >
+                      {enqSending
+                        ? language === 'hi'
+                          ? 'भेजा जा रहा है...'
+                          : 'Sending...'
+                        : language === 'hi'
+                          ? 'मैसेज भेजें'
+                          : 'Send Enquiry'}
+                    </button>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            <ReportModal
+              isOpen={showReport}
+              onClose={() => setShowReport(false)}
+              targetType="business"
+              targetId={business.id}
+              targetTitle={business.name}
+            />
 
             <section className="bg-brand-green rounded-[2.5rem] p-8 md:p-10 text-white shadow-2xl shadow-emerald-200 relative overflow-hidden">
               <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-32 -mt-32" />

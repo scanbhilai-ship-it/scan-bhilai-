@@ -63,6 +63,7 @@ import {
 } from '../utils/planFeatures';
 import { fetchAllBusinessStats } from '../utils/leadTracker';
 import { downloadPromoPoster } from '../utils/promoPoster';
+import AdminPlatformTabs from '../components/AdminPlatformTabs';
 
 const DEFAULT_FORM = {
   name: '',
@@ -112,7 +113,7 @@ const AdminDashboard: React.FC = () => {
     updateMasterSettings,
   } = useBusinesses();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'businesses' | 'masterqr'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'businesses' | 'platform' | 'masterqr'>('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'free' | 'pending' | 'expiring' | 'expired'>('all');
 
@@ -380,7 +381,7 @@ const AdminDashboard: React.FC = () => {
 
   const handleToggleField = async (
     biz: Business,
-    field: 'isActive' | 'isVerified' | 'isFeatured'
+    field: 'isActive' | 'isVerified' | 'isFeatured' | 'trustedOffers' | 'isSuspended'
   ) => {
     try {
       await updateBusiness(
@@ -538,12 +539,13 @@ const AdminDashboard: React.FC = () => {
           {[
             { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
             { id: 'businesses', label: `Businesses (${adminBusinesses.length})`, icon: <Store className="h-4 w-4" /> },
+            { id: 'platform', label: 'Platform Queues', icon: <ShieldCheck className="h-4 w-4" /> },
             { id: 'masterqr', label: 'Master QR & UPI', icon: <QrCode className="h-4 w-4" /> },
           ].map((item) => (
             <button
               key={item.id}
               onClick={() => {
-                setActiveTab(item.id as 'overview' | 'businesses' | 'masterqr');
+                setActiveTab(item.id as 'overview' | 'businesses' | 'platform' | 'masterqr');
                 if (item.id === 'masterqr') {
                   setMasterForm({
                     masterTitle: masterSettings.masterTitle || '',
@@ -894,6 +896,16 @@ const AdminDashboard: React.FC = () => {
                         <h4 className="font-black text-brand-navy text-base uppercase">
                           {biz.name}
                         </h4>
+                        {biz.isDemo && (
+                          <span className="px-2 py-0.5 bg-amber-500 text-white rounded text-[10px] font-black uppercase">
+                            DEMO
+                          </span>
+                        )}
+                        {biz.isSuspended && (
+                          <span className="px-2 py-0.5 bg-rose-600 text-white rounded text-[10px] font-black uppercase">
+                            Suspended
+                          </span>
+                        )}
                         <span className="px-2 py-0.5 bg-brand-navy text-white rounded text-[10px] font-black uppercase">
                           {biz.plan} ₹{biz.planAmount ?? PLAN_PRICES[biz.plan]}
                           {biz.plan === 'free'
@@ -1016,6 +1028,28 @@ const AdminDashboard: React.FC = () => {
                     </button>
 
                     <button
+                      onClick={() => handleToggleField(biz, 'trustedOffers')}
+                      className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider border ${
+                        biz.trustedOffers
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-slate-50 text-slate-500 border-slate-200'
+                      }`}
+                    >
+                      {biz.trustedOffers ? 'Trusted Offers' : 'Manual Offers'}
+                    </button>
+
+                    <button
+                      onClick={() => handleToggleField(biz, 'isSuspended')}
+                      className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider border ${
+                        biz.isSuspended
+                          ? 'bg-rose-600 text-white border-rose-600'
+                          : 'bg-slate-50 text-slate-500 border-slate-200'
+                      }`}
+                    >
+                      {biz.isSuspended ? 'Suspended' : 'Suspend'}
+                    </button>
+
+                    <button
                       onClick={() => setQrModalBiz(biz)}
                       className="px-3 py-2 bg-brand-navy text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5"
                     >
@@ -1041,6 +1075,12 @@ const AdminDashboard: React.FC = () => {
                 );
               })}
             </div>
+          </motion.div>
+        )}
+
+        {activeTab === 'platform' && (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <AdminPlatformTabs />
           </motion.div>
         )}
 

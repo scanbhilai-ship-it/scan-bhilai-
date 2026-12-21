@@ -1,0 +1,695 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Store,
+  Tag,
+  BarChart3,
+  Inbox,
+  MessageSquarePlus,
+  CreditCard,
+  LogIn,
+  Plus,
+  Trash2,
+  QrCode,
+  CheckCircle2,
+  ExternalLink,
+  Send,
+} from 'lucide-react';
+import Footer from '../components/Footer';
+import QrShareModal from '../components/QrShareModal';
+import { useLanguage } from '../context/LanguageContext';
+import { useBusinesses } from '../context/BusinessContext';
+import { fetchBusinessStats } from '../utils/leadTracker';
+import {
+  createLocalOffer,
+  deleteLocalOffer,
+  fetchMerchantEnquiries,
+  fetchOpenServiceRequests,
+  fetchOwnerOffers,
+  submitServiceQuote,
+  todayIsoDate,
+  updateEnquiryStatus,
+} from '../utils/platformApi';
+import { getPublicSiteOrigin } from '../utils/siteUrl';
+import {
+  Business,
+  BusinessEnquiry,
+  BusinessStats,
+  LocalOffer,
+  ServiceRequest,
+} from '../types';
+
+type Tab = 'overview' | 'businesses' | 'offers' | 'enquiries' | 'leads' | 'subscription';
+
+const MerchantDashboard: React.FC = () => {
+  const { language } = useLanguage();
+  const { user, myBusinesses, masterSettings, signInWithGoogle, updateBusiness } = useBusinesses();
+  const [tab, setTab] = useState<Tab>('overview');
+  const [statsMap, setStatsMap] = useState<Record<string, BusinessStats>>({});
+  const [offers, setOffers] = useState<LocalOffer[]>([]);
+  const [enquiries, setEnquiries] = useState<BusinessEnquiry[]>([]);
+  const [openRequests, setOpenRequests] = useState<ServiceRequest[]>([]);
+  const [qrBiz, setQrBiz] = useState<Business | null>(null);
+  const [statusMsg, setStatusMsg] = useState('');
+
+  // Quick edit services / offer / timings for first selected business
+  const [editBizId, setEditBizId] = useState('');
+  const [servicesText, setServicesText] = useState('');
+  const [editOfferTitle, setEditOfferTitle] = useState('');
+  const [savingBiz, setSavingBiz] = useState(false);
+
+  // New Offer Form
+  const [offerForm, setOfferForm] = useState({
+    businessId: '',
+    title: '',
+    itemName: '',
+    description: '',
+    originalPrice: '',
+    offerPrice: '',
+    discountPercent: '',
+    startDate: todayIsoDate(),
+    endDate: todayIsoDate(),
+    image: '',
+    terms: '',
+  });
+  const [creatingOffer, setCreatingOffer] = useState(false);
+
+  // Quote Form
+  const [quoteReqId, setQuoteReqId] = useState('');
+  const [quotePrice, setQuotePrice] = useState('');
+  const [quoteMsg, setQuoteMsg] = useState('');
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    void fetchOwnerOffers(user.uid)
+      .then(setOffers)
+      .catch(() => {});
+    void fetchMerchantEnquiries(user.uid)
+      .then(setEnquiries)
+      .catch(() => {});
+    void fetchOpenServiceRequests(40).then(setOpenRequests);
+
+    myBusinesses.forEach((b) => {
+      void fetchBusinessStats(b.id).then((st) => {
+        if (st) {
+          setStatsMap((prev) => ({ ...prev, [b.id]: st }));
+        }
+      });
+    });
+
+    if (myBusinesses.length > 0 && !offerForm.businessId) {
+      setOfferForm((p) => ({ ...p, businessId: myBusinesses[0].id }));
+    }
+    if (myBusinesses.length > 0 && !editBizId) {
+      setEditBizId(myBusinesses[0].id);
+      setServicesText((myBusinesses[0].services || []).join(', '));
+      setEditOfferTitle(myBusinesses[0].offerTitle || '');
+    }
+  }, [user?.uid, myBusinesses.length]);
+
+  if (!user) {
+    return (
+      <div className="flex flex-col min-h-screen bg-slate-50">
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-lg p-8 max-w-md w-full text-center space-y-4">
+            <Store className="h-12 w-12 text-brand-green mx-auto" />
+            <h1 className="text-2xl font-black text-brand-navy uppercase">
+              {language === 'hi' ? 'मर्चेंट डैशबोर्ड' : 'Merchant Dashboard'}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600">
+              {language === 'hi'
+                ? 'अपनी दुकान की प्रोफाइल, QR कोड, ऑफर्स, लीड्स और इन्क्वायरी मैनेज करने के लिए Google से साइन इन करें।'
+                : 'Sign in with Google to manage your business profiles, QR code, offers, customer enquiries and service request leads.'}
+            </p>
+            <button
+              onClick={() => void signInWithGoogle()}
+              className="w-full inline-flex items-center justify-center gap-2 bg-brand-navy text-white py-3 rounded-xl text-xs font-black uppercase tracking-widest"
+            >
+              <LogIn className="h-4 w-4" />
+              {language === 'hi' ? 'Google से लॉगिन करें' : 'Sign in with Google'}
+            </button>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  const totals = (Object.values(statsMap) as BusinessStats[]).reduce<{
+    views: number;
+    calls: number;
+    whatsapp: number;
+    maps: number;
+    shares: number;
+  }>(
+    (acc, s) => ({
+      views: acc.views + (s.views || 0),
+      calls: acc.calls + (s.calls || 0),
+      whatsapp: acc.whatsapp + (s.whatsapp || 0),
+      maps: acc.maps + (s.maps || 0),
+      shares: acc.shares + (s.shares || 0),
+    }),
+    { views: 0, calls: 0, whatsapp: 0, maps: 0, shares: 0 }
+  );
+
+  const handleSaveQuickBiz = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editBizId) return;
+    setSavingBiz(true);
+    setStatusMsg('');
+    try {
+      const services = servicesText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      await updateBusiness(editBizId, { services, offerTitle: editOfferTitle });
+      setStatusMsg(language === 'hi' ? 'बिजनेस विवरण अपडेट हो गए!' : 'Business services & offer updated!');
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Unable to update business.');
+    } finally {
+      setSavingBiz(false);
+    }
+  };
+
+  const handleCreateOffer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetBiz = myBusinesses.find((b) => b.id === offerForm.businessId) || myBusinesses[0];
+    if (!targetBiz) {
+      setStatusMsg(language === 'hi' ? 'पहले एक बिजनेस रजिस्टर करें।' : 'Please register a business first.');
+      return;
+    }
+    setCreatingOffer(true);
+    setStatusMsg('');
+    try {
+      await createLocalOffer({
+        businessId: targetBiz.id,
+        businessName: targetBiz.name,
+        category: targetBiz.category,
+        area: targetBiz.address || 'Bhilai',
+        title: offerForm.title,
+        itemName: offerForm.itemName,
+        description: offerForm.description,
+        originalPrice: offerForm.originalPrice ? Number(offerForm.originalPrice) : undefined,
+        offerPrice: offerForm.offerPrice ? Number(offerForm.offerPrice) : undefined,
+        discountPercent: offerForm.discountPercent ? Number(offerForm.discountPercent) : undefined,
+        startDate: offerForm.startDate,
+        endDate: offerForm.endDate,
+        image: offerForm.image,
+        terms: offerForm.terms,
+        contactPhone: targetBiz.phone,
+        trusted: Boolean(targetBiz.trustedOffers),
+      });
+      setStatusMsg(
+        targetBiz.trustedOffers
+          ? language === 'hi'
+            ? 'ऑफर सीधे लाइव हो गया!'
+            : 'Offer published live!'
+          : language === 'hi'
+            ? 'ऑफर सबमिट हो गया — एडमिन अप्रूवल के बाद लाइव दिखेगा।'
+            : 'Offer submitted for Admin approval!'
+      );
+      setOfferForm({
+        ...offerForm,
+        title: '',
+        itemName: '',
+        description: '',
+        originalPrice: '',
+        offerPrice: '',
+        discountPercent: '',
+        image: '',
+        terms: '',
+      });
+      const updated = await fetchOwnerOffers(user.uid);
+      setOffers(updated);
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Failed to publish offer.');
+    } finally {
+      setCreatingOffer(false);
+    }
+  };
+
+  const handleDeleteOffer = async (id: string) => {
+    await deleteLocalOffer(id);
+    setOffers((prev) => prev.filter((o) => o.id !== id));
+  };
+
+  const handleSendQuote = async (req: ServiceRequest) => {
+    const biz = myBusinesses[0];
+    if (!biz) return;
+    await submitServiceQuote({
+      requestId: req.id,
+      businessId: biz.id,
+      businessName: biz.name,
+      priceNote: quotePrice,
+      message: quoteMsg,
+      contactPhone: biz.phone,
+    });
+    setStatusMsg(language === 'hi' ? 'कोटेशन भेज दिया गया!' : 'Quotation sent!');
+    setQuoteReqId('');
+    setQuotePrice('');
+    setQuoteMsg('');
+  };
+
+  const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = [
+    { key: 'overview', label: language === 'hi' ? 'ओवरव्यू' : 'Overview', icon: <BarChart3 className="h-3.5 w-3.5" /> },
+    { key: 'businesses', label: language === 'hi' ? 'मेरे बिजनेस' : 'Businesses', icon: <Store className="h-3.5 w-3.5" /> },
+    { key: 'offers', label: language === 'hi' ? 'ऑफर्स' : 'Offers', icon: <Tag className="h-3.5 w-3.5" /> },
+    { key: 'enquiries', label: language === 'hi' ? 'इन्क्वायरी' : 'Enquiries', icon: <Inbox className="h-3.5 w-3.5" /> },
+    { key: 'leads', label: language === 'hi' ? 'कस्टमर लीड्स' : 'Service Leads', icon: <MessageSquarePlus className="h-3.5 w-3.5" /> },
+    { key: 'subscription', label: language === 'hi' ? 'प्लान / हेल्प' : 'Plan & Help', icon: <CreditCard className="h-3.5 w-3.5" /> },
+  ];
+
+  return (
+    <div className="flex flex-col min-h-screen bg-slate-50">
+      <main className="flex-1 pb-16">
+        <section className="bg-brand-navy text-white pt-8 pb-12 px-4">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-emerald-300">
+                {language === 'hi' ? 'मर्चेंट सेल्फ-सर्विस पोर्टल' : 'Merchant Self-Service'}
+              </p>
+              <h1 className="text-2xl sm:text-3xl font-black uppercase mt-1">
+                {user.displayName || user.email}
+              </h1>
+            </div>
+            <Link
+              to="/register"
+              className="inline-flex items-center gap-1.5 bg-brand-green text-white px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider"
+            >
+              <Plus className="h-4 w-4" />
+              {language === 'hi' ? 'नया बिजनेस जोड़ें' : 'Add Business'}
+            </Link>
+          </div>
+        </section>
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 space-y-6">
+          <div className="bg-white rounded-2xl p-2 shadow-md border border-slate-200 flex gap-1.5 overflow-x-auto">
+            {tabs.map((item) => (
+              <button
+                key={item.key}
+                onClick={() => setTab(item.key)}
+                className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider whitespace-nowrap ${
+                  tab === item.key ? 'bg-brand-navy text-white' : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {item.icon}
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {statusMsg && (
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-2.5 text-xs font-bold flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
+              <span>{statusMsg}</span>
+            </div>
+          )}
+
+          {tab === 'overview' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                {[
+                  { label: 'Profile Views', val: totals.views },
+                  { label: 'Calls', val: totals.calls },
+                  { label: 'WhatsApp', val: totals.whatsapp },
+                  { label: 'Maps', val: totals.maps },
+                  { label: 'Shares', val: totals.shares },
+                ].map((k) => (
+                  <div key={k.label} className="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+                    <p className="text-2xl font-black text-brand-navy">{k.val}</p>
+                    <p className="text-[10px] font-black uppercase text-slate-400 mt-1">{k.label}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="bg-white rounded-2xl border border-slate-200 p-5">
+                  <p className="text-[10px] font-black uppercase text-slate-400">My Businesses</p>
+                  <p className="text-3xl font-black text-brand-navy mt-1">{myBusinesses.length}</p>
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5">
+                  <p className="text-[10px] font-black uppercase text-slate-400">My Offers</p>
+                  <p className="text-3xl font-black text-brand-green mt-1">{offers.length}</p>
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5">
+                  <p className="text-[10px] font-black uppercase text-slate-400">Customer Enquiries</p>
+                  <p className="text-3xl font-black text-amber-600 mt-1">{enquiries.length}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'businesses' && (
+            <div className="space-y-5">
+              {myBusinesses.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-3">
+                  <p className="font-black text-brand-navy">
+                    {language === 'hi' ? 'अभी कोई बिजनेस इस अकाउंट से नहीं जुड़ा है।' : 'No businesses linked to this account yet.'}
+                  </p>
+                  <Link
+                    to="/register"
+                    className="inline-flex bg-brand-green text-white px-5 py-2.5 rounded-xl text-xs font-black uppercase"
+                  >
+                    {language === 'hi' ? 'बिजनेस रजिस्टर करें' : 'Register Your Business'}
+                  </Link>
+                </div>
+              ) : (
+                <>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {myBusinesses.map((biz) => (
+                      <div key={biz.id} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h3 className="font-black text-brand-navy text-lg">{biz.name}</h3>
+                            <p className="text-xs text-slate-500 uppercase font-bold">
+                              Plan: {biz.plan} • Status: {biz.paymentStatus} • Valid: {biz.validUntil || 'Pending'}
+                            </p>
+                          </div>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                              biz.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
+                            }`}
+                          >
+                            {biz.isActive ? 'Live' : 'Pending'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <Link
+                            to={`/business/${biz.id}`}
+                            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-brand-navy text-white text-[10px] font-black uppercase"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" /> Open & Full Edit
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => setQrBiz(biz)}
+                            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black uppercase"
+                          >
+                            <QrCode className="h-3.5 w-3.5" /> Download QR
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <form onSubmit={handleSaveQuickBiz} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+                    <h3 className="font-black text-sm text-brand-navy uppercase">
+                      {language === 'hi' ? 'सेवाएं व मेन ऑफर जल्दी अपडेट करें' : 'Quick Update Services & Main Offer'}
+                    </h3>
+                    <select
+                      value={editBizId}
+                      onChange={(e) => {
+                        const chosen = myBusinesses.find((b) => b.id === e.target.value);
+                        setEditBizId(e.target.value);
+                        setServicesText((chosen?.services || []).join(', '));
+                        setEditOfferTitle(chosen?.offerTitle || '');
+                      }}
+                      className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold"
+                    >
+                      {myBusinesses.map((b) => (
+                        <option key={b.id} value={b.id}>{b.name}</option>
+                      ))}
+                    </select>
+                    <input
+                      placeholder={language === 'hi' ? 'सर्विस कॉमा से अलग लिखें (जैसे AC Repair, Gas Refill)' : 'Services (comma separated)'}
+                      value={servicesText}
+                      onChange={(e) => setServicesText(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                    />
+                    <input
+                      placeholder={language === 'hi' ? 'मेन प्रोफाइल ऑफर' : 'Main Profile Offer'}
+                      value={editOfferTitle}
+                      onChange={(e) => setEditOfferTitle(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingBiz}
+                      className="px-5 py-2.5 rounded-xl bg-brand-green text-white text-xs font-black uppercase disabled:opacity-60"
+                    >
+                      {savingBiz ? 'Saving...' : 'Save Changes'}
+                    </button>
+                  </form>
+                </>
+              )}
+            </div>
+          )}
+
+          {tab === 'offers' && (
+            <div className="space-y-6">
+              {myBusinesses.length === 0 ? (
+                <p className="bg-white rounded-2xl p-6 text-sm text-slate-600 border border-slate-200">
+                  Register a business first to publish offers.
+                </p>
+              ) : (
+                <form onSubmit={handleCreateOffer} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
+                  <h3 className="font-black text-brand-navy uppercase text-base">
+                    {language === 'hi' ? 'नया ऑफर पब्लिश करें' : 'Create Local Offer'}
+                  </h3>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <select
+                      value={offerForm.businessId}
+                      onChange={(e) => setOfferForm({ ...offerForm, businessId: e.target.value })}
+                      className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold"
+                    >
+                      {myBusinesses.map((b) => (
+                        <option key={b.id} value={b.id}>{b.name}</option>
+                      ))}
+                    </select>
+                    <input
+                      required
+                      placeholder="Offer Title *"
+                      value={offerForm.title}
+                      onChange={(e) => setOfferForm({ ...offerForm, title: e.target.value })}
+                      className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                    />
+                    <input
+                      placeholder="Product / Service Name"
+                      value={offerForm.itemName}
+                      onChange={(e) => setOfferForm({ ...offerForm, itemName: e.target.value })}
+                      className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="Original Price (₹)"
+                      value={offerForm.originalPrice}
+                      onChange={(e) => setOfferForm({ ...offerForm, originalPrice: e.target.value })}
+                      className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="Offer Price (₹)"
+                      value={offerForm.offerPrice}
+                      onChange={(e) => setOfferForm({ ...offerForm, offerPrice: e.target.value })}
+                      className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      placeholder="Discount %"
+                      value={offerForm.discountPercent}
+                      onChange={(e) => setOfferForm({ ...offerForm, discountPercent: e.target.value })}
+                      className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                    />
+                    <input
+                      type="date"
+                      value={offerForm.startDate}
+                      onChange={(e) => setOfferForm({ ...offerForm, startDate: e.target.value })}
+                      className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                    />
+                    <input
+                      type="date"
+                      value={offerForm.endDate}
+                      onChange={(e) => setOfferForm({ ...offerForm, endDate: e.target.value })}
+                      className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                    />
+                    <input
+                      placeholder="Image URL (optional)"
+                      value={offerForm.image}
+                      onChange={(e) => setOfferForm({ ...offerForm, image: e.target.value })}
+                      className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    placeholder="Description & Terms"
+                    value={offerForm.description}
+                    onChange={(e) => setOfferForm({ ...offerForm, description: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  />
+                  <button
+                    type="submit"
+                    disabled={creatingOffer}
+                    className="px-6 py-2.5 rounded-xl bg-brand-green text-white text-xs font-black uppercase tracking-wider disabled:opacity-60"
+                  >
+                    {creatingOffer ? 'Publishing...' : 'Submit Offer'}
+                  </button>
+                </form>
+              )}
+
+              <div className="space-y-3">
+                {offers.map((o) => (
+                  <div
+                    key={o.id}
+                    className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="font-black text-brand-navy text-sm">{o.title}</p>
+                      <p className="text-xs text-slate-500">
+                        {o.businessName} • Valid {o.startDate} → {o.endDate}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-1 rounded-full bg-slate-100 text-[10px] font-black uppercase">
+                        {o.approvalStatus}
+                      </span>
+                      <button
+                        onClick={() => void handleDeleteOffer(o.id)}
+                        className="p-2 rounded-lg text-rose-600 hover:bg-rose-50"
+                        title="Delete"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {tab === 'enquiries' && (
+            <div className="space-y-3">
+              {enquiries.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
+                  No customer enquiries yet.
+                </div>
+              ) : (
+                enquiries.map((enq) => (
+                  <div key={enq.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-black text-sm text-brand-navy">{enq.customerName}</p>
+                        <p className="text-xs text-brand-green font-bold">{enq.customerPhone} • {enq.businessName}</p>
+                      </div>
+                      <select
+                        value={enq.status}
+                        onChange={async (e) => {
+                          const next = e.target.value as BusinessEnquiry['status'];
+                          await updateEnquiryStatus(enq.id, next);
+                          setEnquiries((prev) => prev.map((x) => (x.id === enq.id ? { ...x, status: next } : x)));
+                        }}
+                        className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold"
+                      >
+                        <option value="new">New</option>
+                        <option value="replied">Replied</option>
+                        <option value="closed">Closed</option>
+                      </select>
+                    </div>
+                    <p className="text-xs text-slate-600">{enq.message}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {tab === 'leads' && (
+            <div className="space-y-3">
+              {openRequests.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
+                  No open customer service requests right now.
+                </div>
+              ) : (
+                openRequests.map((req) => (
+                  <div key={req.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] font-black uppercase text-brand-green">{req.category}</span>
+                        <h4 className="font-black text-brand-navy text-sm">{req.serviceTitle}</h4>
+                        <p className="text-xs text-slate-500">
+                          {req.area ? `${req.area}, ` : ''}{req.city} {req.budget ? `• Budget: ${req.budget}` : ''}
+                        </p>
+                      </div>
+                      {myBusinesses.length > 0 && (
+                        <button
+                          onClick={() => setQuoteReqId(quoteReqId === req.id ? '' : req.id)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-brand-navy text-white text-[10px] font-black uppercase"
+                        >
+                          <Send className="h-3 w-3" /> Send Quote
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-600">{req.description}</p>
+                    {quoteReqId === req.id && (
+                      <div className="pt-3 border-t border-slate-100 grid gap-2 sm:grid-cols-3">
+                        <input
+                          placeholder="Estimated Price"
+                          value={quotePrice}
+                          onChange={(e) => setQuotePrice(e.target.value)}
+                          className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                        />
+                        <input
+                          placeholder="Short message"
+                          value={quoteMsg}
+                          onChange={(e) => setQuoteMsg(e.target.value)}
+                          className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                        />
+                        <button
+                          onClick={() => void handleSendQuote(req)}
+                          className="rounded-xl bg-brand-green text-white text-xs font-black uppercase px-3 py-2"
+                        >
+                          Submit Quote
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {tab === 'subscription' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <h3 className="font-black text-brand-navy uppercase">
+                {language === 'hi' ? 'सब्सक्रिप्शन व सहायता' : 'Subscription & Support'}
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600">
+                UPI ID: <strong>{masterSettings.upiId}</strong> • Support Phone:{' '}
+                <strong>+91 {masterSettings.paymentPhone}</strong>
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Link
+                  to="/pricing"
+                  className="px-4 py-2.5 rounded-xl bg-brand-navy text-white text-xs font-black uppercase"
+                >
+                  View Plans & Renewal Pricing
+                </Link>
+                <Link
+                  to="/services"
+                  className="px-4 py-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-black uppercase"
+                >
+                  Order Digital Services
+                </Link>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+
+      <QrShareModal
+        isOpen={Boolean(qrBiz)}
+        onClose={() => setQrBiz(null)}
+        title={qrBiz?.name || ''}
+        badgeLabel="Permanent Business QR"
+        subtitle="Download or share your unique permanent QR code."
+        url={qrBiz ? `${getPublicSiteOrigin()}/business/${qrBiz.id}` : ''}
+        fileName={`${qrBiz?.id || 'business'}-Permanent-QR.png`}
+      />
+
+      <Footer />
+    </div>
+  );
+};
+
+export default MerchantDashboard;

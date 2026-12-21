@@ -2,9 +2,10 @@ import React, { useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Footer from '../components/Footer';
 import QrShareModal from '../components/QrShareModal';
+import ReportModal from '../components/ReportModal';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
-import { Business } from '../types';
+import { Business, CITIES } from '../types';
 import { getPublicSiteOrigin } from '../utils/siteUrl';
 import {
   getPlanCapabilities,
@@ -17,23 +18,28 @@ import {
   ShieldCheck,
   Phone,
   MessageCircle,
-  Star,
   QrCode,
   MapPin,
+  Flag,
+  Tag,
+  AlertTriangle,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
 const Directory: React.FC = () => {
   const [searchParams] = useSearchParams();
   const { t, language } = useLanguage();
-  const { businesses } = useBusinesses();
+  const { businesses, isUsingDemoData } = useBusinesses();
   const navigate = useNavigate();
   const initialSearch = searchParams.get('search') || '';
   const initialCategory = searchParams.get('category') || 'all';
 
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
+  const [selectedLocation, setSelectedLocation] = useState<string>('all');
+  const [onlyWithOffers, setOnlyWithOffers] = useState<boolean>(false);
   const [selectedQrBiz, setSelectedQrBiz] = useState<Business | null>(null);
+  const [reportBiz, setReportBiz] = useState<Business | null>(null);
   const [showCategoryQr, setShowCategoryQr] = useState(false);
   const publicOrigin = getPublicSiteOrigin();
 
@@ -44,19 +50,31 @@ const Directory: React.FC = () => {
 
   const filteredBusinesses = useMemo(() => {
     return liveBusinesses.filter((bus) => {
-      const q = searchQuery.toLowerCase();
+      const q = searchQuery.trim().toLowerCase();
+      const servicesText = (bus.services || []).join(' ').toLowerCase();
       const matchesSearch =
+        !q ||
         bus.name.toLowerCase().includes(q) ||
         bus.description.toLowerCase().includes(q) ||
         (bus.descriptionHi || '').toLowerCase().includes(q) ||
-        (bus.address || '').toLowerCase().includes(q);
+        (bus.address || '').toLowerCase().includes(q) ||
+        servicesText.includes(q);
 
       const matchesCategory =
         selectedCategory === 'all' || bus.category === selectedCategory;
 
-      return matchesSearch && matchesCategory;
+      const matchesLocation =
+        selectedLocation === 'all' ||
+        (bus.address || '').toLowerCase().includes(selectedLocation.toLowerCase()) ||
+        (bus.location || '').toLowerCase().includes(selectedLocation.toLowerCase());
+
+      const matchesOffer =
+        !onlyWithOffers ||
+        Boolean((bus.offerTitle || '').trim() || (bus.offerBadge || '').trim());
+
+      return matchesSearch && matchesCategory && matchesLocation && matchesOffer;
     });
-  }, [liveBusinesses, searchQuery, selectedCategory]);
+  }, [liveBusinesses, searchQuery, selectedCategory, selectedLocation, onlyWithOffers]);
 
   const categories = Object.keys(t.categories).filter((c) => c !== 'more');
 
@@ -67,26 +85,30 @@ const Directory: React.FC = () => {
       className="flex flex-col min-h-screen"
     >
       <main className="flex-1 bg-[#f8fafc] pb-20">
-        <div className="bg-brand-navy pt-12 pb-20 px-4 relative overflow-hidden">
+        <div className="bg-brand-navy pt-10 pb-16 px-4 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-brand-green/10 rounded-full blur-3xl -mr-32 -mt-32" />
           <div className="max-w-7xl mx-auto flex flex-col items-center relative z-10">
             <span className="bg-white/10 text-emerald-300 px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-3 border border-white/10">
               {language === 'hi'
-                ? `मास्टर QR डायरेक्टरी (${liveBusinesses.length} बिजनेस)`
-                : `Master QR Directory (${liveBusinesses.length} Businesses)`}
+                ? `मास्टर QR डायरेक्टरी (${liveBusinesses.length} प्रोफाइल)`
+                : `Master QR Directory (${liveBusinesses.length} Profiles)`}
             </span>
-            <h2 className="text-4xl font-black text-white mb-8 italic uppercase tracking-tighter">
+            <h2 className="text-3xl sm:text-4xl font-black text-white mb-6 italic uppercase tracking-tighter text-center">
               {t.directory}
             </h2>
 
-            <div className="w-full max-w-2xl bg-white rounded-3xl p-2 shadow-2xl flex items-center border-b-4 border-brand-green">
-              <div className="pl-5 text-brand-navy">
-                <Search className="h-6 w-6" />
+            <div className="w-full max-w-2xl bg-white rounded-2xl p-1.5 shadow-2xl flex items-center border-b-4 border-brand-green">
+              <div className="pl-4 text-brand-navy">
+                <Search className="h-5 w-5" />
               </div>
               <input
                 type="text"
-                placeholder={t.searchPlaceholder}
-                className="w-full py-5 px-5 text-brand-navy font-black placeholder-slate-400 focus:outline-none"
+                placeholder={
+                  language === 'hi'
+                    ? 'नाम, सर्विस, पता या कैटेगरी खोजें...'
+                    : 'Search business name, service, area or category...'
+                }
+                className="w-full py-3.5 px-3 text-brand-navy font-semibold placeholder-slate-400 focus:outline-none text-sm sm:text-base min-w-0"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -94,44 +116,86 @@ const Directory: React.FC = () => {
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto -mt-10 px-4 sm:px-6 lg:px-8 relative z-20">
-          <div className="bg-white rounded-3xl p-5 shadow-xl border border-slate-100 flex flex-wrap gap-3 mb-10 overflow-x-auto no-scrollbar">
-            <button
-              onClick={() => setSelectedCategory('all')}
-              className={`px-6 py-3 rounded-2xl text-xs font-black uppercase tracking-widest transition-all ${
-                selectedCategory === 'all'
-                  ? 'pamphlet-green text-white shadow-lg shadow-emerald-900/20'
-                  : 'bg-slate-50 text-slate-400 hover:bg-slate-100'
-              }`}
-            >
-              {t.all}
-            </button>
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-6 py-3 rounded-2xl text-xs font-black uppercase tracking-widest whitespace-nowrap transition-all ${
-                  selectedCategory === cat
-                    ? 'pamphlet-green text-white shadow-lg shadow-emerald-900/20'
-                    : 'bg-slate-50 text-slate-400 hover:bg-slate-100'
-                }`}
+        <div className="max-w-7xl mx-auto -mt-8 px-4 sm:px-6 lg:px-8 relative z-20">
+          {isUsingDemoData && (
+            <div className="mb-4 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-xs font-bold text-amber-900 flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
+              <span>
+                {language === 'hi'
+                  ? 'डेमो डेटा नोटिस: ये सैंपल बिजनेस प्रोफाइल हैं, असली रजिस्ट्रेशन नहीं।'
+                  : 'Demo Data Notice: These are sample preview profiles, not real registered businesses.'}
+              </span>
+            </div>
+          )}
+
+          <div className="bg-white rounded-2xl p-4 shadow-xl border border-slate-100 space-y-3 mb-8">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={selectedLocation}
+                onChange={(e) => setSelectedLocation(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-brand-navy focus:outline-none focus:border-brand-green"
               >
-                {t.categories[cat as keyof typeof t.categories]}
-              </button>
-            ))}
-            {selectedCategory !== 'all' && (
+                <option value="all">{language === 'hi' ? 'सभी शहर/एरिया' : 'All Cities'}</option>
+                {CITIES.map((city) => (
+                  <option key={city} value={city}>
+                    {city}
+                  </option>
+                ))}
+              </select>
+
               <button
                 type="button"
-                onClick={() => setShowCategoryQr(true)}
-                className="ml-auto px-5 py-3 rounded-2xl text-xs font-black uppercase tracking-widest whitespace-nowrap bg-brand-navy text-white flex items-center gap-2 hover:bg-brand-navy/90 transition-all"
+                onClick={() => setOnlyWithOffers((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black uppercase tracking-wider border transition-all ${
+                  onlyWithOffers
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                }`}
               >
-                <QrCode className="h-4 w-4 text-emerald-400" />
-                {language === 'hi' ? 'कैटेगरी QR' : 'Category QR'}
+                <Tag className="h-3.5 w-3.5" />
+                {language === 'hi' ? 'ऑफर वाले बिजनेस' : 'With Offers'}
               </button>
-            )}
+
+              {selectedCategory !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setShowCategoryQr(true)}
+                  className="ml-auto px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-brand-navy text-white flex items-center gap-1.5"
+                >
+                  <QrCode className="h-3.5 w-3.5 text-emerald-400" />
+                  {language === 'hi' ? 'कैटेगरी QR' : 'Category QR'}
+                </button>
+              )}
+            </div>
+
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              <button
+                onClick={() => setSelectedCategory('all')}
+                className={`px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider whitespace-nowrap transition-all ${
+                  selectedCategory === 'all'
+                    ? 'bg-brand-green text-white shadow'
+                    : 'bg-slate-50 text-slate-500 hover:bg-slate-100'
+                }`}
+              >
+                {t.all}
+              </button>
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider whitespace-nowrap transition-all ${
+                    selectedCategory === cat
+                      ? 'bg-brand-green text-white shadow'
+                      : 'bg-slate-50 text-slate-500 hover:bg-slate-100'
+                  }`}
+                >
+                  {t.categories[cat as keyof typeof t.categories]}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filteredBusinesses.map((bus) => (
               <div
                 key={bus.id}
@@ -140,9 +204,9 @@ const Directory: React.FC = () => {
               >
                 <motion.div
                   layout
-                  className="bg-white rounded-[2.5rem] overflow-hidden shadow-sm border border-slate-200 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 relative flex flex-col h-full"
+                  className="bg-white rounded-[2rem] overflow-hidden shadow-sm border border-slate-200 hover:shadow-xl transition-all duration-300 relative flex flex-col h-full"
                 >
-                  <div className="relative h-56">
+                  <div className="relative h-52">
                     <img
                       src={bus.image}
                       alt={bus.name}
@@ -151,69 +215,88 @@ const Directory: React.FC = () => {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
 
-                    <div className="absolute top-4 left-4 flex flex-col gap-2">
-                      {bus.isVerified && (
-                        <div className="bg-brand-green text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-widest">
-                          <ShieldCheck className="h-3 w-3" /> {t.verified}
+                    <div className="absolute top-3 left-3 flex flex-col gap-1.5">
+                      {bus.isDemo ? (
+                        <div className="bg-amber-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow">
+                          DEMO
                         </div>
+                      ) : (
+                        bus.isVerified && (
+                          <div className="bg-brand-green text-white text-[9px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 shadow uppercase tracking-wider">
+                            <ShieldCheck className="h-3 w-3" /> {t.verified}
+                          </div>
+                        )
                       )}
                       {bus.plan === 'vip' && (
-                        <div className="vip-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
+                        <div className="vip-plan text-white text-[9px] font-black px-2.5 py-1 rounded-full shadow uppercase tracking-wider">
                           VIP
                         </div>
                       )}
                       {bus.plan === 'premium' && (
-                        <div className="premium-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
+                        <div className="premium-plan text-white text-[9px] font-black px-2.5 py-1 rounded-full shadow uppercase tracking-wider">
                           PREMIUM
                         </div>
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedQrBiz(bus);
-                      }}
-                      title={
-                        language === 'hi'
-                          ? 'इस बिजनेस का अलग QR देखें'
-                          : 'View unique business QR'
-                      }
-                      className="absolute top-4 right-4 bg-white/95 hover:bg-white text-brand-navy px-2.5 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 shadow transition-transform hover:scale-105"
-                    >
-                      <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
-                    </button>
+                    <div className="absolute top-3 right-3 flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedQrBiz(bus);
+                        }}
+                        title={language === 'hi' ? 'यूनिक QR देखें' : 'View unique QR'}
+                        className="bg-white/95 hover:bg-white text-brand-navy px-2.5 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 shadow"
+                      >
+                        <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
+                      </button>
+                      {!bus.isDemo && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setReportBiz(bus);
+                          }}
+                          title={language === 'hi' ? 'रिपोर्ट करें' : 'Report'}
+                          className="bg-white/90 hover:bg-white text-rose-600 p-1.5 rounded-xl shadow"
+                        >
+                          <Flag className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="p-6 flex-1 flex flex-col">
-                    <div className="flex justify-between items-start mb-2">
-                      <h4 className="font-black text-xl text-brand-navy uppercase tracking-tighter leading-none">
+                  <div className="p-5 flex-1 flex flex-col">
+                    <div className="flex justify-between items-start gap-2 mb-1.5">
+                      <h4 className="font-black text-lg text-brand-navy uppercase tracking-tight leading-snug">
                         {bus.name}
                       </h4>
-                      <div className="flex items-center gap-1 bg-brand-gold/10 text-brand-gold px-2 py-1 rounded-lg text-xs font-black">
-                        <Star className="h-3 w-3 fill-brand-gold" /> {bus.rating}
-                      </div>
+                      {bus.offerBadge && (
+                        <span className="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-lg text-[10px] font-black whitespace-nowrap">
+                          {bus.offerBadge}
+                        </span>
+                      )}
                     </div>
                     {bus.address && (
-                      <p className="text-[11px] font-bold text-slate-400 flex items-center gap-1 mb-2">
-                        <MapPin className="h-3 w-3 text-brand-green" /> {bus.address}
+                      <p className="text-[11px] font-bold text-slate-500 flex items-center gap-1 mb-2">
+                        <MapPin className="h-3 w-3 text-brand-green flex-shrink-0" /> {bus.address}
                       </p>
                     )}
-                    <p className="text-sm text-slate-500 font-medium line-clamp-2 mb-6">
+                    <p className="text-xs sm:text-sm text-slate-500 font-medium line-clamp-2 mb-4">
                       {language === 'hi'
                         ? bus.descriptionHi || bus.description
                         : bus.description}
                     </p>
 
-                    <div className="mt-auto flex items-center gap-3 pt-6 border-t border-slate-50">
+                    <div className="mt-auto flex items-center gap-2 pt-4 border-t border-slate-100">
                       <a
                         href={`tel:${bus.phone}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           trackBusinessEvent(bus.id, 'calls');
                         }}
-                        className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-navy text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-navy/90 hover:scale-105 active:scale-95"
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-brand-navy text-white rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-brand-navy/90"
                       >
                         <Phone className="h-3 w-3" /> {t.call}
                       </a>
@@ -226,7 +309,7 @@ const Directory: React.FC = () => {
                             e.stopPropagation();
                             trackBusinessEvent(bus.id, 'whatsapp');
                           }}
-                          className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 hover:scale-105 active:scale-95 shadow-lg shadow-emerald-900/10"
+                          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-brand-green text-white rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-emerald-600"
                         >
                           <MessageCircle className="h-3 w-3" /> {t.whatsapp}
                         </a>
@@ -237,9 +320,9 @@ const Directory: React.FC = () => {
                             e.stopPropagation();
                             navigate(`/business/${bus.id}`);
                           }}
-                          className="flex-1 flex items-center justify-center gap-2 py-3 bg-slate-100 text-brand-navy rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-slate-200"
+                          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-slate-100 text-brand-navy rounded-xl text-[10px] font-black uppercase tracking-wider"
                         >
-                          <QrCode className="h-3 w-3" /> {language === 'hi' ? 'कार्ड देखें' : 'View Card'}
+                          <QrCode className="h-3 w-3" /> {language === 'hi' ? 'कार्ड' : 'Card'}
                         </button>
                       )}
                     </div>
@@ -250,11 +333,11 @@ const Directory: React.FC = () => {
           </div>
 
           {filteredBusinesses.length === 0 && (
-            <div className="text-center py-20">
-              <div className="w-16 h-16 bg-slate-100 text-slate-300 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Search className="h-8 w-8" />
+            <div className="text-center py-16 bg-white rounded-2xl border border-slate-200 mt-4">
+              <div className="w-14 h-14 bg-slate-100 text-slate-300 rounded-full flex items-center justify-center mx-auto mb-3">
+                <Search className="h-7 w-7" />
               </div>
-              <p className="text-slate-500 font-bold">{t.noBusinessesFound}</p>
+              <p className="text-slate-500 font-bold text-sm">{t.noBusinessesFound}</p>
             </div>
           )}
         </div>
@@ -267,9 +350,7 @@ const Directory: React.FC = () => {
           t.categories[selectedCategory as keyof typeof t.categories] ||
           selectedCategory
         }
-        badgeLabel={
-          language === 'hi' ? 'यूनिक कैटेगरी QR' : 'Unique Category QR'
-        }
+        badgeLabel={language === 'hi' ? 'यूनिक कैटेगरी QR' : 'Unique Category QR'}
         subtitle={
           language === 'hi'
             ? 'यह QR कोड सीधे यही कैटेगरी खोलेगा।'
@@ -283,23 +364,15 @@ const Directory: React.FC = () => {
         isOpen={Boolean(selectedQrBiz)}
         onClose={() => setSelectedQrBiz(null)}
         title={selectedQrBiz?.name || ''}
-        badgeLabel={
-          language === 'hi'
-            ? 'परमानेंट बिजनेस QR'
-            : 'Permanent Business QR'
-        }
+        badgeLabel={language === 'hi' ? 'परमानेंट बिजनेस QR' : 'Permanent Business QR'}
         subtitle={
           language === 'hi'
-            ? 'यह QR सिर्फ इसी बिजनेस की प्रोफाइल खोलेगा — डायरेक्ट किसी को भी शेयर करें।'
-            : 'This unique QR opens only this business profile directly — share anytime.'
+            ? 'यह QR सिर्फ इसी बिजनेस की प्रोफाइल खोलेगा।'
+            : 'This unique QR opens only this business profile directly.'
         }
-        url={
-          selectedQrBiz ? `${publicOrigin}/business/${selectedQrBiz.id}` : ''
-        }
+        url={selectedQrBiz ? `${publicOrigin}/business/${selectedQrBiz.id}` : ''}
         fileName={`${selectedQrBiz?.id || 'business'}-Permanent-QR.png`}
-        primaryActionLabel={
-          language === 'hi' ? 'फुल प्रोफाइल खोलें' : 'Open Full Profile'
-        }
+        primaryActionLabel={language === 'hi' ? 'फुल प्रोफाइल खोलें' : 'Open Full Profile'}
         onPrimaryAction={
           selectedQrBiz
             ? () => {
@@ -309,6 +382,14 @@ const Directory: React.FC = () => {
               }
             : undefined
         }
+      />
+
+      <ReportModal
+        isOpen={Boolean(reportBiz)}
+        onClose={() => setReportBiz(null)}
+        targetType="business"
+        targetId={reportBiz?.id || ''}
+        targetTitle={reportBiz?.name || ''}
       />
 
       <Footer />

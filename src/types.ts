@@ -74,6 +74,8 @@ export function getCycleShortLabel(cycle: BillingCycle, language: 'en' | 'hi'): 
   return language === 'hi' ? '3 महीने • 90 दिन' : '3 Months • 90 Days';
 }
 
+export const CITIES = ['Bhilai', 'Durg', 'Rajnandgaon'] as const;
+
 export type CategoryType =
   | 'property'
   | 'hotels'
@@ -123,6 +125,10 @@ export interface Business {
   facebookUrl?: string;
   youtubeUrl?: string;
   bannerUrl?: string;
+  services?: string[];
+  isDemo?: boolean;
+  isSuspended?: boolean;
+  trustedOffers?: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -144,5 +150,299 @@ export interface NetworkSettings {
   masterSubtitleHi: string;
   upiId: string;
   paymentPhone: string;
+  announcement?: string;
+  announcementHi?: string;
+  showDemoInPublic?: boolean;
   updatedAt?: unknown;
+}
+
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
+
+export interface LocalOffer {
+  id: string;
+  businessId: string;
+  businessName: string;
+  ownerId: string;
+  category: string;
+  area: string;
+  title: string;
+  description: string;
+  itemName: string;
+  originalPrice?: number;
+  offerPrice?: number;
+  discountPercent?: number;
+  startDate: string;
+  endDate: string;
+  image: string;
+  terms: string;
+  contactPhone: string;
+  approvalStatus: ApprovalStatus;
+  isActive: boolean;
+  views: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ServiceRequest {
+  id: string;
+  ownerId: string;
+  displayName: string;
+  city: string;
+  area: string;
+  category: string;
+  serviceTitle: string;
+  budget: string;
+  description: string;
+  preferredContact: 'call' | 'whatsapp' | 'platform';
+  preferredTime: string;
+  status: 'open' | 'closed';
+  shareContactWithMatches: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ServiceRequestContact {
+  phone: string;
+  email?: string;
+  ownerId: string;
+  updatedAt?: unknown;
+}
+
+export interface ServiceQuote {
+  id: string;
+  requestId: string;
+  merchantOwnerId: string;
+  businessId: string;
+  businessName: string;
+  priceNote: string;
+  message: string;
+  contactPhone: string;
+  createdAt?: unknown;
+}
+
+export interface JobListing {
+  id: string;
+  ownerId: string;
+  companyName: string;
+  title: string;
+  category: string;
+  location: string;
+  salaryRange: string;
+  description: string;
+  qualification: string;
+  experience: string;
+  contactMethod: string;
+  deadline: string;
+  approvalStatus: ApprovalStatus;
+  isActive: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface PropertyListing {
+  id: string;
+  ownerId: string;
+  propertyType: 'flat' | 'house' | 'plot' | 'shop' | 'office' | 'other';
+  listingType: 'sale' | 'rent';
+  posterRole: 'owner' | 'agent';
+  city: string;
+  area: string;
+  price: number;
+  title: string;
+  description: string;
+  photos: string[];
+  contactPreference: string;
+  approvalStatus: ApprovalStatus;
+  isActive: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type OpportunityType = 'idea' | 'investor' | 'buy_sell';
+export type OpportunityStatus = 'pending' | 'reviewing' | 'matched' | 'verified' | 'closed';
+
+export interface BusinessOpportunity {
+  id: string;
+  applicationId: string;
+  ownerId: string;
+  type: OpportunityType;
+  title: string;
+  category: string;
+  city: string;
+  description: string;
+  estimatedCost?: number;
+  ownInvestment?: number;
+  requiredInvestment?: number;
+  budgetRange?: string;
+  partnerType?: string;
+  involvement?: 'active' | 'passive' | 'either';
+  listingSide?: 'selling' | 'buying';
+  experience?: string;
+  timeline?: string;
+  supportingUrl?: string;
+  status: OpportunityStatus;
+  isVerified: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface OpportunityContact {
+  applicantName: string;
+  phone: string;
+  email: string;
+  ownerId: string;
+  updatedAt?: unknown;
+}
+
+export interface DigitalService {
+  id: string;
+  title: string;
+  titleHi: string;
+  description: string;
+  descriptionHi: string;
+  price: number;
+  priceLabel: string;
+  priceLabelHi: string;
+  category: string;
+  isActive: boolean;
+  sortOrder: number;
+  updatedAt?: unknown;
+}
+
+export const DEFAULT_DIGITAL_SERVICES: DigitalService[] = [
+  {
+    id: 'social-setup',
+    title: 'Facebook & Instagram Setup',
+    titleHi: 'Facebook और Instagram सेटअप',
+    description: 'Professional business page setup, bio optimization, profile branding and contact buttons.',
+    descriptionHi: 'प्रोफेशनल बिजनेस पेज सेटअप, बायो, ब्रांडिंग और कॉन्टैक्ट बटन तैयार।',
+    price: 1000,
+    priceLabel: '₹1,000',
+    priceLabelHi: '₹1,000',
+    category: 'social',
+    isActive: true,
+    sortOrder: 1,
+  },
+  {
+    id: 'digital-card',
+    title: 'Digital Business Card',
+    titleHi: 'डिजिटल बिजनेस कार्ड',
+    description: 'Shareable mobile-first digital card design with call, WhatsApp, map and QR layout.',
+    descriptionHi: 'कॉल, WhatsApp, मैप और QR के साथ शेयर करने लायक डिजिटल कार्ड।',
+    price: 1500,
+    priceLabel: '₹1,500',
+    priceLabelHi: '₹1,500',
+    category: 'design',
+    isActive: true,
+    sortOrder: 2,
+  },
+  {
+    id: 'advanced-profile',
+    title: 'Advanced Profile Design',
+    titleHi: 'एडवांस्ड प्रोफाइल डिज़ाइन',
+    description: 'Custom cover banners, photo curation, offer graphics and Hindi/English copy polish.',
+    descriptionHi: 'कस्टम बैनर, फोटो अरेंजमेंट, ऑफर ग्राफिक्स और हिंदी/इंग्लिश कंटेंट।',
+    price: 2500,
+    priceLabel: '₹2,500',
+    priceLabelHi: '₹2,500',
+    category: 'design',
+    isActive: true,
+    sortOrder: 3,
+  },
+  {
+    id: 'mini-website',
+    title: 'Mini Business Website',
+    titleHi: 'मिनी बिजनेस वेबसाइट',
+    description: 'Dedicated multi-section business website with domain setup, gallery and enquiry form.',
+    descriptionHi: 'डोमेन सेटअप, गैलरी और इन्क्वायरी फॉर्म के साथ समर्पित बिजनेस वेबसाइट।',
+    price: 20000,
+    priceLabel: 'Starting ₹20,000',
+    priceLabelHi: '₹20,000 से शुरू',
+    category: 'website',
+    isActive: true,
+    sortOrder: 4,
+  },
+  {
+    id: 'custom-features',
+    title: 'Custom Website Features',
+    titleHi: 'कस्टम वेबसाइट फीचर्स',
+    description: 'Custom booking, catalog, automation or web integrations quoted per requirement.',
+    descriptionHi: 'बुकिंग, कैटलॉग या कस्टम वेब फीचर्स — ज़रूरत के अनुसार कोटेशन।',
+    price: 0,
+    priceLabel: 'Custom Quote',
+    priceLabelHi: 'कोटेशन आधारित',
+    category: 'website',
+    isActive: true,
+    sortOrder: 5,
+  },
+];
+
+export interface ServiceOrder {
+  id: string;
+  ownerId: string;
+  serviceId: string;
+  serviceTitle: string;
+  quotedPrice: number;
+  customerName: string;
+  phone: string;
+  businessName: string;
+  requirements: string;
+  status: 'new' | 'assigned' | 'in_progress' | 'delivered' | 'cancelled';
+  paymentStatus: 'pending' | 'paid';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ListingReport {
+  id: string;
+  reporterId: string;
+  targetType: 'business' | 'offer' | 'request' | 'job' | 'property';
+  targetId: string;
+  reason: string;
+  details: string;
+  status: 'open' | 'reviewed' | 'resolved';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface SavedItem {
+  id: string;
+  itemType: 'business' | 'offer';
+  itemId: string;
+  title: string;
+  subtitle: string;
+  image: string;
+  createdAt?: unknown;
+}
+
+export interface BusinessEnquiry {
+  id: string;
+  businessId: string;
+  businessName: string;
+  businessOwnerId: string;
+  senderId: string;
+  customerName: string;
+  customerPhone: string;
+  message: string;
+  status: 'new' | 'replied' | 'closed';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface SiteAnalyticsDay {
+  dateKey: string;
+  visits: number;
+  uniqueVisits: number;
+  masterQrScans: number;
+  offerViews: number;
+  requests: number;
+  updatedAt?: unknown;
+}
+
+export interface ActivityLog {
+  id: string;
+  actorEmail: string;
+  action: string;
+  target: string;
+  createdAt?: unknown;
 }

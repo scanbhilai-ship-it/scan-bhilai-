@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Footer from '../components/Footer';
 import QrShareModal from '../components/QrShareModal';
 import PlanTierBreakdown from '../components/PlanTierBreakdown';
@@ -12,7 +12,16 @@ import {
   sortBusinessesByPlan,
 } from '../utils/planFeatures';
 import { trackBusinessEvent } from '../utils/leadTracker';
+import { fetchPublicOffers, fetchPublicJobs } from '../utils/platformApi';
+import { LocalOffer, JobListing } from '../types';
 import {
+  Briefcase,
+  Building2,
+  Megaphone,
+  MessageSquarePlus,
+  Tag,
+  AlertTriangle,
+  Handshake,
   Search,
   Home as HomeIcon,
   Hotel,
@@ -60,13 +69,20 @@ import { getPublicSiteOrigin } from '../utils/siteUrl';
 
 const Home: React.FC = () => {
   const { t, language } = useLanguage();
-  const { businesses, masterSettings } = useBusinesses();
+  const { businesses, masterSettings, isUsingDemoData, realBusinessCount } = useBusinesses();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [masterFilterCategory, setMasterFilterCategory] = useState<string>('all');
   const [previewQrBusiness, setPreviewQrBusiness] = useState<Business | null>(null);
   const [showCategoryQr, setShowCategoryQr] = useState(false);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('3m');
+  const [liveOffers, setLiveOffers] = useState<LocalOffer[]>([]);
+  const [liveJobs, setLiveJobs] = useState<JobListing[]>([]);
+
+  useEffect(() => {
+    void fetchPublicOffers(6).then(setLiveOffers);
+    void fetchPublicJobs(4).then(setLiveJobs);
+  }, []);
 
   const categories = [
     { id: 'property', icon: <HomeIcon className="h-5 w-5" />, label: t.categories.property, color: 'bg-indigo-900' },
@@ -179,96 +195,152 @@ const Home: React.FC = () => {
       className="flex flex-col min-h-screen"
     >
       <main className="flex-1 pb-16">
+        {(masterSettings.announcement || masterSettings.announcementHi) && (
+          <div className="bg-brand-navy text-white px-4 py-2.5 text-center text-xs font-bold flex items-center justify-center gap-2 border-b border-emerald-500/30">
+            <Megaphone className="h-3.5 w-3.5 text-brand-gold flex-shrink-0" />
+            <span>
+              {language === 'hi'
+                ? masterSettings.announcementHi || masterSettings.announcement
+                : masterSettings.announcement || masterSettings.announcementHi}
+            </span>
+          </div>
+        )}
+
+        {isUsingDemoData && (
+          <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-center text-[11px] font-bold text-amber-900 flex items-center justify-center gap-2">
+            <AlertTriangle className="h-3.5 w-3.5 text-amber-600 flex-shrink-0" />
+            <span>
+              {language === 'hi'
+                ? 'प्रीव्यू नोटिस: नीचे दिखाए गए प्रोफाइल डेमो डेटा हैं (असली रजिस्ट्रेशन आने पर यहाँ लाइव दिखेंगे)।'
+                : 'Preview Notice: Sample profiles shown below are demo data only, not verified customer registrations.'}
+            </span>
+          </div>
+        )}
+
         {/* Banner Section */}
         <section className="relative bg-white pt-8 pb-12 overflow-hidden">
           <div className="absolute top-0 right-0 w-1/4 h-48 bg-brand-navy rounded-bl-[80px] hidden lg:flex items-center justify-center -mr-16">
             <div className="text-white text-right pr-20 max-w-xs">
               <h3 className="text-lg font-bold leading-tight">
                 {language === 'hi'
-                  ? 'आपका बिजनेस, अब हर कस्टमर की पहुँच में!'
-                  : "Your Business, Now In Every Customer's Reach!"}
+                  ? 'भिलाई • दुर्ग • राजनांदगांव'
+                  : 'Bhilai • Durg • Rajnandgaon'}
               </h3>
+              <p className="text-[11px] text-emerald-300 mt-1 font-semibold">
+                {language === 'hi' ? 'एक परमानेंट मास्टर QR' : 'One Permanent Master QR'}
+              </p>
             </div>
           </div>
 
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="lg:w-2/3">
+            <div className="lg:w-3/4">
               <motion.div
                 initial={{ x: -20, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
-                className="inline-flex items-center gap-2 bg-emerald-50 text-brand-green px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-widest mb-4"
+                className="inline-flex items-center gap-2 bg-emerald-50 text-brand-green px-3.5 py-1.5 rounded-full text-[11px] font-black uppercase tracking-widest mb-4"
               >
                 <div className="w-2 h-2 bg-brand-green rounded-full animate-pulse" />
-                {t.bhilaiDurg} {t.digitalDirectory} • {liveBusinesses.length}{' '}
-                {language === 'hi' ? 'लाइव QR प्रोफाइल' : 'Live QR Profiles'}
+                {language === 'hi'
+                  ? `स्कैन भिलाई • ${realBusinessCount} रियल लाइव प्रोफाइल`
+                  : `Scan Bhilai • ${realBusinessCount} Real Live Profiles`}
               </motion.div>
 
-              <motion.h2
+              <motion.h1
                 initial={{ y: 20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ delay: 0.1 }}
-                className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter text-brand-navy leading-[0.95] uppercase italic"
+                className="text-3xl sm:text-5xl md:text-6xl font-black tracking-tight text-brand-navy leading-[1.03]"
               >
-                {t.bannerTitle} <br />
-                <span className="text-brand-green">{t.bannerHighlight}</span>
-              </motion.h2>
+                {language === 'hi' ? (
+                  <>
+                    आपके शहर का अपना{' '}
+                    <span className="text-brand-green">डिजिटल बिजनेस नेटवर्क।</span>
+                  </>
+                ) : (
+                  <>
+                    Your City. Your Business.{' '}
+                    <span className="text-brand-green">One Smart QR Network.</span>
+                  </>
+                )}
+              </motion.h1>
 
               <motion.p
                 initial={{ y: 20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ delay: 0.2 }}
-                className="mt-6 text-slate-500 text-base max-w-xl font-medium leading-relaxed"
+                className="mt-4 text-slate-600 text-sm sm:text-base max-w-2xl font-medium leading-relaxed"
               >
-                {t.subtitle}
+                {language === 'hi'
+                  ? 'एक स्मार्ट डिजिटल प्लेटफॉर्म पर लोकल बिजनेस, ऑफर्स, डिजिटल सर्विसेज, जॉब्स, प्रॉपर्टी और बिजनेस अवसर खोजें।'
+                  : 'Discover local businesses, offers, services, jobs, properties and business opportunities through one smart digital platform.'}
               </motion.p>
 
               <motion.div
                 initial={{ y: 20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ delay: 0.3 }}
-                className="mt-8 max-w-lg relative"
+                className="mt-6 max-w-xl relative"
               >
-                <div className="flex items-center bg-white rounded-2xl p-1.5 shadow-2xl shadow-emerald-100 border border-slate-100">
+                <div className="flex items-center bg-white rounded-2xl p-1.5 shadow-xl shadow-slate-200/70 border border-slate-200">
                   <div className="pl-3 text-slate-400">
                     <Search className="h-5 w-5" />
                   </div>
                   <input
                     type="text"
-                    placeholder={t.searchPlaceholder}
-                    className="w-full py-3.5 px-3 text-slate-800 placeholder-slate-400 focus:outline-none text-base font-medium"
+                    placeholder={
+                      language === 'hi'
+                        ? 'दुकान, सर्विस, ऑफर या अवसर खोजें...'
+                        : 'Search shops, services, offers or business opportunities...'
+                    }
+                    className="w-full py-3 px-3 text-slate-800 placeholder-slate-400 focus:outline-none text-sm sm:text-base font-medium min-w-0"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        navigate(`/directory?search=${encodeURIComponent(searchQuery)}`);
+                      }
+                    }}
                   />
                   <button
                     onClick={() =>
                       navigate(`/directory?search=${encodeURIComponent(searchQuery)}`)
                     }
-                    className="bg-brand-green text-white px-6 py-3.5 rounded-xl font-black hover:bg-emerald-600 transition-all active:scale-95 shadow-lg shadow-emerald-200 uppercase tracking-widest text-xs"
+                    className="bg-brand-green text-white px-4 sm:px-6 py-3 rounded-xl font-black hover:bg-emerald-600 transition-all active:scale-95 uppercase tracking-widest text-xs flex-shrink-0"
                   >
                     {t.search}
                   </button>
                 </div>
               </motion.div>
 
-              <div className="mt-8 flex items-center gap-4">
-                <div className="flex -space-x-3">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div
-                      key={i}
-                      className="w-10 h-10 rounded-full border-2 border-white bg-slate-200 overflow-hidden shadow-sm"
-                    >
-                      <img src={`https://i.pravatar.cc/100?img=${i + 10}`} alt="User" />
-                    </div>
-                  ))}
-                </div>
-                <div>
-                  <p className="text-xs font-black text-brand-navy">
-                    {t.joinBusinessCount}
-                  </p>
-                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
-                    {t.growingWithUs}
-                  </p>
-                </div>
+              <div className="mt-6 grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5">
+                <Link
+                  to="/directory"
+                  className="inline-flex items-center justify-center gap-1.5 bg-brand-navy text-white px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider hover:bg-brand-navy/90 shadow-md"
+                >
+                  <Store className="h-3.5 w-3.5 text-brand-green" />
+                  {language === 'hi' ? 'डायरेक्टरी देखें' : 'Explore Directory'}
+                </Link>
+                <Link
+                  to="/offers"
+                  className="inline-flex items-center justify-center gap-1.5 bg-emerald-600 text-white px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider hover:bg-emerald-700 shadow-md"
+                >
+                  <Tag className="h-3.5 w-3.5" />
+                  {language === 'hi' ? 'लोकल ऑफर्स' : 'Find Local Offers'}
+                </Link>
+                <Link
+                  to="/register"
+                  className="inline-flex items-center justify-center gap-1.5 bg-white text-brand-navy border border-slate-200 px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider hover:bg-slate-50"
+                >
+                  <Plus className="h-3.5 w-3.5 text-brand-green" />
+                  {language === 'hi' ? 'बिजनेस जोड़ें' : 'Add Your Business'}
+                </Link>
+                <Link
+                  to="/opportunities"
+                  className="inline-flex items-center justify-center gap-1.5 bg-amber-50 text-amber-900 border border-amber-200 px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider hover:bg-amber-100"
+                >
+                  <Handshake className="h-3.5 w-3.5 text-amber-700" />
+                  {language === 'hi' ? 'बिजनेस अवसर' : 'Opportunities'}
+                </Link>
               </div>
             </div>
           </div>
@@ -276,6 +348,162 @@ const Home: React.FC = () => {
 
         {/* Auto-Rotating VIP Spotlight Banner */}
         <VipBannerCarousel businesses={vipBannerBusinesses} />
+
+        {/* Today's Local Offers (real approved non-expired offers only) */}
+        <section className="max-w-7xl mx-auto mt-8 px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between mb-4 gap-3">
+            <h3 className="text-lg sm:text-xl font-black text-brand-navy flex items-center gap-2 uppercase tracking-tight">
+              <Tag className="h-5 w-5 text-brand-green" />
+              {language === 'hi' ? 'आज के लोकल ऑफर्स' : "Today's Local Offers"}
+            </h3>
+            <Link
+              to="/offers"
+              className="text-[11px] font-black text-brand-green uppercase tracking-wider flex items-center gap-1 hover:underline"
+            >
+              {language === 'hi' ? 'सभी ऑफर्स' : 'View All'} <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          {liveOffers.length > 0 ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {liveOffers.slice(0, 3).map((off) => (
+                <div
+                  key={off.id}
+                  className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col"
+                >
+                  {off.image && (
+                    <img
+                      src={off.image}
+                      alt={off.title}
+                      className="h-36 w-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  )}
+                  <div className="p-4 flex-1 flex flex-col">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="text-[10px] font-black uppercase text-brand-green tracking-wider truncate">
+                        {off.businessName}
+                      </span>
+                      {off.discountPercent ? (
+                        <span className="bg-emerald-50 text-emerald-700 text-[10px] font-black px-2 py-0.5 rounded-full">
+                          {off.discountPercent}% OFF
+                        </span>
+                      ) : null}
+                    </div>
+                    <h4 className="font-black text-brand-navy text-sm line-clamp-1">{off.title}</h4>
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      {language === 'hi' ? `वैलिडिटी: ${off.endDate}` : `Valid till ${off.endDate}`}
+                    </p>
+                    <div className="mt-auto pt-3 flex gap-2">
+                      <Link
+                        to="/offers"
+                        className="flex-1 text-center py-2 rounded-xl bg-brand-green text-white text-[10px] font-black uppercase"
+                      >
+                        {language === 'hi' ? 'ऑफर देखें' : 'View Offer'}
+                      </Link>
+                      <Link
+                        to={`/business/${off.businessId}`}
+                        className="flex-1 text-center py-2 rounded-xl bg-slate-100 text-brand-navy text-[10px] font-black uppercase"
+                      >
+                        {language === 'hi' ? 'बिजनेस देखें' : 'View Business'}
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <p className="text-xs sm:text-sm text-slate-600 font-medium text-center sm:text-left">
+                {language === 'hi'
+                  ? 'अभी कोई अप्रूव्ड ऑफर लाइव नहीं है। बिजनेस मालिक अपने डैशबोर्ड से ऑफर जोड़ सकते हैं।'
+                  : 'No active approved offers right now. Registered merchants can publish offers from their dashboard.'}
+              </p>
+              <Link
+                to="/merchant"
+                className="px-4 py-2 rounded-xl bg-brand-navy text-white text-[10px] font-black uppercase tracking-wider whitespace-nowrap"
+              >
+                {language === 'hi' ? 'ऑफर पोस्ट करें' : 'Post an Offer'}
+              </Link>
+            </div>
+          )}
+        </section>
+
+        {/* Marketplace Highlights: Need a Service, Jobs, Property, Opportunities */}
+        <section className="max-w-7xl mx-auto mt-8 px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Link
+              to="/requests"
+              className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm hover:shadow-md transition-all flex flex-col gap-2"
+            >
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-brand-green flex items-center justify-center">
+                <MessageSquarePlus className="h-5 w-5" />
+              </div>
+              <h4 className="font-black text-brand-navy text-sm uppercase">
+                {language === 'hi' ? 'सर्विस चाहिए?' : 'Need a Service?'}
+              </h4>
+              <p className="text-xs text-slate-500">
+                {language === 'hi'
+                  ? 'अपनी ज़रूरत लिखें और लोकल बिजनेस से कोटेशन पाएं।'
+                  : 'Post your requirement privately and receive quotes from local businesses.'}
+              </p>
+            </Link>
+
+            <Link
+              to="/jobs"
+              className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm hover:shadow-md transition-all flex flex-col gap-2"
+            >
+              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+                <Briefcase className="h-5 w-5" />
+              </div>
+              <h4 className="font-black text-brand-navy text-sm uppercase">
+                {language === 'hi' ? 'लोकल जॉब्स' : 'Local Jobs'}
+              </h4>
+              <p className="text-xs text-slate-500">
+                {liveJobs.length > 0
+                  ? language === 'hi'
+                    ? `${liveJobs.length} एक्टिव जॉब ओपनिंग्स देखें।`
+                    : `Browse ${liveJobs.length} active local openings.`
+                  : language === 'hi'
+                    ? 'भिलाई-दुर्ग में नौकरी खोजें या वैकेंसी पोस्ट करें।'
+                    : 'Browse local openings or post a vacancy for free review.'}
+              </p>
+            </Link>
+
+            <Link
+              to="/properties"
+              className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm hover:shadow-md transition-all flex flex-col gap-2"
+            >
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                <Building2 className="h-5 w-5" />
+              </div>
+              <h4 className="font-black text-brand-navy text-sm uppercase">
+                {language === 'hi' ? 'प्रॉपर्टी फाइंडर' : 'Property Finder'}
+              </h4>
+              <p className="text-xs text-slate-500">
+                {language === 'hi'
+                  ? 'बिक्री और किराये के लिए मकान, प्लॉट, फ्लैट व दुकान।'
+                  : 'Browse flats, houses, plots, shops and offices for sale or rent.'}
+              </p>
+            </Link>
+
+            <Link
+              to="/opportunities"
+              className="bg-brand-navy text-white rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col gap-2"
+            >
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center">
+                <Handshake className="h-5 w-5" />
+              </div>
+              <h4 className="font-black text-white text-sm uppercase">
+                {language === 'hi' ? 'बिजनेस अवसर नेटवर्क' : 'Opportunity Network'}
+              </h4>
+              <p className="text-xs text-white/75">
+                {language === 'hi'
+                  ? 'बिजनेस आइडिया, पार्टनरशिप या बिजनेस खरीदें/बेचें।'
+                  : 'Submit business ideas, find partners, or buy/sell local businesses.'}
+              </p>
+            </Link>
+          </div>
+        </section>
 
         {/* Categories Section */}
         <section className="max-w-7xl mx-auto mt-6 px-4 sm:px-6 lg:px-8">
@@ -407,10 +635,16 @@ const Home: React.FC = () => {
                         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
 
                         <div className="absolute top-4 left-4 flex flex-col gap-2">
-                          {bus.isVerified && (
-                            <div className="bg-brand-green text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-widest">
-                              <ShieldCheck className="h-3 w-3" /> {t.verified}
+                          {bus.isDemo ? (
+                            <div className="bg-amber-500 text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-widest">
+                              DEMO
                             </div>
+                          ) : (
+                            bus.isVerified && (
+                              <div className="bg-brand-green text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-widest">
+                                <ShieldCheck className="h-3 w-3" /> {t.verified}
+                              </div>
+                            )
                           )}
                           {bus.plan === 'vip' && (
                             <div className="vip-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">

@@ -19,8 +19,17 @@ import Contact from './pages/Contact';
 import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
 import AdminDashboard from './pages/Admin';
+import Offers from './pages/Offers';
+import Services from './pages/Services';
+import Requests from './pages/Requests';
+import Jobs from './pages/Jobs';
+import Properties from './pages/Properties';
+import Opportunities from './pages/Opportunities';
+import MerchantDashboard from './pages/MerchantDashboard';
+import CustomerAccount from './pages/CustomerAccount';
 import { AnimatePresence } from 'motion/react';
 import { useEffect } from 'react';
+import { trackSiteVisit } from './utils/siteAnalytics';
 
 // Scroll to top on route change
 const ScrollToTop = () => {
@@ -32,12 +41,16 @@ const ScrollToTop = () => {
 };
 
 export default function App() {
+  useEffect(() => {
+    void trackSiteVisit();
+  }, []);
+
   return (
     <ErrorBoundary>
       <LanguageProvider>
         <BusinessProvider>
           <Router>
-            <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex flex-col">
+            <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex flex-col overflow-x-hidden">
               <Header />
               <ScrollToTop />
               <div className="flex-1">
@@ -48,6 +61,14 @@ export default function App() {
                     <Route path="/register" element={<RegisterBusiness />} />
                     <Route path="/category/:id" element={<CategoryView />} />
                     <Route path="/directory" element={<Directory />} />
+                    <Route path="/offers" element={<Offers />} />
+                    <Route path="/services" element={<Services />} />
+                    <Route path="/requests" element={<Requests />} />
+                    <Route path="/jobs" element={<Jobs />} />
+                    <Route path="/properties" element={<Properties />} />
+                    <Route path="/opportunities" element={<Opportunities />} />
+                    <Route path="/merchant" element={<MerchantDashboard />} />
+                    <Route path="/account" element={<CustomerAccount />} />
                     <Route path="/about" element={<About />} />
                     <Route path="/pricing" element={<PricingPage />} />
                     <Route path="/contact" element={<Contact />} />

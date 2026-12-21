@@ -163,6 +163,14 @@ export function sanitizeBusinessInput(
         .slice(0, 14)
     : [];
 
+  const cleanServices = Array.isArray(raw.services)
+    ? raw.services
+        .filter((s): s is string => typeof s === 'string')
+        .map((s) => s.trim().slice(0, 100))
+        .filter(Boolean)
+        .slice(0, 25)
+    : [];
+
   return {
     id: cleanId || `biz-${Date.now()}`,
     name: safeName,
@@ -200,11 +208,15 @@ export function sanitizeBusinessInput(
         .replace(/[^a-zA-Z0-9_\-]/g, '')
         .slice(0, 128) || 'system',
     gallery: cleanGallery,
+    services: cleanServices,
     videoUrl: (raw.videoUrl || '').trim().slice(0, 300),
     instagramUrl: (raw.instagramUrl || '').trim().slice(0, 300),
     facebookUrl: (raw.facebookUrl || '').trim().slice(0, 300),
     youtubeUrl: (raw.youtubeUrl || '').trim().slice(0, 300),
     bannerUrl: (raw.bannerUrl || '').trim().slice(0, 1000),
+    isDemo: Boolean(raw.isDemo),
+    isSuspended: Boolean(raw.isSuspended),
+    trustedOffers: Boolean(raw.trustedOffers),
   };
 }
 
@@ -233,11 +245,15 @@ export interface CreateBusinessInput {
   paymentRef?: string;
   validUntil?: string;
   gallery?: string[];
+  services?: string[];
   videoUrl?: string;
   instagramUrl?: string;
   facebookUrl?: string;
   youtubeUrl?: string;
   bannerUrl?: string;
+  isDemo?: boolean;
+  isSuspended?: boolean;
+  trustedOffers?: boolean;
 }
 
 interface BusinessContextValue {
@@ -245,6 +261,8 @@ interface BusinessContextValue {
   authReady: boolean;
   isAdmin: boolean;
   businesses: Business[];
+  realBusinessCount: number;
+  isUsingDemoData: boolean;
   adminBusinesses: Business[];
   myBusinesses: Business[];
   loading: boolean;
@@ -263,6 +281,7 @@ interface BusinessContextValue {
     options?: { asAdmin?: boolean }
   ) => Promise<void>;
   deleteBusiness: (id: string) => Promise<void>;
+  clearDemoBusinesses: () => Promise<number>;
   seedStarterBusinesses: () => Promise<void>;
   updateMasterSettings: (settings: Partial<NetworkSettings>) => Promise<void>;
 }
@@ -281,6 +300,9 @@ export const DEFAULT_MASTER_SETTINGS: NetworkSettings = {
     'यह एक परमानेंट मास्टर क्यूआर कोड ग्राहकों को पूरे भिलाई-दुर्ग बिजनेस नेटवर्क से जोड़ता है। किसी भी बिजनेस को जोड़ने, अपडेट करने या हटाने पर यह क्यूआर बदले बिना तुरंत अपडेट हो जाता है।',
   upiId: '7047100343@ybl',
   paymentPhone: '7047100343',
+  announcement: '',
+  announcementHi: '',
+  showDemoInPublic: false,
 };
 
 export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
@@ -303,11 +325,22 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
   const isAdmin = Boolean(isAdminEmail(user) || isAdminDoc);
   const isCloudInitialized = Boolean(masterSettings.initialized);
 
-  const businesses = isCloudInitialized
-    ? cloudActiveBusinesses
-    : cloudActiveBusinesses.length > 0
-      ? cloudActiveBusinesses
-      : mockBusinesses;
+  const visibleCloudBusinesses = cloudActiveBusinesses.filter((b) => {
+    if (b.isSuspended) return false;
+    if (b.isDemo && !masterSettings.showDemoInPublic) return false;
+    return true;
+  });
+
+  const realBusinessCount = cloudActiveBusinesses.filter(
+    (b) => !b.isDemo && !b.isSuspended
+  ).length;
+
+  const isUsingDemoData =
+    !isCloudInitialized && cloudActiveBusinesses.length === 0;
+
+  const businesses: Business[] = isUsingDemoData
+    ? mockBusinesses.map((b) => ({ ...b, isDemo: true, isVerified: false }))
+    : visibleCloudBusinesses;
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -468,7 +501,8 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
           return { ...(snap.data() as Business), id: snap.id };
         }
         if (!isCloudInitialized) {
-          return mockBusinesses.find((b) => b.id === id) || null;
+          const found = mockBusinesses.find((b) => b.id === id);
+          return found ? { ...found, isDemo: true, isVerified: false } : null;
         }
         return null;
       } catch (error) {
@@ -490,6 +524,9 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         masterSubtitleHi: masterSettings.masterSubtitleHi,
         upiId: masterSettings.upiId,
         paymentPhone: masterSettings.paymentPhone,
+        announcement: (masterSettings.announcement || '').slice(0, 300),
+        announcementHi: (masterSettings.announcementHi || '').slice(0, 300),
+        showDemoInPublic: Boolean(masterSettings.showDemoInPublic),
         updatedAt: serverTimestamp(),
       };
       await setDoc(doc(db, 'networkSettings', 'master'), payload);
@@ -670,6 +707,7 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
           offerBadge: merged.offerBadge,
           image: merged.image,
           gallery: (merged.gallery || []).slice(0, ownerCaps.maxExtraPhotos),
+          services: merged.services || [],
           videoUrl: ownerCaps.video ? merged.videoUrl || '' : existingData.videoUrl || '',
           instagramUrl: ownerCaps.social ? merged.instagramUrl || '' : existingData.instagramUrl || '',
           facebookUrl: ownerCaps.social ? merged.facebookUrl || '' : existingData.facebookUrl || '',
@@ -692,6 +730,24 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
+  const clearDemoBusinesses = async (): Promise<number> => {
+    if (!isAdmin) {
+      throw new Error('Admin access required to clear demo records.');
+    }
+    const demoDocs = adminBusinesses.filter((b) => b.isDemo === true);
+    if (demoDocs.length === 0) return 0;
+    try {
+      const batch = writeBatch(db);
+      for (const b of demoDocs) {
+        batch.delete(doc(db, 'businesses', b.id));
+      }
+      await batch.commit();
+      return demoDocs.length;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, 'businesses');
+    }
+  };
+
   const seedStarterBusinesses = async (): Promise<void> => {
     const currentUid = auth.currentUser?.uid;
     if (!currentUid || !isAdmin) {
@@ -702,7 +758,7 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
       const batch = writeBatch(db);
       for (const biz of mockBusinesses) {
         const clean = sanitizeBusinessInput(
-          { ...biz, ownerId: currentUid },
+          { ...biz, ownerId: currentUid, isDemo: true, isVerified: false },
           currentUid
         );
         const ref = doc(db, 'businesses', clean.id);
@@ -721,6 +777,9 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         masterSubtitleHi: masterSettings.masterSubtitleHi,
         upiId: masterSettings.upiId,
         paymentPhone: masterSettings.paymentPhone,
+        announcement: (masterSettings.announcement || '').slice(0, 300),
+        announcementHi: (masterSettings.announcementHi || '').slice(0, 300),
+        showDemoInPublic: true,
         updatedAt: serverTimestamp(),
       });
       await batch.commit();
@@ -756,6 +815,14 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         paymentPhone: (
           settings.paymentPhone ?? masterSettings.paymentPhone
         ).slice(0, 20),
+        announcement: (
+          settings.announcement ?? masterSettings.announcement ?? ''
+        ).slice(0, 300),
+        announcementHi: (
+          settings.announcementHi ?? masterSettings.announcementHi ?? ''
+        ).slice(0, 300),
+        showDemoInPublic:
+          settings.showDemoInPublic ?? Boolean(masterSettings.showDemoInPublic),
         updatedAt: serverTimestamp(),
       };
       await setDoc(doc(db, 'networkSettings', 'master'), payload);
@@ -772,6 +839,8 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         authReady,
         isAdmin,
         businesses,
+        realBusinessCount,
+        isUsingDemoData,
         adminBusinesses,
         myBusinesses,
         loading,
@@ -783,6 +852,7 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         createBusiness,
         updateBusiness,
         deleteBusiness,
+        clearDemoBusinesses,
         seedStarterBusinesses,
         updateMasterSettings,
       }}
