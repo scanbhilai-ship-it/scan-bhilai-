@@ -40,6 +40,8 @@ const CategoryView: React.FC = () => {
         getPlanCapabilities(b.plan).categoryListing
     )
   );
+  const realList = list.filter((b) => !b.isDemo);
+  const demoList = list.filter((b) => Boolean(b.isDemo));
   const categoryName = t.categories[id as keyof typeof t.categories] || id || '';
   const publicOrigin = getPublicSiteOrigin();
   const categoryUrl = `${publicOrigin}/category/${id || ''}`;
@@ -83,111 +85,251 @@ const CategoryView: React.FC = () => {
           </div>
 
           {list.length > 0 ? (
-            <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-              {list.map((bus) => (
-                <div
-                  key={bus.id}
-                  onClick={() => navigate(`/business/${bus.id}`)}
-                  className="group cursor-pointer"
-                >
-                  <motion.div
-                    layout
-                    className="bg-white rounded-[2.5rem] overflow-hidden shadow-sm border border-slate-200 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 relative flex flex-col h-full"
-                  >
-                    <div className="relative h-56">
-                      <img
-                        src={bus.image}
-                        alt={bus.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        referrerPolicy="no-referrer"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-
-                      <div className="absolute top-4 left-4 flex flex-col gap-2">
-                        {bus.isVerified && (
-                          <div className="bg-brand-green text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-widest">
-                            <ShieldCheck className="h-3 w-3" /> {t.verified}
-                          </div>
-                        )}
-                        {bus.plan === 'vip' && (
-                          <div className="vip-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
-                            VIP
-                          </div>
-                        )}
-                        {bus.plan === 'premium' && (
-                          <div className="premium-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
-                            PREMIUM
-                          </div>
-                        )}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedQrBiz(bus);
-                        }}
-                        title={
-                          language === 'hi'
-                            ? 'इस बिजनेस का अलग QR देखें'
-                            : 'View unique business QR'
-                        }
-                        className="absolute top-4 right-4 bg-white/95 hover:bg-white text-brand-navy px-2.5 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 shadow transition-transform hover:scale-105"
+            <div className="space-y-12">
+              {realList.length > 0 && (
+                <section>
+                  <div className="mb-6">
+                    <span className="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest mb-2">
+                      {language === 'hi' ? 'रियल रजिस्टर्ड बिजनेस' : 'Real Business Profiles'}
+                    </span>
+                    <p className="text-xs text-slate-500 font-bold">
+                      {language === 'hi'
+                        ? 'एडमिन अप्रूवल के बाद लाइव किए गए वास्तविक बिजनेस प्रोफाइल।'
+                        : 'Actual approved businesses registered on Scan Bhilai.'}
+                    </p>
+                  </div>
+                  <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+                    {realList.map((bus) => (
+                      <div
+                        key={bus.id}
+                        onClick={() => navigate(`/business/${bus.id}`)}
+                        className="group cursor-pointer"
                       >
-                        <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
-                      </button>
-                    </div>
-
-                    <div className="p-6 flex-1 flex flex-col">
-                      <div className="flex justify-between items-start mb-2">
-                        <h4 className="font-black text-xl text-brand-navy uppercase tracking-tighter leading-none">
-                          {bus.name}
-                        </h4>
-                        <div className="flex items-center gap-1 bg-brand-gold/10 text-brand-gold px-2 py-1 rounded-lg text-xs font-black">
-                          <Star className="h-3 w-3 fill-brand-gold" />{' '}
-                          {bus.rating}
-                        </div>
-                      </div>
-                      {bus.address && (
-                        <p className="text-[11px] font-bold text-slate-400 flex items-center gap-1 mb-2">
-                          <MapPin className="h-3 w-3 text-brand-green" />{' '}
-                          {bus.address}
-                        </p>
-                      )}
-                      <p className="text-sm text-slate-500 font-medium line-clamp-2 mb-6">
-                        {language === 'hi'
-                          ? bus.descriptionHi || bus.description
-                          : bus.description}
-                      </p>
-
-                      <div className="mt-auto flex items-center gap-3 pt-6 border-t border-slate-50">
-                        <a
-                          href={`tel:${bus.phone}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            trackBusinessEvent(bus.id, 'calls');
-                          }}
-                          className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-navy text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-navy/90 hover:scale-105 active:scale-95"
+                        <motion.div
+                          layout
+                          className="bg-white rounded-[2.5rem] overflow-hidden shadow-sm border border-slate-200 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 relative flex flex-col h-full"
                         >
-                          <Phone className="h-3 w-3" /> {t.call}
-                        </a>
-                        <a
-                          href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            trackBusinessEvent(bus.id, 'whatsapp');
-                          }}
-                          className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 hover:scale-105 active:scale-95 shadow-lg shadow-emerald-900/10"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" /> {t.whatsapp}
-                        </a>
+                          <div className="relative h-56">
+                            <img
+                              src={bus.image}
+                              alt={bus.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                              referrerPolicy="no-referrer"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+
+                            <div className="absolute top-4 left-4 flex flex-col gap-2">
+                              {bus.isVerified && (
+                                <div className="bg-brand-green text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-widest">
+                                  <ShieldCheck className="h-3 w-3" /> {t.verified}
+                                </div>
+                              )}
+                              {bus.plan === 'vip' && (
+                                <div className="vip-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
+                                  VIP
+                                </div>
+                              )}
+                              {bus.plan === 'premium' && (
+                                <div className="premium-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
+                                  PREMIUM
+                                </div>
+                              )}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedQrBiz(bus);
+                              }}
+                              title={
+                                language === 'hi'
+                                  ? 'इस बिजनेस का अलग QR देखें'
+                                  : 'View unique business QR'
+                              }
+                              className="absolute top-4 right-4 bg-white/95 hover:bg-white text-brand-navy px-2.5 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 shadow transition-transform hover:scale-105"
+                            >
+                              <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
+                            </button>
+                          </div>
+
+                          <div className="p-6 flex-1 flex flex-col">
+                            <div className="flex justify-between items-start mb-2">
+                              <h4 className="font-black text-xl text-brand-navy uppercase tracking-tighter leading-none">
+                                {bus.name}
+                              </h4>
+                              <div className="flex items-center gap-1 bg-brand-gold/10 text-brand-gold px-2 py-1 rounded-lg text-xs font-black">
+                                <Star className="h-3 w-3 fill-brand-gold" />{' '}
+                                {bus.rating}
+                              </div>
+                            </div>
+                            {bus.address && (
+                              <p className="text-[11px] font-bold text-slate-400 flex items-center gap-1 mb-2">
+                                <MapPin className="h-3 w-3 text-brand-green" />{' '}
+                                {bus.address}
+                              </p>
+                            )}
+                            <p className="text-sm text-slate-500 font-medium line-clamp-2 mb-6">
+                              {language === 'hi'
+                                ? bus.descriptionHi || bus.description
+                                : bus.description}
+                            </p>
+
+                            <div className="mt-auto flex items-center gap-3 pt-6 border-t border-slate-50">
+                              <a
+                                href={`tel:${bus.phone}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  trackBusinessEvent(bus.id, 'calls');
+                                }}
+                                className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-navy text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-navy/90 hover:scale-105 active:scale-95"
+                              >
+                                <Phone className="h-3 w-3" /> {t.call}
+                              </a>
+                              <a
+                                href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  trackBusinessEvent(bus.id, 'whatsapp');
+                                }}
+                                className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 hover:scale-105 active:scale-95 shadow-lg shadow-emerald-900/10"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" /> {t.whatsapp}
+                              </a>
+                            </div>
+                          </div>
+                        </motion.div>
                       </div>
-                    </div>
-                  </motion.div>
-                </div>
-              ))}
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {demoList.length > 0 && (
+                <section>
+                  <div className="mb-6 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3">
+                    <span className="inline-block bg-amber-500 text-white text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest mb-1.5">
+                      {language === 'hi' ? 'DEMO – सैंपल प्रोफाइल' : 'DEMO – SAMPLE PROFILE'}
+                    </span>
+                    <p className="text-xs text-amber-900 font-bold">
+                      {language === 'hi'
+                        ? 'यह एक सैंपल प्रोफाइल है, असली रजिस्टर्ड बिजनेस नहीं।'
+                        : 'This is a sample profile, not a real registered business.'}
+                    </p>
+                  </div>
+                  <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+                    {demoList.map((bus) => (
+                      <div
+                        key={bus.id}
+                        onClick={() => navigate(`/business/${bus.id}`)}
+                        className="group cursor-pointer"
+                      >
+                        <motion.div
+                          layout
+                          className="bg-white rounded-[2.5rem] overflow-hidden shadow-sm border border-amber-200 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 relative flex flex-col h-full"
+                        >
+                          <div className="relative h-56">
+                            <img
+                              src={bus.image}
+                              alt={bus.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                              referrerPolicy="no-referrer"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+
+                            <div className="absolute top-4 left-4 flex flex-col gap-2">
+                              <div className="bg-amber-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-wider">
+                                {language === 'hi' ? 'DEMO – सैंपल प्रोफाइल' : 'DEMO – SAMPLE PROFILE'}
+                              </div>
+                              {bus.plan === 'vip' && (
+                                <div className="vip-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
+                                  VIP
+                                </div>
+                              )}
+                              {bus.plan === 'premium' && (
+                                <div className="premium-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
+                                  PREMIUM
+                                </div>
+                              )}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedQrBiz(bus);
+                              }}
+                              title={
+                                language === 'hi'
+                                  ? 'इस बिजनेस का अलग QR देखें'
+                                  : 'View unique business QR'
+                              }
+                              className="absolute top-4 right-4 bg-white/95 hover:bg-white text-brand-navy px-2.5 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 shadow transition-transform hover:scale-105"
+                            >
+                              <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
+                            </button>
+                          </div>
+
+                          <div className="p-6 flex-1 flex flex-col">
+                            <div className="flex justify-between items-start mb-2">
+                              <h4 className="font-black text-xl text-brand-navy uppercase tracking-tighter leading-none">
+                                {bus.name}
+                              </h4>
+                              <div className="flex items-center gap-1 bg-brand-gold/10 text-brand-gold px-2 py-1 rounded-lg text-xs font-black">
+                                <Star className="h-3 w-3 fill-brand-gold" />{' '}
+                                {bus.rating}
+                              </div>
+                            </div>
+                            {bus.address && (
+                              <p className="text-[11px] font-bold text-slate-400 flex items-center gap-1 mb-2">
+                                <MapPin className="h-3 w-3 text-brand-green" />{' '}
+                                {bus.address}
+                              </p>
+                            )}
+                            <p className="text-sm text-slate-500 font-medium line-clamp-2 mb-3">
+                              {language === 'hi'
+                                ? bus.descriptionHi || bus.description
+                                : bus.description}
+                            </p>
+                            <p className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mb-4">
+                              {language === 'hi'
+                                ? 'यह एक सैंपल प्रोफाइल है, असली रजिस्टर्ड बिजनेस नहीं।'
+                                : 'This is a sample profile, not a real registered business.'}
+                            </p>
+
+                            <div className="mt-auto flex items-center gap-3 pt-6 border-t border-slate-50">
+                              <a
+                                href={`tel:${bus.phone}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  trackBusinessEvent(bus.id, 'calls');
+                                }}
+                                className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-navy text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-navy/90 hover:scale-105 active:scale-95"
+                              >
+                                <Phone className="h-3 w-3" /> {t.call}
+                              </a>
+                              <a
+                                href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  trackBusinessEvent(bus.id, 'whatsapp');
+                                }}
+                                className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 hover:scale-105 active:scale-95 shadow-lg shadow-emerald-900/10"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" /> {t.whatsapp}
+                              </a>
+                            </div>
+                          </div>
+                        </motion.div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
           ) : (
             <div className="bg-white rounded-3xl p-12 text-center border border-dashed border-slate-200 max-w-xl mx-auto">

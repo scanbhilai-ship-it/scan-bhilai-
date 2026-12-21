@@ -68,7 +68,12 @@ const VipBannerCarousel: React.FC<VipBannerCarouselProps> = ({ businesses }) => 
         <div className="absolute inset-0 bg-gradient-to-r from-brand-navy/95 via-brand-navy/65 to-transparent" />
 
         <div className="absolute inset-0 p-6 sm:p-10 flex flex-col justify-between">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {current.isDemo && (
+              <span className="inline-flex items-center gap-1 bg-amber-500 text-white px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest shadow">
+                {language === 'hi' ? 'DEMO – सैंपल प्रोफाइल' : 'DEMO – SAMPLE PROFILE'}
+              </span>
+            )}
             <span className="inline-flex items-center gap-1 bg-amber-400 text-brand-navy px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest shadow">
               <Crown className="h-3 w-3" />
               VIP
@@ -88,6 +93,13 @@ const VipBannerCarousel: React.FC<VipBannerCarouselProps> = ({ businesses }) => 
             <p className="text-xs sm:text-sm text-emerald-300 font-bold mt-1.5 line-clamp-1">
               {current.offerTitle || current.address}
             </p>
+            {current.isDemo && (
+              <p className="text-[10px] sm:text-xs text-amber-200 font-bold mt-1">
+                {language === 'hi'
+                  ? 'यह एक सैंपल प्रोफाइल है, असली रजिस्टर्ड बिजनेस नहीं।'
+                  : 'This is a sample profile, not a real registered business.'}
+              </p>
+            )}
             <div className="mt-4 inline-flex items-center gap-2 bg-white text-brand-navy px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest group-hover:bg-emerald-400 transition-colors shadow">
               {language === 'hi' ? 'प्रोफाइल देखें' : 'View Profile'}
               <ArrowRight className="h-3.5 w-3.5" />

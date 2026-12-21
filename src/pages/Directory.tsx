@@ -218,7 +218,7 @@ const Directory: React.FC = () => {
                     <div className="absolute top-3 left-3 flex flex-col gap-1.5">
                       {bus.isDemo ? (
                         <div className="bg-amber-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow">
-                          DEMO
+                          {language === 'hi' ? 'DEMO – सैंपल प्रोफाइल' : 'DEMO – SAMPLE PROFILE'}
                         </div>
                       ) : (
                         bus.isVerified && (
@@ -283,11 +283,18 @@ const Directory: React.FC = () => {
                         <MapPin className="h-3 w-3 text-brand-green flex-shrink-0" /> {bus.address}
                       </p>
                     )}
-                    <p className="text-xs sm:text-sm text-slate-500 font-medium line-clamp-2 mb-4">
+                    <p className="text-xs sm:text-sm text-slate-500 font-medium line-clamp-2 mb-3">
                       {language === 'hi'
                         ? bus.descriptionHi || bus.description
                         : bus.description}
                     </p>
+                    {bus.isDemo && (
+                      <p className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mb-3">
+                        {language === 'hi'
+                          ? 'यह एक सैंपल प्रोफाइल है, असली रजिस्टर्ड बिजनेस नहीं।'
+                          : 'This is a sample profile, not a real registered business.'}
+                      </p>
+                    )}
 
                     <div className="mt-auto flex items-center gap-2 pt-4 border-t border-slate-100">
                       <a

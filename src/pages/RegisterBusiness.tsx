@@ -226,8 +226,8 @@ const RegisterBusiness: React.FC = () => {
                     ? '30 दिन फ्री ट्रायल लाइव'
                     : 'Free Trial Active'
                   : language === 'hi'
-                    ? 'पेमेंट वेरीफाइड & लाइव'
-                    : 'Paid & Active'
+                    ? 'पेमेंट अप्रूव्ड & प्लान लाइव'
+                    : 'Payment Approved & Active'
                 : isFreeCreated
                   ? language === 'hi'
                     ? 'फ्री ट्रायल एक्टिवेशन पेंडिंग'
@@ -254,8 +254,8 @@ const RegisterBusiness: React.FC = () => {
                     ? 'आपका 30 दिन का फ्री ट्रायल (₹0) आवेदन सेव हो गया है। एडमिन अप्रूव करते ही आपका परमानेंट QR लाइव हो जाएगा। 30 दिन बाद आप कभी भी Starter/Premium/VIP में अपग्रेड कर सकते हैं!'
                     : 'Your 30-Day Free Trial (₹0) request is saved. Once Admin approves, your Permanent QR will go live. After 30 days, upgrade anytime to Starter, Premium, or VIP to stay live!'
                   : language === 'hi'
-                    ? `आपका ${createdBusiness.plan.toUpperCase()} प्लान (₹${createdBusiness.planAmount} ${createdCycleLabel}) सबमिट हो गया है। एडमिन द्वारा पेमेंट वेरिफाई होते ही आपका परमानेंट QR कोड और मास्टर QR लिस्टिंग लाइव हो जाएगी।`
-                    : `Your ${createdBusiness.plan.toUpperCase()} plan (₹${createdBusiness.planAmount} ${createdCycleEn}) application is saved. Once Admin verifies your payment, your Permanent QR Code & Master QR listing will go live.`}
+                    ? `आपका ${createdBusiness.plan.toUpperCase()} प्लान (₹${createdBusiness.planAmount} ${createdCycleLabel}) सबमिट हो गया है। एडमिन द्वारा पेमेंट अप्रूव होने पर आपका QR प्लान लाइव होगा। वेरिफाइड बैज बिजनेस जानकारी की अलग से जाँच के बाद ही दिया जाता है।`
+                    : `Your ${createdBusiness.plan.toUpperCase()} plan (₹${createdBusiness.planAmount} ${createdCycleEn}) application is saved. Your QR plan goes live after Admin approves payment. A Verified badge is granted only after separate Admin review of business details.`}
             </p>
 
             {createdBusiness.isActive ? (
@@ -335,8 +335,8 @@ const RegisterBusiness: React.FC = () => {
             <span className="inline-flex items-center gap-1.5 bg-brand-navy text-brand-gold px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest mb-3 shadow">
               <Crown className="h-3.5 w-3.5" />
               {language === 'hi'
-                ? '30 दिन फ्री ट्रायल या पेड ग्रोथ प्लान'
-                : '30-DAY FREE TRIAL OR PAID ANNUAL PLANS'}
+                ? '30 दिन फ्री ट्रायल • 3, 6 या 12 महीने के पेड प्लान'
+                : '30-DAY FREE TRIAL • 3, 6 OR 12 MONTH PLANS'}
             </span>
             <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tighter uppercase italic">
               {t.registration.title}
@@ -405,8 +405,8 @@ const RegisterBusiness: React.FC = () => {
               </h3>
               <p className="text-white/70 text-xs md:text-sm mt-2 font-medium relative z-10">
                 {language === 'hi'
-                  ? 'एडमिन द्वारा पेमेंट कन्फर्म होने के बाद ही आपका परमानेंट QR सक्रिय होगा।'
-                  : 'Your Permanent QR profile activates after Admin verifies your plan payment.'}
+                  ? 'प्रोफाइल सबमिशन, पेमेंट अप्रूवल और बिजनेस वेरिफिकेशन अलग-अलग चरण हैं। पेमेंट अप्रूव होने पर प्लान लाइव होता है; वेरिफाइड बैज अलग से एडमिन जाँच के बाद दिया जाता है।'
+                  : 'Profile submission, payment approval, and business verification are separate steps. Your plan activates after payment approval; a Verified badge is granted only after separate Admin review.'}
               </p>
             </div>
 
@@ -1100,8 +1100,8 @@ const RegisterBusiness: React.FC = () => {
                         ? '30 दिन फ्री ट्रायल शुरू करें (₹0)'
                         : 'Start 30-Day Free Trial (₹0)'
                       : language === 'hi'
-                        ? `₹${planPrice.toLocaleString('en-IN')} प्लान के साथ सबमिट करें`
-                        : `Submit Paid Listing (₹${planPrice.toLocaleString('en-IN')}/yr)`
+                        ? `₹${planPrice.toLocaleString('en-IN')} (${getCycleShortLabel(selectedCycle, 'hi')}) के साथ सबमिट करें`
+                        : `Submit Paid Listing (₹${planPrice.toLocaleString('en-IN')} • ${getCycleShortLabel(selectedCycle, 'en')})`
                     : language === 'hi'
                       ? 'Google से लॉगिन करके सबमिट करें'
                       : 'Sign In & Continue'}{' '}

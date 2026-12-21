@@ -22,6 +22,7 @@ import {
 } from '../utils/leadTracker';
 import { downloadPromoPoster } from '../utils/promoPoster';
 import ReportModal from '../components/ReportModal';
+import { hasExternalQrEntryState } from '../components/QrBackGuard';
 import {
   createBusinessEnquiry,
   fetchSavedItems,
@@ -127,7 +128,7 @@ const BusinessProfile: React.FC = () => {
           setNotFoundError(false);
         } else if (!isCloudInitialized) {
           const fallback = mockBusinesses.find((b) => b.id === id) || null;
-          setBusiness(fallback);
+          setBusiness(fallback ? { ...fallback, isDemo: true, isVerified: false } : null);
           setNotFoundError(!fallback);
         } else {
           setBusiness(null);
@@ -139,7 +140,7 @@ const BusinessProfile: React.FC = () => {
         // Inactive or inaccessible listing
         if (!isCloudInitialized) {
           const fallback = mockBusinesses.find((b) => b.id === id) || null;
-          setBusiness(fallback);
+          setBusiness(fallback ? { ...fallback, isDemo: true, isVerified: false } : null);
           setNotFoundError(!fallback);
         } else {
           setBusiness(null);
@@ -571,7 +572,16 @@ const BusinessProfile: React.FC = () => {
 
           <div className="absolute top-6 left-6 right-6 flex items-center justify-between">
             <button
-              onClick={() => navigate(-1)}
+              onClick={() => {
+                const state = window.history.state as { idx?: number } | null;
+                if (hasExternalQrEntryState()) {
+                  navigate(-1);
+                } else if (typeof state?.idx === 'number' && state.idx > 0) {
+                  navigate(-1);
+                } else {
+                  navigate('/', { replace: true });
+                }
+              }}
               className="h-12 w-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center border border-white/30 hover:bg-white/40 transition-colors shadow-xl"
               aria-label="Go back"
             >
@@ -606,7 +616,7 @@ const BusinessProfile: React.FC = () => {
               </span>
               {business.isDemo ? (
                 <span className="bg-amber-500 text-white text-[11px] font-black px-4 py-1 rounded-full uppercase tracking-widest shadow-lg">
-                  DEMO
+                  {language === 'hi' ? 'DEMO – सैंपल प्रोफाइल' : 'DEMO – SAMPLE PROFILE'}
                 </span>
               ) : (
                 business.isVerified && (
@@ -663,6 +673,22 @@ const BusinessProfile: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {business.isDemo && (
+          <div className="max-w-7xl mx-auto px-4 lg:px-8 pt-6">
+            <div className="bg-amber-50 border border-amber-300 text-amber-900 px-5 py-3.5 rounded-2xl font-bold text-xs sm:text-sm flex items-center gap-2.5 shadow-sm">
+              <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0" />
+              <span>
+                <strong>
+                  {language === 'hi' ? 'DEMO – सैंपल प्रोफाइल: ' : 'DEMO – SAMPLE PROFILE: '}
+                </strong>
+                {language === 'hi'
+                  ? 'यह एक सैंपल प्रोफाइल है, असली रजिस्टर्ड बिजनेस नहीं।'
+                  : 'This is a sample profile, not a real registered business.'}
+              </span>
+            </div>
+          </div>
+        )}
 
         {isExpired && isAdmin && (
           <div className="max-w-7xl mx-auto px-4 lg:px-8 pt-6">
@@ -1175,21 +1201,100 @@ const BusinessProfile: React.FC = () => {
                   : 'Explore All Master QR Profiles →'}
               </Link>
               <div className="mt-4 flex items-center gap-4 pt-4 border-t border-white/10">
-                <div className="w-11 h-11 rounded-2xl bg-brand-green flex items-center justify-center text-white shadow-lg">
-                  <ShieldCheck className="h-6 w-6" />
+                <div
+                  className={`w-11 h-11 rounded-2xl flex items-center justify-center text-white shadow-lg flex-shrink-0 ${
+                    business.isDemo
+                      ? 'bg-amber-500'
+                      : business.isVerified
+                        ? 'bg-brand-green'
+                        : 'bg-slate-600'
+                  }`}
+                >
+                  {business.isDemo ? (
+                    <AlertTriangle className="h-6 w-6" />
+                  ) : (
+                    <ShieldCheck className="h-6 w-6" />
+                  )}
                 </div>
                 <div>
-                  <p className="text-xs font-black text-emerald-400 leading-none mb-1">
-                    {t.smartQrVerified}
+                  <p
+                    className={`text-xs font-black leading-none mb-1 ${
+                      business.isDemo ? 'text-amber-300' : 'text-emerald-400'
+                    }`}
+                  >
+                    {business.isDemo
+                      ? language === 'hi'
+                        ? 'DEMO – सैंपल प्रोफाइल'
+                        : 'DEMO – SAMPLE PROFILE'
+                      : business.isVerified
+                        ? t.smartQrVerified
+                        : business.paymentStatus === 'paid'
+                          ? language === 'hi'
+                            ? 'पेमेंट अप्रूव्ड • वेरिफिकेशन पेंडिंग'
+                            : 'PAYMENT APPROVED • VERIFICATION PENDING'
+                          : language === 'hi'
+                            ? 'समीक्षा पेंडिंग'
+                            : 'PENDING REVIEW'}
                   </p>
-                  <p className="text-[10px] text-white/50 font-bold">
-                    {t.safeTrusted}
+                  <p className="text-[10px] text-white/60 font-bold">
+                    {business.isDemo
+                      ? language === 'hi'
+                        ? 'यह एक सैंपल प्रोफाइल है, असली रजिस्टर्ड बिजनेस नहीं।'
+                        : 'This is a sample profile, not a real registered business.'
+                      : business.isVerified
+                        ? t.safeTrusted
+                        : business.paymentStatus === 'paid'
+                          ? language === 'hi'
+                            ? 'पेमेंट अप्रूव्ड है; एडमिन बिजनेस जानकारी की अलग से जाँच करेंगे।'
+                            : 'Payment is approved; business details await separate Admin verification.'
+                          : language === 'hi'
+                            ? 'आवेदन जमा है — अभी लाइव या वेरीफाइड नहीं।'
+                            : 'Submission received — not yet live or verified.'}
                   </p>
                 </div>
               </div>
             </div>
           </div>
         </div>
+
+        {/* Keep QR visitors exploring the main Scan Bhilai network */}
+        <section className="max-w-7xl mx-auto px-4 lg:px-8 pb-12">
+          <div className="bg-gradient-to-r from-brand-navy to-slate-900 text-white rounded-[2rem] p-6 md:p-8 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-400">
+                {language === 'hi'
+                  ? 'SCAN BHILAI • स्मार्ट QR नेटवर्क'
+                  : 'SCAN BHILAI • SMART QR NETWORK'}
+              </p>
+              <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight italic">
+                {language === 'hi'
+                  ? 'और भी लोकल बिजनेस, ऑफर्स और सर्विसेज देखें'
+                  : 'Explore More Local Businesses, Offers & Services'}
+              </h3>
+              <p className="text-xs md:text-sm text-white/75 font-medium">
+                {language === 'hi'
+                  ? 'भिलाई-दुर्ग के सभी भरोसेमंद बिजनेस, ऑफर्स, जॉब्स और प्रॉपर्टी एक ही जगह पर खोजें।'
+                  : 'Discover trusted local businesses, offers, jobs and properties across Bhilai-Durg in one place.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3 flex-shrink-0">
+              <Link
+                to={business.category ? `/category/${business.category}` : '/directory'}
+                className="px-5 py-3 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-xl font-black text-xs uppercase tracking-widest transition-colors"
+              >
+                {language === 'hi'
+                  ? `${t.categories[business.category as keyof typeof t.categories] || business.category} देखें`
+                  : `More ${t.categories[business.category as keyof typeof t.categories] || business.category}`}
+              </Link>
+              <Link
+                to="/"
+                className="px-5 py-3 bg-brand-green hover:bg-emerald-600 text-white rounded-xl font-black text-xs uppercase tracking-widest shadow-lg transition-colors"
+              >
+                {language === 'hi' ? 'मेन वेबसाइट खोलें →' : 'Visit Main Website →'}
+              </Link>
+            </div>
+          </div>
+        </section>
       </main>
 
       {/* Live Profile Edit Modal */}

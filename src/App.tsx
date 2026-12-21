@@ -8,6 +8,7 @@ import { LanguageProvider } from './context/LanguageContext';
 import { BusinessProvider } from './context/BusinessContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import Header from './components/Header';
+import QrBackGuard from './components/QrBackGuard';
 import Home from './pages/Home';
 import BusinessProfile from './pages/BusinessProfile';
 import RegisterBusiness from './pages/RegisterBusiness';
@@ -52,6 +53,7 @@ export default function App() {
           <Router>
             <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex flex-col overflow-x-hidden">
               <Header />
+              <QrBackGuard />
               <ScrollToTop />
               <div className="flex-1">
                 <AnimatePresence mode="wait">

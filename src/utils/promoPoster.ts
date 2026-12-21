@@ -101,21 +101,24 @@ export async function downloadPromoPoster(
   ctx.textAlign = 'left';
   ctx.fillText('SCANBHILAI • SMART QR NETWORK', 64, 78);
 
-  const badgeText =
-    biz.plan === 'vip'
+  const badgeText = biz.isDemo
+    ? 'DEMO – SAMPLE PROFILE'
+    : biz.plan === 'vip'
       ? 'VIP PARTNER'
       : biz.plan === 'premium'
         ? 'PREMIUM MEMBER'
         : biz.plan === 'free'
           ? 'DIGITAL CARD'
-          : 'VERIFIED BUSINESS';
-  ctx.fillStyle = 'rgba(255,255,255,0.16)';
-  drawRoundedRect(ctx, 740, 42, 276, 52, 26);
+          : biz.isVerified
+            ? 'VERIFIED BUSINESS'
+            : 'STARTER MEMBER';
+  ctx.fillStyle = biz.isDemo ? 'rgba(245,158,11,0.92)' : 'rgba(255,255,255,0.16)';
+  drawRoundedRect(ctx, 720, 42, 296, 52, 26);
   ctx.fill();
-  ctx.fillStyle = biz.plan === 'vip' ? '#fde68a' : '#ffffff';
-  ctx.font = 'bold 22px Inter, sans-serif';
+  ctx.fillStyle = biz.plan === 'vip' && !biz.isDemo ? '#fde68a' : '#ffffff';
+  ctx.font = biz.isDemo ? 'bold 17px Inter, sans-serif' : 'bold 22px Inter, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(badgeText, 878, 76);
+  ctx.fillText(badgeText, 868, biz.isDemo ? 74 : 76);
 
   // Photo card area
   const imgX = 64;

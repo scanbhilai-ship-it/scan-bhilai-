@@ -60,7 +60,7 @@ export const translations = {
       title: "Add Your Business",
       subtitle: "Smart QR Business Network Listing",
       sectionTitle: "Business Information",
-      sectionDesc: "Fill in the details to reach thousands of customers in Bhilai.",
+      sectionDesc: "Submit your business details to apply for a listing in the Bhilai-Durg directory.",
       nameLabel: "Business Name",
       phoneLabel: "Phone Number",
       whatsappLabel: "WhatsApp Number",
@@ -83,8 +83,8 @@ export const translations = {
       easyConnectDesc: "All details in one click.",
       media: "Photos, Offers & Services",
       mediaDesc: "Showcase your business attractively.",
-      badge: "Trusted & Verified Badge",
-      badgeDesc: "Build trust with customers."
+      badge: "Admin Verification Badge",
+      badgeDesc: "Displayed only after separate Admin review of real business details."
     },
     whereVisible: {
       title: "Where Will Your Business Be Seen?",
@@ -97,7 +97,7 @@ export const translations = {
     futureLocalBusiness: "Future of Local Business",
     ourCommunity: "Our Community",
     missionDesc: "To empower every local shop with premium digital tools.",
-    communityDesc: "Connecting thousands of users with reliable local services.",
+    communityDesc: "Currently in pre-launch development to connect Bhilai-Durg customers with local businesses.",
     visionDesc: "Building a paperless, digital-first economy for Bhilai.",
     all: "All",
     noBusinessesFound: "No businesses found",
@@ -146,8 +146,8 @@ export const translations = {
     showProfileOffer: "Show this profile to get 10% OFF",
     copied: "COPIED",
     shareAction: "SHARE",
-    safeTrusted: "Safe & Trusted Business",
-    smartQrVerified: "SMART QR VERIFIED",
+    safeTrusted: "Real business details reviewed separately by Admin",
+    smartQrVerified: "ADMIN VERIFIED",
     nearBhilai: "Near Bhilai - Durg",
     directory: "Directory",
     shareDesc: "Check out this business on Smart QR Business Network!",
@@ -159,7 +159,7 @@ export const translations = {
     messageNow: "Message Now",
     getDirections: "Get Directions",
     reviewsLabel: "reviews",
-    secureNetwork: "Secure & Verified Business Network",
+    secureNetwork: "Smart QR Business Network (Pre-Launch)",
     bannerTitle: "ONE QR CODE,",
     bannerHighlight: "INFINITE OPPORTUNITIES",
     scanConnect: "Scan to connect with our business",
@@ -176,9 +176,9 @@ export const translations = {
       title: "About Us",
       mission: "Mission",
       vision: "Vision",
-      description: "We are building Bhilai-Durg's most advanced digital business network. Our goal is to connect local businesses with customers using modern technology like Smart QR codes.",
+      description: "Scan Bhilai (Smart QR Business Network) is currently in pre-launch development. We are building a digital directory to connect local businesses in Bhilai, Durg and Rajnandgaon with customers through Smart QR codes. Sample profiles currently shown are demo previews while onboarding prepares to launch.",
       points: [
-        "100% Verified Businesses",
+        "Manual Review Before Real Listings Go Live",
         "Direct Customer Connection",
         "Local Economy Growth",
         "Digital Presence for Everyone"
@@ -198,11 +198,11 @@ export const translations = {
     privacy: {
       title: "Privacy Policy",
       collectionTitle: "Data Collection",
-      collectionText: "We collect business details, contact information, and basic usage statistics to provide and improve our services. This includes information you provide during registration.",
-      securityTitle: "Data Security",
-      securityText: "Your data is stored securely using industry-standard encryption. We do not sell your personal information to third parties. Access is restricted to authorized personnel only.",
-      cookiesTitle: "Cookies & Tracking",
-      cookiesText: "We use essential cookies to maintain your session and remember your language preferences. Third-party analytics may be used to understand how users interact with our platform."
+      collectionText: "When you sign in or submit a form, we store your Google account profile info (name, email, user ID), submitted business or listing details, and basic daily aggregate site visit and click counters (views, calls, WhatsApp, maps, shares).",
+      securityTitle: "Data Storage & Access",
+      securityText: "Application data is stored on Google Firebase (Cloud Firestore) and protected by Firebase Authentication and Firestore Security Rules limiting edits to authorized owners and Admins. We do not sell your personal information to third parties. Because this platform is in pre-launch development, please do not submit sensitive passwords, bank PINs, or OTPs.",
+      cookiesTitle: "Browser Storage & Analytics",
+      cookiesText: "This website does not use third-party advertising analytics or custom marketing cookies. It uses browser local storage for daily aggregate visit counting (sb_unique_YYYY-MM-DD) and standard Firebase Authentication session storage when you sign in with Google."
     }
   },
   hi: {
@@ -266,7 +266,7 @@ export const translations = {
       title: "अपना बिजनेस जोड़ें",
       subtitle: "स्मार्ट क्यूआर बिजनेस नेटवर्क लिस्टिंग",
       sectionTitle: "बिजनेस की जानकारी",
-      sectionDesc: "भिलाई के हजारों ग्राहकों तक पहुँचने के लिए विवरण भरें।",
+      sectionDesc: "भिलाई-दुर्ग डायरेक्टरी में लिस्टिंग आवेदन के लिए अपने बिजनेस की जानकारी भरें।",
       nameLabel: "बिजनेस का नाम",
       phoneLabel: "फोन नंबर",
       whatsappLabel: "व्हाट्सएप नंबर",
@@ -289,8 +289,8 @@ export const translations = {
       easyConnectDesc: "सारी जानकारी एक क्लिक पर।",
       media: "फोटो, ऑफर्स और सर्विस",
       mediaDesc: "अपने बिजनेस को आकर्षक तरीके से दिखाएं।",
-      badge: "ट्रस्टेड और वेरीफाइड बैज",
-      badgeDesc: "कस्टमर का भरोसा, आपकी पहचान।"
+      badge: "एडमिन वेरिफिकेशन बैज",
+      badgeDesc: "यह बैज केवल असली बिजनेस की अलग से एडमिन जाँच के बाद ही दिया जाता है।"
     },
     whereVisible: {
       title: "आपका बिजनेस कहाँ-कहाँ दिखाई देगा?",
@@ -303,7 +303,7 @@ export const translations = {
     futureLocalBusiness: "लोकल बिजनेस का भविष्य",
     ourCommunity: "हमारा समुदाय",
     missionDesc: "हर स्थानीय दुकान को प्रीमियम डिजिटल टूल्स के साथ सशक्त बनाना।",
-    communityDesc: "हजारों उपयोगकर्ताओं को विश्वसनीय स्थानीय सेवाओं से जोड़ना।",
+    communityDesc: "यह प्लेटफॉर्म अभी प्री-लॉन्च डेवलपमेंट में है और भिलाई-दुर्ग के ग्राहकों को लोकल बिजनेस से जोड़ने के लिए तैयार किया जा रहा है।",
     visionDesc: "भिलाई के लिए पेपरलेस, डिजिटल-प्रथम अर्थव्यवस्था का निर्माण।",
     all: "सभी",
     noBusinessesFound: "कोई व्यापार नहीं मिला",
@@ -352,8 +352,8 @@ export const translations = {
     showProfileOffer: "यह प्रोफाइल दिखाने पर 10% की छूट पाएं",
     copied: "कॉपी हो गया!",
     shareAction: "शेयर करें",
-    safeTrusted: "सुरक्षित और विश्वसनीय बिजनेस",
-    smartQrVerified: "स्मार्ट क्यूआर वेरीफाइड",
+    safeTrusted: "असली बिजनेस की जानकारी एडमिन द्वारा अलग से जाँची जाती है",
+    smartQrVerified: "एडमिन वेरीफाइड",
     nearBhilai: "भिलाई - दुर्ग के पास",
     directory: "डायरेक्टरी",
     shareDesc: "स्मार्ट क्यूआर बिजनेस नेटवर्क पर इस बिजनेस को देखें!",
@@ -365,7 +365,7 @@ export const translations = {
     messageNow: "अभी मैसेज करें",
     getDirections: "रास्ता देखें",
     reviewsLabel: "रिव्यू",
-    secureNetwork: "सुरक्षित और वेरीफाइड बिजनेस नेटवर्क",
+    secureNetwork: "स्मार्ट क्यूआर बिजनेस नेटवर्क (प्री-लॉन्च)",
     bannerTitle: "एक क्यूआर कोड,",
     bannerHighlight: "अनंत अवसर",
     scanConnect: "स्कैन करें और हमारे बिजनेस से जुड़ें",
@@ -382,9 +382,9 @@ export const translations = {
       title: "हमारे बारे में",
       mission: "मिशन",
       vision: "विज़न",
-      description: "हम भिलाई-दुर्ग का सबसे उन्नत डिजिटल बिजनेस नेटवर्क बना रहे हैं। हमारा लक्ष्य स्मार्ट क्यूआर कोड जैसी आधुनिक तकनीक का उपयोग करके स्थानीय व्यापारियों को ग्राहकों से जोड़ना है।",
+      description: "स्कैन भिलाई (स्मार्ट क्यूआर बिजनेस नेटवर्क) अभी प्री-लॉन्च डेवलपमेंट चरण में है। हम भिलाई, दुर्ग और राजनांदगांव के लोकल बिजनेस को स्मार्ट QR कोड के ज़रिए ग्राहकों से जोड़ने का प्लेटफॉर्म तैयार कर रहे हैं। अभी दिख रहे प्रोफाइल डेमो प्रीव्यू हैं।",
       points: [
-        "100% वेरीफाइड बिजनेस",
+        "असली लिस्टिंग लाइव होने से पहले मैनुअल जाँच",
         "सीधा कस्टमर कनेक्शन",
         "लोकल इकॉनमी की ग्रोथ",
         "सबके लिए डिजिटल पहचान"
@@ -404,11 +404,11 @@ export const translations = {
     privacy: {
       title: "गोपनीयता नीति",
       collectionTitle: "डेटा संग्रह",
-      collectionText: "हम अपनी सेवाएं प्रदान करने और सुधारने के लिए बिजनेस विवरण, संपर्क जानकारी और बुनियादी उपयोग के आंकड़े एकत्र करते हैं। इसमें पंजीकरण के दौरान आपके द्वारा प्रदान की गई जानकारी शामिल है।",
-      securityTitle: "डेटा सुरक्षा",
-      securityText: "आपका डेटा उद्योग-मानक एन्क्रिप्शन का उपयोग करके सुरक्षित रूप से संग्रहीत किया जाता है। हम आपकी व्यक्तिगत जानकारी तीसरे पक्ष को नहीं बेचते हैं। पहुंच केवल अधिकृत कर्मियों तक ही सीमित है।",
-      cookiesTitle: "कुकीज़ और ट्रैकिंग",
-      cookiesText: "हम आपके सत्र को बनाए रखने और आपकी भाषा प्राथमिकताओं को याद रखने के लिए आवश्यक कुकीज़ का उपयोग करते हैं। उपयोगकर्ताओं द्वारा हमारे प्लेटफॉर्म के साथ कैसे इंटरैक्ट किया जाता है, यह समझने के लिए तृतीय-पक्ष एनालिटिक्स का उपयोग किया जा सकता है।"
+      collectionText: "जब आप साइन इन करते हैं या कोई फॉर्म सबमिट करते हैं, तो हम आपके Google अकाउंट की बेसिक जानकारी (नाम, ईमेल, यूज़र ID), सबमिट किए गए बिजनेस/लिस्टिंग विवरण, और बेसिक दैनिक एग्रीगेट विज़िट व क्लिक काउंट (व्यूज, कॉल्स, WhatsApp, मैप, शेयर) सेव करते हैं।",
+      securityTitle: "डेटा स्टोरेज और एक्सेस",
+      securityText: "ऐप का डेटा Google Firebase (Cloud Firestore) पर स्टोर होता है और Firebase Authentication व Firestore Security Rules से सुरक्षित किया गया है ताकि एडिटिंग केवल अधिकृत मालिक और एडमिन तक सीमित रहे। हम आपकी व्यक्तिगत जानकारी तीसरे पक्ष को नहीं बेचते। कृपया किसी भी फॉर्म में बैंक PIN, OTP या पासवर्ड न डालें।",
+      cookiesTitle: "ब्राउज़र स्टोरेज और एनालिटिक्स",
+      cookiesText: "यह वेबसाइट किसी थर्ड-पार्टी विज्ञापन एनालिटिक्स या मार्केटिंग कुकीज़ का उपयोग नहीं करती। इसमें दैनिक एग्रीगेट विज़िट काउंट के लिए ब्राउज़र localStorage (sb_unique_YYYY-MM-DD) और Google साइन-इन के समय मानक Firebase Authentication सेशन स्टोरेज का उपयोग होता है।"
     }
   }
 };

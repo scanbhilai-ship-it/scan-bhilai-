@@ -636,8 +636,8 @@ const Home: React.FC = () => {
 
                         <div className="absolute top-4 left-4 flex flex-col gap-2">
                           {bus.isDemo ? (
-                            <div className="bg-amber-500 text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-widest">
-                              DEMO
+                            <div className="bg-amber-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-wider">
+                              {language === 'hi' ? 'DEMO – सैंपल प्रोफाइल' : 'DEMO – SAMPLE PROFILE'}
                             </div>
                           ) : (
                             bus.isVerified && (
@@ -700,11 +700,18 @@ const Home: React.FC = () => {
                             {bus.address}
                           </p>
                         )}
-                        <p className="text-sm text-slate-500 font-medium line-clamp-2 mb-6">
+                        <p className="text-sm text-slate-500 font-medium line-clamp-2 mb-3">
                           {language === 'hi'
                             ? bus.descriptionHi || bus.description
                             : bus.description}
                         </p>
+                        {bus.isDemo && (
+                          <p className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mb-4">
+                            {language === 'hi'
+                              ? 'यह एक सैंपल प्रोफाइल है, असली रजिस्टर्ड बिजनेस नहीं।'
+                              : 'This is a sample profile, not a real registered business.'}
+                          </p>
+                        )}
 
                         <div className="mt-auto flex items-center gap-3 pt-4 border-t border-slate-50">
                           <a
@@ -779,6 +786,11 @@ const Home: React.FC = () => {
                     referrerPolicy="no-referrer"
                   />
                   <div className="min-w-0">
+                    {bus.isDemo && (
+                      <span className="inline-block bg-amber-500 text-white text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider mb-1">
+                        {language === 'hi' ? 'DEMO – सैंपल प्रोफाइल' : 'DEMO – SAMPLE PROFILE'}
+                      </span>
+                    )}
                     <p className="font-black text-sm text-brand-navy truncate uppercase">
                       {bus.name}
                     </p>
@@ -786,6 +798,13 @@ const Home: React.FC = () => {
                       {t.categories[bus.category as keyof typeof t.categories] ||
                         bus.category}
                     </p>
+                    {bus.isDemo && (
+                      <p className="text-[9px] font-semibold text-amber-700 truncate mt-0.5">
+                        {language === 'hi'
+                          ? 'सैंपल प्रोफाइल — असली बिजनेस नहीं'
+                          : 'Sample profile, not a real business'}
+                      </p>
+                    )}
                   </div>
                 </Link>
               ))}
@@ -819,10 +838,17 @@ const Home: React.FC = () => {
                   href="#master-qr-profiles"
                   className="text-brand-navy font-black text-[10px] uppercase tracking-widest hover:underline px-2"
                 >
-                  {liveBusinesses.length}{' '}
-                  {language === 'hi'
-                    ? 'बिजनेस प्रोफाइल जुड़े हैं →'
-                    : 'Connected QR Profiles →'}
+                  {realBusinessCount === 0
+                    ? language === 'hi'
+                      ? `${liveBusinesses.length} डेमो QR प्रोफाइल →`
+                      : `${liveBusinesses.length} Demo QR Profiles →`
+                    : liveBusinesses.some((b) => b.isDemo)
+                      ? language === 'hi'
+                        ? `${realBusinessCount} रियल + ${liveBusinesses.filter((b) => b.isDemo).length} डेमो QR प्रोफाइल →`
+                        : `${realBusinessCount} Real + ${liveBusinesses.filter((b) => b.isDemo).length} Demo QR Profiles →`
+                      : language === 'hi'
+                        ? `${realBusinessCount} रियल लाइव QR प्रोफाइल →`
+                        : `${realBusinessCount} Real Live QR Profiles →`}
                 </a>
               </div>
             </div>
