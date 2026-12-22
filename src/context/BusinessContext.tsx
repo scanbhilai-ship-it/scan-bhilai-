@@ -42,6 +42,8 @@ import {
   NetworkSettings,
   PaymentStatus,
   PLAN_CYCLE_PRICES,
+  DEFAULT_UPI_ID,
+  DEFAULT_UPI_PAYEE_NAME,
   getCycleFromAmount,
 } from '../types';
 import { mockBusinesses } from '../data';
@@ -184,14 +186,20 @@ export function sanitizeBusinessInput(
     descriptionHi: (raw.descriptionHi || raw.description || '')
       .trim()
       .slice(0, 1500),
-    offerTitle: (raw.offerTitle || 'Smart QR Discount').trim().slice(0, 120),
-    offerBadge: (raw.offerBadge || '-10%').trim().slice(0, 40),
-    image: (
-      raw.image ||
-      'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=800&q=80'
-    )
-      .trim()
-      .slice(0, 1000),
+    offerTitle: (raw.offerTitle || '').trim().slice(0, 120),
+    offerBadge: (raw.offerBadge || '').trim().slice(0, 40),
+    image: (() => {
+      const candidate = (
+        raw.image ||
+        'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=800&q=80'
+      ).trim();
+      if (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(candidate)) {
+        return candidate.length <= 200000
+          ? candidate
+          : 'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=800&q=80';
+      }
+      return candidate.slice(0, 1000);
+    })(),
     rating: safeRating,
     reviews: safeReviews,
     isVerified: Boolean(raw.isVerified),
@@ -217,6 +225,16 @@ export function sanitizeBusinessInput(
     isDemo: Boolean(raw.isDemo),
     isSuspended: Boolean(raw.isSuspended),
     trustedOffers: Boolean(raw.trustedOffers),
+    verifiedBadgeRequested: Boolean(raw.verifiedBadgeRequested),
+    verificationDocNumber: (raw.verificationDocNumber || '').trim().slice(0, 80),
+    verificationDocImage: (() => {
+      const candidate = (raw.verificationDocImage || '').trim();
+      if (!candidate) return '';
+      if (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(candidate)) {
+        return candidate.length <= 200000 ? candidate : '';
+      }
+      return candidate.slice(0, 1000);
+    })(),
   };
 }
 
@@ -254,6 +272,9 @@ export interface CreateBusinessInput {
   isDemo?: boolean;
   isSuspended?: boolean;
   trustedOffers?: boolean;
+  verifiedBadgeRequested?: boolean;
+  verificationDocNumber?: string;
+  verificationDocImage?: string;
 }
 
 interface BusinessContextValue {
@@ -298,7 +319,8 @@ export const DEFAULT_MASTER_SETTINGS: NetworkSettings = {
     'This single permanent QR code gives customers access to the entire Bhilai-Durg business network. All paid business additions, edits, and removals reflect automatically without changing this QR.',
   masterSubtitleHi:
     'यह एक परमानेंट मास्टर क्यूआर कोड ग्राहकों को पूरे भिलाई-दुर्ग बिजनेस नेटवर्क से जोड़ता है। किसी भी बिजनेस को जोड़ने, अपडेट करने या हटाने पर यह क्यूआर बदले बिना तुरंत अपडेट हो जाता है।',
-  upiId: '7047100343@ybl',
+  upiId: DEFAULT_UPI_ID,
+  upiPayeeName: DEFAULT_UPI_PAYEE_NAME,
   paymentPhone: '7047100343',
   announcement: '',
   announcementHi: '',
@@ -522,7 +544,8 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         masterTitleHi: masterSettings.masterTitleHi,
         masterSubtitle: masterSettings.masterSubtitle,
         masterSubtitleHi: masterSettings.masterSubtitleHi,
-        upiId: masterSettings.upiId,
+        upiId: masterSettings.upiId || DEFAULT_UPI_ID,
+        upiPayeeName: masterSettings.upiPayeeName || DEFAULT_UPI_PAYEE_NAME,
         paymentPhone: masterSettings.paymentPhone,
         announcement: (masterSettings.announcement || '').slice(0, 300),
         announcementHi: (masterSettings.announcementHi || '').slice(0, 300),
@@ -775,7 +798,8 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         masterTitleHi: masterSettings.masterTitleHi,
         masterSubtitle: masterSettings.masterSubtitle,
         masterSubtitleHi: masterSettings.masterSubtitleHi,
-        upiId: masterSettings.upiId,
+        upiId: masterSettings.upiId || DEFAULT_UPI_ID,
+        upiPayeeName: masterSettings.upiPayeeName || DEFAULT_UPI_PAYEE_NAME,
         paymentPhone: masterSettings.paymentPhone,
         announcement: (masterSettings.announcement || '').slice(0, 300),
         announcementHi: (masterSettings.announcementHi || '').slice(0, 300),
@@ -811,7 +835,10 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         masterSubtitleHi: (
           settings.masterSubtitleHi ?? masterSettings.masterSubtitleHi
         ).slice(0, 300),
-        upiId: (settings.upiId ?? masterSettings.upiId).slice(0, 120),
+        upiId: (settings.upiId ?? masterSettings.upiId ?? DEFAULT_UPI_ID).slice(0, 120),
+        upiPayeeName: (
+          settings.upiPayeeName ?? masterSettings.upiPayeeName ?? DEFAULT_UPI_PAYEE_NAME
+        ).slice(0, 120),
         paymentPhone: (
           settings.paymentPhone ?? masterSettings.paymentPhone
         ).slice(0, 20),

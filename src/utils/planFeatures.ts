@@ -33,7 +33,7 @@ export const PLAN_CAPABILITIES: Record<BusinessPlan, PlanCapabilities> = {
     map: true,
     categoryListing: false,
     featured: false,
-    video: false,
+    video: true,
     social: false,
     banner: false,
     rank: 1,
@@ -130,7 +130,7 @@ export function safeExternalUrl(url?: string): string | null {
   return null;
 }
 
-export function getYouTubeEmbedUrl(url?: string): string | null {
+export function extractYouTubeVideoId(url?: string): string | null {
   const safe = safeExternalUrl(url);
   if (!safe) return null;
   try {
@@ -138,23 +138,30 @@ export function getYouTubeEmbedUrl(url?: string): string | null {
     const host = parsed.hostname.toLowerCase();
     let videoId = '';
     if (host.includes('youtu.be')) {
-      videoId = parsed.pathname.replace('/', '').split('/')[0];
+      videoId = parsed.pathname.replace(/^\/+/, '').split('/')[0] || '';
     } else if (host.includes('youtube.com')) {
       if (parsed.pathname.startsWith('/shorts/')) {
         videoId = parsed.pathname.split('/shorts/')[1]?.split('/')[0] || '';
       } else if (parsed.pathname.startsWith('/embed/')) {
         videoId = parsed.pathname.split('/embed/')[1]?.split('/')[0] || '';
+      } else if (parsed.pathname.startsWith('/live/')) {
+        videoId = parsed.pathname.split('/live/')[1]?.split('/')[0] || '';
       } else {
         videoId = parsed.searchParams.get('v') || '';
       }
     }
     if (videoId && /^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
-      return `https://www.youtube-nocookie.com/embed/${videoId}`;
+      return videoId;
     }
   } catch {
     return null;
   }
   return null;
+}
+
+export function getYouTubeEmbedUrl(url?: string): string | null {
+  const videoId = extractYouTubeVideoId(url);
+  return videoId ? `https://www.youtube-nocookie.com/embed/${videoId}` : null;
 }
 
 export function parseGalleryTextarea(text: string, maxExtra: number): string[] {

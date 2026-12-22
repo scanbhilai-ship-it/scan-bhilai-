@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import Footer from '../components/Footer';
 import { useLanguage } from '../context/LanguageContext';
@@ -13,6 +13,9 @@ import {
   PLAN_CYCLE_PRICES,
   PLAN_CYCLE_MRP,
   PLAN_CYCLE_MONTHLY,
+  VERIFIED_BADGE_ADDON_PRICE,
+  DEFAULT_UPI_ID,
+  DEFAULT_UPI_PAYEE_NAME,
   getCycleLabel,
   getCycleShortLabel,
 } from '../types';
@@ -20,7 +23,21 @@ import { getPublicSiteOrigin } from '../utils/siteUrl';
 import {
   getPlanCapabilities,
   parseGalleryTextarea,
+  extractYouTubeVideoId,
+  getYouTubeEmbedUrl,
 } from '../utils/planFeatures';
+import {
+  compressCoverImageToDataUrl,
+  compressSquareImageToDataUrl,
+} from '../utils/coverImageUpload';
+import {
+  buildGoogleMapsLink,
+  parseCoordsFromMapsUrl,
+  requestCurrentGpsPosition,
+  reverseGeocodeOsm,
+} from '../utils/locationHelpers';
+import MapLocationPickerModal from '../components/MapLocationPickerModal';
+import UpiPaymentModal from '../components/UpiPaymentModal';
 import {
   Building2,
   Phone,
@@ -40,6 +57,16 @@ import {
   MessageCircle,
   Lock,
   ChevronDown,
+  Camera,
+  Upload,
+  X,
+  Loader2,
+  LocateFixed,
+  Map as MapIcon,
+  ExternalLink,
+  Video,
+  Share2,
+  BadgeCheck,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -59,6 +86,7 @@ const RegisterBusiness: React.FC = () => {
 
   const initialPlanParam = searchParams.get('plan');
   const initialCycleParam = searchParams.get('cycle');
+  const initialBadgeParam = searchParams.get('badge') === '1';
   const defaultPlan: BusinessPlan =
     initialPlanParam === 'vip' ||
     initialPlanParam === 'premium' ||
@@ -73,9 +101,18 @@ const RegisterBusiness: React.FC = () => {
 
   const [selectedPlan, setSelectedPlan] = useState<BusinessPlan>(defaultPlan);
   const [selectedCycle, setSelectedCycle] = useState<BillingCycle>(defaultCycle);
+  const [verifiedBadgeRequested, setVerifiedBadgeRequested] = useState<boolean>(initialBadgeParam);
+  const [verificationDocNumber, setVerificationDocNumber] = useState('');
+  const [verificationDocImage, setVerificationDocImage] = useState('');
+  const [verifUploading, setVerifUploading] = useState(false);
+  const [verifError, setVerifError] = useState('');
+  const [verifInfo, setVerifInfo] = useState('');
+  const verifCamRef = useRef<HTMLInputElement | null>(null);
+  const verifGalRef = useRef<HTMLInputElement | null>(null);
   const [createdBusiness, setCreatedBusiness] = useState<Business | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [showUpiModal, setShowUpiModal] = useState(false);
 
   useEffect(() => {
     if (
@@ -93,7 +130,10 @@ const RegisterBusiness: React.FC = () => {
     ) {
       setSelectedCycle(initialCycleParam);
     }
-  }, [initialPlanParam, initialCycleParam]);
+    if (initialBadgeParam) {
+      setVerifiedBadgeRequested(true);
+    }
+  }, [initialPlanParam, initialCycleParam, initialBadgeParam]);
 
   const [form, setForm] = useState({
     name: '',
@@ -106,8 +146,8 @@ const RegisterBusiness: React.FC = () => {
     location: '',
     description: '',
     descriptionHi: '',
-    offerTitle: 'Smart QR Discount',
-    offerBadge: '-10%',
+    offerTitle: '',
+    offerBadge: '',
     image:
       'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=800&q=80',
     paymentRef: '',
@@ -119,17 +159,101 @@ const RegisterBusiness: React.FC = () => {
   });
   const [galleryText, setGalleryText] = useState('');
   const [showExtras, setShowExtras] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const [uploadedInfo, setUploadedInfo] = useState<{ approxKb: number; width: number; height: number } | null>(null);
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [locationStatus, setLocationStatus] = useState('');
+  const [locationError, setLocationError] = useState('');
+  const [isMapPickerOpen, setIsMapPickerOpen] = useState(false);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const defaultCoverImage =
+    'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=800&q=80';
+  const isDataImage = form.image.startsWith('data:image/');
   const selectedCaps = getPlanCapabilities(selectedPlan);
+  const extractedVideoId = extractYouTubeVideoId(form.videoUrl);
+  const previewVideoEmbed = getYouTubeEmbedUrl(form.videoUrl);
+
+  // Free Trial 10 WhatsApp Share Unlock (stored in localStorage; paid plans exempt)
+  const FREE_TRIAL_SHARE_TARGET = 10;
+  const SHARE_STORAGE_KEY = 'sb_free_trial_wa_shares';
+  const [freeTrialShares, setFreeTrialShares] = useState<number>(() => {
+    if (typeof window === 'undefined') return 0;
+    try {
+      const saved = Number(window.localStorage.getItem(SHARE_STORAGE_KEY) || '0');
+      if (!Number.isFinite(saved)) return 0;
+      return Math.min(FREE_TRIAL_SHARE_TARGET, Math.max(0, Math.floor(saved)));
+    } catch {
+      return 0;
+    }
+  });
+  const isFreeTrialUnlocked =
+    selectedPlan !== 'free' || isAdmin || freeTrialShares >= FREE_TRIAL_SHARE_TARGET;
+  const shareText = encodeURIComponent(
+    'Scan Bhilai – Bhilai-Durg Smart QR Business Directory! Apna business add karein aur local offers dekhein: https://scan-bhilai.vercel.app/'
+  );
+  const whatsappShareUrl = `https://wa.me/?text=${shareText}`;
+
+  const handleFreeTrialShareClick = () => {
+    setFreeTrialShares((prev) => {
+      const next = Math.min(FREE_TRIAL_SHARE_TARGET, prev + 1);
+      try {
+        window.localStorage.setItem(SHARE_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage quota / privacy mode errors
+      }
+      return next;
+    });
+  };
 
   const planPrice =
     selectedPlan === 'free' ? 0 : PLAN_CYCLE_PRICES[selectedPlan][selectedCycle];
   const planMrp =
     selectedPlan === 'free' ? 0 : PLAN_CYCLE_MRP[selectedPlan][selectedCycle];
-  const upiUri = `upi://pay?pa=${encodeURIComponent(
-    masterSettings.upiId || '7047100343@ybl'
-  )}&pn=${encodeURIComponent('ScanBhilai Smart QR')}&am=${planPrice}&cu=INR&tn=${encodeURIComponent(
-    `SmartQR ${selectedPlan.toUpperCase()} ${selectedCycle.toUpperCase()} - ${form.name || 'Listing'}`
+  const badgeAddonPrice = verifiedBadgeRequested ? VERIFIED_BADGE_ADDON_PRICE : 0;
+  const totalPayable = planPrice + badgeAddonPrice;
+  const adminPhoneDigits = (masterSettings.paymentPhone || '7047100343').replace(/\D/g, '');
+  const checkoutWhatsappHref = `https://wa.me/91${adminPhoneDigits}?text=${encodeURIComponent(
+    `Hello Scan Bhilai Team! I want to activate my business via WhatsApp / UPI:\n` +
+      `Business: ${form.name.trim() || 'New Business'}\n` +
+      `Category: ${form.category}\n` +
+      `Phone: ${form.phone.trim() || '-'}\n` +
+      `Plan: ${selectedPlan.toUpperCase()} (${selectedPlan === 'free' ? '30-Day Free Trial - ₹0' : `${getCycleShortLabel(selectedCycle, 'en')} - ₹${planPrice.toLocaleString('en-IN')}`})\n` +
+      `Verified Badge Add-on: ${verifiedBadgeRequested ? `YES (+₹${VERIFIED_BADGE_ADDON_PRICE}/yr)` : 'No'}${
+        verifiedBadgeRequested && verificationDocNumber.trim()
+          ? `\nGST/Reg No: ${verificationDocNumber.trim()}`
+          : ''
+      }\n` +
+      `Exact Total Amount: ₹${totalPayable.toLocaleString('en-IN')}\n` +
+      `${form.paymentRef.trim() ? `UTR/Ref: ${form.paymentRef.trim()}\n` : ''}` +
+      `Please verify & activate my listing.`
   )}`;
+  const activeUpiId = masterSettings.upiId || DEFAULT_UPI_ID;
+  const activePayeeName = masterSettings.upiPayeeName || DEFAULT_UPI_PAYEE_NAME;
+  const upiUri = `upi://pay?pa=${encodeURIComponent(
+    activeUpiId
+  )}&pn=${encodeURIComponent(activePayeeName)}&am=${totalPayable}&cu=INR&tn=${encodeURIComponent(
+    `SmartQR ${selectedPlan.toUpperCase()} ${selectedCycle.toUpperCase()}${verifiedBadgeRequested ? '+VERIF' : ''} - ${form.name || 'Listing'}`
+  )}`;
+
+  const handleVerifDocUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setVerifError('');
+    setVerifInfo('');
+    setVerifUploading(true);
+    try {
+      const result = await compressSquareImageToDataUrl(file, 500, 0.72, language, false);
+      setVerificationDocImage(result.dataUrl);
+      setVerifInfo(`Ready • ${result.width}x${result.height}px (~${result.approxKb} KB)`);
+    } catch (err) {
+      setVerifError(err instanceof Error ? err.message : 'Could not process document photo.');
+    } finally {
+      setVerifUploading(false);
+    }
+  };
 
   const handleSignIn = async () => {
     setErrorMsg('');
@@ -140,9 +264,111 @@ const RegisterBusiness: React.FC = () => {
     }
   };
 
+  const handleCoverFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setUploadError('');
+    setUploadedInfo(null);
+    setUploadingImage(true);
+
+    try {
+      const result = await compressCoverImageToDataUrl(file, language);
+      setForm((prev) => ({ ...prev, image: result.dataUrl }));
+      setUploadedInfo({
+        approxKb: result.approxKb,
+        width: result.width,
+        height: result.height,
+      });
+    } catch (err) {
+      setUploadError(
+        err instanceof Error
+          ? err.message
+          : language === 'hi'
+            ? 'फोटो प्रोसेस नहीं हो पाई।'
+            : 'Could not process photo.'
+      );
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleClearUploadedCover = () => {
+    setUploadedInfo(null);
+    setUploadError('');
+    setForm((prev) => ({ ...prev, image: defaultCoverImage }));
+  };
+
+  const triggerCoverPicker = (source: 'camera' | 'gallery') => {
+    setUploadError('');
+    if (source === 'camera') {
+      cameraInputRef.current?.click();
+    } else {
+      galleryInputRef.current?.click();
+    }
+  };
+
+  const handleUseCurrentLocation = async () => {
+    setLocationError('');
+    setLocationStatus('');
+    setLocatingGps(true);
+    try {
+      const point = await requestCurrentGpsPosition();
+      const mapsUrl = buildGoogleMapsLink(point.lat, point.lng);
+      const resolvedAddress = await reverseGeocodeOsm(point.lat, point.lng);
+      setForm((prev) => ({
+        ...prev,
+        location: mapsUrl,
+        address: resolvedAddress || prev.address,
+      }));
+      setLocationStatus(
+        language === 'hi'
+          ? `लोकेशन मिल गई (${point.lat.toFixed(5)}, ${point.lng.toFixed(5)})`
+          : `Location captured (${point.lat.toFixed(5)}, ${point.lng.toFixed(5)})`
+      );
+    } catch (err) {
+      setLocationError(
+        err instanceof Error
+          ? err.message
+          : 'Could not detect your current GPS location.'
+      );
+    } finally {
+      setLocatingGps(false);
+    }
+  };
+
+  const handleMapLocationConfirm = (result: {
+    lat: number;
+    lng: number;
+    mapsUrl: string;
+    address: string;
+  }) => {
+    setLocationError('');
+    setForm((prev) => ({
+      ...prev,
+      location: result.mapsUrl,
+      address: result.address || prev.address,
+    }));
+    setLocationStatus(
+      language === 'hi'
+        ? `मैप से लोकेशन सेट हुई (${result.lat.toFixed(5)}, ${result.lng.toFixed(5)})`
+        : `Pin saved (${result.lat.toFixed(5)}, ${result.lng.toFixed(5)})`
+    );
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+
+    if (uploadingImage) {
+      setErrorMsg(
+        language === 'hi'
+          ? 'कृपया कवर फोटो अपलोड पूरी होने तक प्रतीक्षा करें।'
+          : 'Please wait for the cover photo upload to finish.'
+      );
+      return;
+    }
 
     if (!user) {
       await handleSignIn();
@@ -150,6 +376,14 @@ const RegisterBusiness: React.FC = () => {
     }
 
     const isFreePlan = selectedPlan === 'free';
+    if (isFreePlan && !isAdmin && freeTrialShares < FREE_TRIAL_SHARE_TARGET) {
+      setErrorMsg(
+        language === 'hi'
+          ? `Free Trial unlock karne ke liye Scan Bhilai ko kam se kam ${FREE_TRIAL_SHARE_TARGET} logon ya groups mein WhatsApp par share karein (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET}).`
+          : `Please share Scan Bhilai on WhatsApp with at least ${FREE_TRIAL_SHARE_TARGET} people or groups to unlock the Free Trial (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET}).`
+      );
+      return;
+    }
     if (!isAdmin && !isFreePlan && !form.paymentRef.trim()) {
       setErrorMsg(
         language === 'hi'
@@ -176,6 +410,9 @@ const RegisterBusiness: React.FC = () => {
           paymentStatus: isAdmin ? 'paid' : 'pending',
           isActive: isAdmin,
           isVerified: isAdmin,
+          verifiedBadgeRequested,
+          verificationDocNumber: verifiedBadgeRequested ? verificationDocNumber.trim() : '',
+          verificationDocImage: verifiedBadgeRequested ? verificationDocImage : '',
         },
         { asAdmin: isAdmin }
       );
@@ -194,10 +431,18 @@ const RegisterBusiness: React.FC = () => {
     const isFreeCreated = createdBusiness.plan === 'free';
     const createdCycleLabel = getCycleLabel(createdBusiness.billingCycle, language);
     const createdCycleEn = getCycleLabel(createdBusiness.billingCycle, 'en');
+    const createdBadgeAddon = createdBusiness.verifiedBadgeRequested
+      ? VERIFIED_BADGE_ADDON_PRICE
+      : 0;
+    const createdTotal = (createdBusiness.planAmount || 0) + createdBadgeAddon;
     const whatsappPaymentText = encodeURIComponent(
-      isFreeCreated
+      isFreeCreated && !createdBusiness.verifiedBadgeRequested
         ? `Hello Smart QR Team, I have submitted my business "${createdBusiness.name}" for the 30-Day FREE TRIAL plan. Permanent ID: ${createdBusiness.id}. Please activate my Free Trial QR!`
-        : `Hello Smart QR Team, I have submitted my business "${createdBusiness.name}" (${createdBusiness.plan.toUpperCase()} Plan - ₹${createdBusiness.planAmount} ${createdCycleEn}). Payment Ref/UTR: ${createdBusiness.paymentRef || 'Sending Screenshot'}. Permanent ID: ${createdBusiness.id}. Please verify & activate my QR!`
+        : `Hello Smart QR Team, I have submitted my business "${createdBusiness.name}" (${createdBusiness.plan.toUpperCase()} Plan - ₹${createdBusiness.planAmount} ${createdCycleEn})${
+            createdBusiness.verifiedBadgeRequested
+              ? ` + Verified & Trusted Badge Add-on (₹${VERIFIED_BADGE_ADDON_PRICE}/yr)`
+              : ''
+          }. Total Payable: ₹${createdTotal}. Payment Ref/UTR: ${createdBusiness.paymentRef || 'Sending Screenshot'}. Permanent ID: ${createdBusiness.id}. Please verify & activate my QR!`
     );
     const whatsappHref = `https://wa.me/91${(
       masterSettings.paymentPhone || '7047100343'
@@ -728,7 +973,7 @@ const RegisterBusiness: React.FC = () => {
               </div>
 
               <div className="grid sm:grid-cols-2 gap-6">
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">
                     {t.registration.mapsLabel}
                   </label>
@@ -739,41 +984,204 @@ const RegisterBusiness: React.FC = () => {
                     <input
                       type="url"
                       value={form.location}
-                      onChange={(e) =>
-                        setForm({ ...form, location: e.target.value })
-                      }
+                      onChange={(e) => {
+                        setForm({ ...form, location: e.target.value });
+                        setLocationStatus('');
+                        setLocationError('');
+                      }}
                       className="w-full pl-11 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-brand-green focus:bg-white font-bold text-slate-800"
                       placeholder="https://maps.google.com/..."
                     />
                   </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      disabled={locatingGps}
+                      onClick={handleUseCurrentLocation}
+                      className="flex items-center justify-center gap-1.5 px-3 py-3 bg-brand-navy text-white rounded-xl font-black text-[10px] uppercase tracking-wider hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-60"
+                    >
+                      {locatingGps ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin flex-shrink-0" />
+                      ) : (
+                        <LocateFixed className="h-3.5 w-3.5 flex-shrink-0" />
+                      )}
+                      <span>
+                        {locatingGps
+                          ? language === 'hi'
+                            ? 'खोज रहा है...'
+                            : 'Locating...'
+                          : language === 'hi'
+                            ? 'करंट लोकेशन'
+                            : 'Use Current Location'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLocationError('');
+                        setIsMapPickerOpen(true);
+                      }}
+                      className="flex items-center justify-center gap-1.5 px-3 py-3 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl font-black text-[10px] uppercase tracking-wider hover:bg-emerald-100 active:scale-[0.98] transition-all"
+                    >
+                      <MapIcon className="h-3.5 w-3.5 flex-shrink-0" />
+                      <span>
+                        {language === 'hi' ? 'मैप पर चुनें' : 'Pick on Map'}
+                      </span>
+                    </button>
+                  </div>
+
+                  {locationStatus && (
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                      <span className="inline-flex items-center gap-1.5 truncate">
+                        <CheckCircle2 className="h-3.5 w-3.5 flex-shrink-0 text-emerald-600" />
+                        <span className="truncate">{locationStatus}</span>
+                      </span>
+                      {form.location && (
+                        <a
+                          href={form.location}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-emerald-700 hover:underline flex-shrink-0"
+                        >
+                          Open <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  {locationError && (
+                    <p className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-snug">
+                      {locationError}
+                    </p>
+                  )}
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">
                     {language === 'hi'
-                      ? 'कवर फोटो लिंक (URL)'
-                      : 'Cover Image URL'}
+                      ? 'कवर फोटो (URL या फोन से अपलोड)'
+                      : 'Cover Image (URL or Upload)'}
                   </label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
                       <ImageIcon className="h-4 w-4" />
                     </div>
                     <input
-                      type="url"
-                      value={form.image}
-                      onChange={(e) =>
-                        setForm({ ...form, image: e.target.value })
-                      }
+                      type="text"
+                      inputMode="url"
+                      value={isDataImage ? '' : form.image}
+                      onChange={(e) => {
+                        setForm({ ...form, image: e.target.value });
+                        setUploadedInfo(null);
+                        setUploadError('');
+                      }}
                       className="w-full pl-11 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-brand-green focus:bg-white font-bold text-slate-800"
+                      placeholder={
+                        isDataImage
+                          ? language === 'hi'
+                            ? 'फोन की फोटो चुनी गई (URL बदलने के लिए हटाएं)'
+                            : 'Phone photo selected (click X to use URL)'
+                          : 'https://images.unsplash.com/...'
+                      }
                     />
                   </div>
+
+                  {/* Hidden native mobile camera & gallery inputs */}
+                  <input
+                    ref={cameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleCoverFileSelect}
+                    className="hidden"
+                    aria-label={language === 'hi' ? 'कैमरा से फोटो खींचें' : 'Take Photo'}
+                  />
+                  <input
+                    ref={galleryInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleCoverFileSelect}
+                    className="hidden"
+                    aria-label={language === 'hi' ? 'गैलरी से चुनें' : 'Choose from Gallery'}
+                  />
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      disabled={uploadingImage}
+                      onClick={() => triggerCoverPicker('camera')}
+                      className="flex items-center justify-center gap-2 px-3 py-3 bg-brand-navy text-white rounded-xl font-black text-[10px] uppercase tracking-wider hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-60"
+                    >
+                      <Camera className="h-3.5 w-3.5 flex-shrink-0" />
+                      <span>{language === 'hi' ? 'फोटो खींचें' : 'Take Photo'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={uploadingImage}
+                      onClick={() => triggerCoverPicker('gallery')}
+                      className="flex items-center justify-center gap-2 px-3 py-3 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl font-black text-[10px] uppercase tracking-wider hover:bg-emerald-100 active:scale-[0.98] transition-all disabled:opacity-60"
+                    >
+                      <Upload className="h-3.5 w-3.5 flex-shrink-0" />
+                      <span>{language === 'hi' ? 'गैलरी से चुनें' : 'Choose Gallery'}</span>
+                    </button>
+                  </div>
+
+                  {form.image && (
+                    <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 h-28">
+                      <img
+                        src={form.image}
+                        alt={language === 'hi' ? 'कवर फोटो प्रीव्यू' : 'Cover preview'}
+                        className="w-full h-full object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                      {uploadingImage && (
+                        <div className="absolute inset-0 bg-brand-navy/70 backdrop-blur-[2px] flex flex-col items-center justify-center gap-1.5 text-white">
+                          <Loader2 className="h-5 w-5 animate-spin" />
+                          <span className="text-[10px] font-black uppercase tracking-wider">
+                            {language === 'hi' ? 'फोटो छोटी हो रही है...' : 'Compressing photo...'}
+                          </span>
+                        </div>
+                      )}
+                      {isDataImage && !uploadingImage && (
+                        <span className="absolute bottom-2 left-2 px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[9px] font-black uppercase tracking-wider flex items-center gap-1 shadow">
+                          <CheckCircle2 className="h-3 w-3" />
+                          {uploadedInfo
+                            ? language === 'hi'
+                              ? `तैयार • ~${uploadedInfo.approxKb} KB`
+                              : `Ready • ~${uploadedInfo.approxKb} KB`
+                            : language === 'hi'
+                              ? 'फोटो तैयार'
+                              : 'Photo Ready'}
+                        </span>
+                      )}
+                      {isDataImage && !uploadingImage && (
+                        <button
+                          type="button"
+                          onClick={handleClearUploadedCover}
+                          className="absolute top-2 right-2 h-7 w-7 rounded-full bg-white/90 text-slate-700 flex items-center justify-center shadow hover:bg-white"
+                          aria-label={language === 'hi' ? 'फोटो हटाएं' : 'Remove uploaded photo'}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {uploadError && (
+                    <p className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-snug">
+                      {uploadError}
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-6">
                 <div className="space-y-2">
                   <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">
-                    {language === 'hi' ? 'स्पेशल ऑफर' : 'Special Offer Title'}
+                    {language === 'hi'
+                      ? 'स्पेशल ऑफर / कूपन (वैकल्पिक)'
+                      : 'Special Offer / Coupon (Optional)'}
                   </label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
@@ -785,14 +1193,17 @@ const RegisterBusiness: React.FC = () => {
                       onChange={(e) =>
                         setForm({ ...form, offerTitle: e.target.value })
                       }
-                      className="w-full pl-11 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-brand-green focus:bg-white font-bold text-slate-800"
+                      placeholder="e.g. Scan Bhilai dikhane par 10% chhoot ya Chai ke saath Samosa free"
+                      className="w-full pl-11 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-brand-green focus:bg-white font-bold text-slate-800 placeholder:text-slate-400 placeholder:font-medium text-sm"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
                   <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">
-                    {language === 'hi' ? 'डिस्काउंट बैज' : 'Offer Badge'}
+                    {language === 'hi'
+                      ? 'ऑफर बैज (वैकल्पिक)'
+                      : 'Offer Badge (Optional)'}
                   </label>
                   <input
                     type="text"
@@ -800,8 +1211,8 @@ const RegisterBusiness: React.FC = () => {
                     onChange={(e) =>
                       setForm({ ...form, offerBadge: e.target.value })
                     }
-                    className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-brand-green focus:bg-white font-bold text-slate-800"
-                    placeholder="-10%"
+                    className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-brand-green focus:bg-white font-bold text-slate-800 placeholder:text-slate-400 placeholder:font-medium text-sm"
+                    placeholder="e.g. 10% OFF / FREE"
                   />
                 </div>
               </div>
@@ -841,7 +1252,89 @@ const RegisterBusiness: React.FC = () => {
                 />
               </div>
 
-              {/* Optional Collapsible Media / Video / Social Section */}
+              {/* Promotional Video (YouTube Link) — Starter, Premium & VIP only */}
+              {selectedCaps.video ? (
+                <div className="space-y-2.5 p-5 rounded-2xl border border-slate-200 bg-slate-50/70">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[10px] font-black uppercase text-slate-500 tracking-widest flex items-center gap-1.5">
+                      <Video className="h-3.5 w-3.5 text-rose-500" />
+                      {language === 'hi'
+                        ? 'प्रमोशनल वीडियो (YouTube URL — वैकल्पिक)'
+                        : 'Promotional Video (YouTube URL — Optional)'}
+                    </label>
+                    <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      {selectedPlan.toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      inputMode="url"
+                      value={form.videoUrl}
+                      onChange={(e) =>
+                        setForm({ ...form, videoUrl: e.target.value })
+                      }
+                      placeholder="https://youtube.com/watch?v=... | youtu.be/... | /shorts/..."
+                      className="w-full pl-4 pr-10 py-3.5 bg-white border border-slate-200 rounded-2xl focus:outline-none focus:border-brand-green font-bold text-sm text-slate-800"
+                    />
+                    {form.videoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setForm({ ...form, videoUrl: '' })}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center"
+                        aria-label="Clear video URL"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  {form.videoUrl.trim() && (
+                    extractedVideoId && previewVideoEmbed ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                          <span className="inline-flex items-center gap-1.5">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                            {language === 'hi'
+                              ? 'YouTube वीडियो लिंक तैयार'
+                              : 'Valid YouTube link detected'}
+                          </span>
+                          <span className="font-mono text-[10px] text-emerald-700">
+                            ID: {extractedVideoId}
+                          </span>
+                        </div>
+                        <div className="aspect-video w-full rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 shadow-inner">
+                          <iframe
+                            src={previewVideoEmbed}
+                            title="YouTube video preview"
+                            className="w-full h-full"
+                            loading="lazy"
+                            referrerPolicy="strict-origin-when-cross-origin"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                        {language === 'hi'
+                          ? 'कृपया सही YouTube लिंक पेस्ट करें (watch?v=, youtu.be/, या /shorts/)'
+                          : 'Please enter a valid YouTube link (watch?v=, youtu.be/, or /shorts/).'}
+                      </p>
+                    )
+                  )}
+                </div>
+              ) : (
+                <div className="p-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 flex items-center gap-2.5 text-xs font-bold text-slate-500">
+                  <Lock className="h-4 w-4 text-slate-400 flex-shrink-0" />
+                  <span>
+                    {language === 'hi'
+                      ? 'प्रमोशनल YouTube वीडियो सुविधा Starter, Premium और VIP प्लान में उपलब्ध है (Free Trial में लॉक है)।'
+                      : 'Promotional YouTube Video is locked on Free Trial — available on Starter, Premium, and VIP plans.'}
+                  </span>
+                </div>
+              )}
+
+              {/* Optional Collapsible Media / Social Section */}
               {selectedPlan !== 'free' && (
                 <div className="border border-slate-200 rounded-2xl overflow-hidden bg-slate-50/70">
                   <button
@@ -852,8 +1345,8 @@ const RegisterBusiness: React.FC = () => {
                     <div>
                       <p className="text-xs font-black text-brand-navy uppercase tracking-wider">
                         {language === 'hi'
-                          ? 'अतिरिक्त फोटो, वीडियो और सोशल लिंक (वैकल्पिक)'
-                          : 'More Photos, Video & Social Links (Optional)'}
+                          ? 'अतिरिक्त फोटो और सोशल लिंक (वैकल्पिक)'
+                          : 'More Photos & Social Links (Optional)'}
                       </p>
                       <p className="text-[10px] font-bold text-slate-400 mt-0.5">
                         {language === 'hi'
@@ -883,23 +1376,6 @@ const RegisterBusiness: React.FC = () => {
                             onChange={(e) => setGalleryText(e.target.value)}
                             placeholder="https://images.unsplash.com/..."
                             className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
-                          />
-                        </div>
-                      )}
-
-                      {selectedCaps.video && (
-                        <div>
-                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-                            YouTube Video URL
-                          </label>
-                          <input
-                            type="url"
-                            value={form.videoUrl}
-                            onChange={(e) =>
-                              setForm({ ...form, videoUrl: e.target.value })
-                            }
-                            placeholder="https://youtu.be/..."
-                            className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
                           />
                         </div>
                       )}
@@ -972,9 +1448,127 @@ const RegisterBusiness: React.FC = () => {
                 </div>
               )}
 
+              {/* Optional Verified & Trusted Badge Add-on (₹499/Year) */}
+              <div className="bg-emerald-50/80 border-2 border-emerald-200 rounded-3xl p-5 sm:p-6 space-y-4">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={verifiedBadgeRequested}
+                    onChange={(e) => setVerifiedBadgeRequested(e.target.checked)}
+                    className="mt-0.5 h-5 w-5 rounded border-emerald-400 text-brand-green focus:ring-brand-green flex-shrink-0"
+                  />
+                  <div className="flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-black text-brand-navy text-sm flex items-center gap-1.5">
+                        <BadgeCheck className="h-4 w-4 text-emerald-600 flex-shrink-0" />
+                        Add Verified &amp; Trusted Badge (₹{VERIFIED_BADGE_ADDON_PRICE}/year - Physical/Document Verification)
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-800 text-[10px] font-black uppercase">
+                        +₹{VERIFIED_BADGE_ADDON_PRICE}/yr
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-medium text-slate-600 mt-1">
+                      Optional add-on. Submit your GST/Registration number or upload a Shop/GST photo (compressed free in-browser). Admin reviews &amp; enables the green Verified Tick in 1 click.
+                    </p>
+                  </div>
+                </label>
+
+                {verifiedBadgeRequested && (
+                  <div className="bg-white rounded-2xl p-4 border border-emerald-200 space-y-3">
+                    <div>
+                      <label className="text-[10px] font-black uppercase text-slate-500 tracking-widest">
+                        GST / Shop Registration Number (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={verificationDocNumber}
+                        onChange={(e) => setVerificationDocNumber(e.target.value)}
+                        placeholder="e.g. 22AAAAA0000A1Z5 or Gumasta / Udyam No."
+                        className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm text-slate-800 focus:outline-none focus:border-brand-green"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-black uppercase text-slate-500 tracking-widest">
+                        Shop / GST Document Photo (Optional • Zero Storage Cost)
+                      </label>
+                      <input
+                        ref={verifCamRef}
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={handleVerifDocUpload}
+                        className="hidden"
+                      />
+                      <input
+                        ref={verifGalRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleVerifDocUpload}
+                        className="hidden"
+                      />
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          disabled={verifUploading}
+                          onClick={() => verifCamRef.current?.click()}
+                          className="py-2.5 px-3 bg-brand-navy text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5"
+                        >
+                          <Camera className="h-3.5 w-3.5" /> Take Photo
+                        </button>
+                        <button
+                          type="button"
+                          disabled={verifUploading}
+                          onClick={() => verifGalRef.current?.click()}
+                          className="py-2.5 px-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5"
+                        >
+                          <Upload className="h-3.5 w-3.5" /> Upload Proof
+                        </button>
+                      </div>
+                      {verifUploading && (
+                        <p className="text-xs font-bold text-emerald-700 flex items-center gap-1.5">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Compressing proof image...
+                        </p>
+                      )}
+                      {verificationDocImage && !verifUploading && (
+                        <div className="flex items-center gap-3 bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-200">
+                          <img
+                            src={verificationDocImage}
+                            alt="Verification proof preview"
+                            className="w-14 h-14 rounded-lg object-cover border border-emerald-300"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-black text-emerald-800 truncate">
+                              {verifInfo || 'Proof photo ready'}
+                            </p>
+                            <p className="text-[10px] font-bold text-slate-500">
+                              Visible to Admin for 1-click verification review.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVerificationDocImage('');
+                              setVerifInfo('');
+                            }}
+                            className="p-1.5 rounded-full bg-white text-slate-600 border border-slate-200"
+                            aria-label="Remove proof photo"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                      {verifError && (
+                        <p className="text-[11px] font-bold text-rose-700">{verifError}</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Step 2: Free Trial Info OR Paid UPI QR Section */}
               {selectedPlan === 'free' ? (
-                <div className="bg-gradient-to-br from-sky-600 to-brand-navy text-white rounded-3xl p-6 md:p-8 space-y-3">
+                <div className="bg-gradient-to-br from-sky-600 to-brand-navy text-white rounded-3xl p-6 md:p-8 space-y-4">
                   <span className="inline-flex items-center gap-1.5 bg-white/15 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest">
                     <Sparkles className="h-3.5 w-3.5 text-brand-gold" />
                     {language === 'hi'
@@ -991,6 +1585,72 @@ const RegisterBusiness: React.FC = () => {
                       ? 'अभी आपको कोई UPI पेमेंट या UTR डालने की ज़रूरत नहीं है। एडमिन अप्रूव होते ही आपका परमानेंट QR चालू हो जाएगा। 30 दिन बाद आप अपनी सुविधा से 3 महीने (10% छूट), 6 महीने (15% छूट) या 1 साल (25% छूट) में अपग्रेड कर सकते हैं।'
                       : 'No UPI payment or UTR is needed today. Your permanent QR activates after quick Admin verification. After 30 days, upgrade to 3 Months (10% off), 6 Months (15% off), or 1 Year (25% off) without changing your QR.'}
                   </p>
+
+                  {/* 10 WhatsApp Share Unlock Progress System */}
+                  <div className="bg-white/10 border border-white/20 rounded-2xl p-4 sm:p-5 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-xs sm:text-sm font-bold text-white leading-snug">
+                        {freeTrialShares >= FREE_TRIAL_SHARE_TARGET
+                          ? language === 'hi'
+                            ? `बधाई हो! आपका 30-Day Free Trial अनलॉक हो गया (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET})`
+                            : `Unlocked! Your 30-Day Free Trial is ready to submit (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET})`
+                          : `Free Trial unlock karne ke liye Scan Bhilai ko kam se kam ${FREE_TRIAL_SHARE_TARGET} logon ya groups mein WhatsApp par share karein (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET})`}
+                      </p>
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-black whitespace-nowrap ${
+                          freeTrialShares >= FREE_TRIAL_SHARE_TARGET
+                            ? 'bg-emerald-500 text-white'
+                            : 'bg-white/20 text-white'
+                        }`}
+                      >
+                        {freeTrialShares}/{FREE_TRIAL_SHARE_TARGET}
+                      </span>
+                    </div>
+
+                    <div className="w-full h-3 bg-white/20 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full bg-gradient-to-r from-emerald-400 to-green-500 rounded-full transition-all duration-300 ${
+                          [
+                            'w-0',
+                            'w-[10%]',
+                            'w-[20%]',
+                            'w-[30%]',
+                            'w-[40%]',
+                            'w-[50%]',
+                            'w-[60%]',
+                            'w-[70%]',
+                            'w-[80%]',
+                            'w-[90%]',
+                            'w-full',
+                          ][freeTrialShares] || 'w-0'
+                        }`}
+                      />
+                    </div>
+
+                    <a
+                      href={whatsappShareUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={handleFreeTrialShareClick}
+                      className="w-full py-3.5 px-4 bg-green-500 hover:bg-green-600 active:scale-[0.98] text-white rounded-xl font-black uppercase tracking-wider text-xs shadow-lg flex items-center justify-center gap-2 transition-all"
+                    >
+                      <Share2 className="h-4 w-4" />
+                      {freeTrialShares >= FREE_TRIAL_SHARE_TARGET
+                        ? language === 'hi'
+                          ? 'WhatsApp पर और शेयर करें (10/10 पूरा)'
+                          : 'Share Again on WhatsApp (10/10 Completed)'
+                        : `Share on WhatsApp (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET})`}
+                    </a>
+
+                    {freeTrialShares >= FREE_TRIAL_SHARE_TARGET && (
+                      <p className="text-[11px] font-bold text-emerald-200 flex items-center gap-1.5">
+                        <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
+                        {language === 'hi'
+                          ? 'अब आप नीचे "Submit Free Trial Listing" बटन दबाकर फॉर्म सबमिट कर सकते हैं।'
+                          : 'You can now click "Submit Free Trial Listing" below.'}
+                      </p>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <div className="bg-slate-900 text-white rounded-3xl p-6 md:p-8 space-y-5">
@@ -1038,10 +1698,12 @@ const RegisterBusiness: React.FC = () => {
                           : `Scan UPI QR or Pay ₹${planPrice.toLocaleString('en-IN')} to activate:`}
                       </p>
                       <p className="font-bold">
+                        Payee Name:{' '}
+                        <span className="text-emerald-300">{activePayeeName}</span>
+                      </p>
+                      <p className="font-bold">
                         UPI ID:{' '}
-                        <span className="text-emerald-300">
-                          {masterSettings.upiId || '7047100343@ybl'}
-                        </span>
+                        <span className="text-emerald-300">{activeUpiId}</span>
                       </p>
                       <p className="font-bold">
                         PhonePe / GPay / WhatsApp:{' '}
@@ -1049,6 +1711,13 @@ const RegisterBusiness: React.FC = () => {
                           +91 {masterSettings.paymentPhone || '7047100343'}
                         </span>
                       </p>
+                      <a
+                        href={upiUri}
+                        className="inline-flex items-center justify-center gap-2 mt-1 px-4 py-2.5 bg-brand-green hover:bg-emerald-600 text-white rounded-xl font-black text-[11px] uppercase tracking-wider shadow transition-all"
+                      >
+                        <QrCode className="h-4 w-4" />
+                        Pay via UPI App (GPay / PhonePe / Paytm)
+                      </a>
                       <p className="text-[11px] text-white/60 leading-relaxed">
                         {language === 'hi'
                           ? 'पेमेंट करने के बाद नीचे Transaction ID / UTR नंबर डालें। एडमिन पेमेंट कन्फर्म करते ही आपका परमानेंट QR लाइव हो जाएगा।'
@@ -1081,12 +1750,36 @@ const RegisterBusiness: React.FC = () => {
                 </div>
               )}
 
+              {(selectedPlan !== 'free' || verifiedBadgeRequested) && (
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowUpiModal(true)}
+                    className="w-full py-4 px-5 bg-brand-navy hover:bg-slate-800 active:scale-[0.99] text-white rounded-2xl font-black uppercase tracking-wider text-xs md:text-sm shadow-lg flex items-center justify-center gap-2 transition-all"
+                  >
+                    <QrCode className="h-5 w-5" />
+                    <span>Pay via UPI (Dynamic QR) • ₹{totalPayable.toLocaleString('en-IN')}</span>
+                  </button>
+                  <a
+                    href={checkoutWhatsappHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-4 px-5 bg-green-600 hover:bg-green-700 active:scale-[0.99] text-white rounded-2xl font-black uppercase tracking-wider text-xs md:text-sm shadow-lg flex items-center justify-center gap-2 transition-all"
+                  >
+                    <MessageCircle className="h-5 w-5" />
+                    <span>Activate via WhatsApp / UPI</span>
+                  </a>
+                </div>
+              )}
+
               <button
                 type="submit"
-                disabled={submitting}
-                className={`w-full py-5 text-white rounded-2xl font-black uppercase tracking-[0.2em] text-xs md:text-sm shadow-xl hover:scale-[1.01] active:scale-95 transition-all flex items-center justify-center gap-3 italic disabled:opacity-60 ${
+                disabled={submitting || uploadingImage || verifUploading || !isFreeTrialUnlocked}
+                className={`w-full py-5 text-white rounded-2xl font-black uppercase tracking-[0.2em] text-xs md:text-sm shadow-xl hover:scale-[1.01] active:scale-95 transition-all flex items-center justify-center gap-3 italic disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100 ${
                   selectedPlan === 'free'
-                    ? 'bg-sky-600 shadow-sky-900/20'
+                    ? isFreeTrialUnlocked
+                      ? 'bg-sky-600 shadow-sky-900/20'
+                      : 'bg-slate-400 shadow-none'
                     : 'bg-brand-green shadow-emerald-900/20'
                 }`}
               >
@@ -1094,17 +1787,19 @@ const RegisterBusiness: React.FC = () => {
                   ? language === 'hi'
                     ? 'सेव हो रहा है...'
                     : 'Submitting...'
-                  : user
-                    ? selectedPlan === 'free'
-                      ? language === 'hi'
-                        ? '30 दिन फ्री ट्रायल शुरू करें (₹0)'
-                        : 'Start 30-Day Free Trial (₹0)'
+                  : selectedPlan === 'free' && !isFreeTrialUnlocked
+                    ? `Unlock Free Trial (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET} WhatsApp Shares)`
+                    : user
+                      ? selectedPlan === 'free'
+                        ? verifiedBadgeRequested
+                          ? `Submit Free Trial + Verified Badge (₹${totalPayable.toLocaleString('en-IN')})`
+                          : 'Submit Free Trial Listing'
+                        : language === 'hi'
+                          ? `₹${totalPayable.toLocaleString('en-IN')} (${getCycleShortLabel(selectedCycle, 'hi')}) के साथ सबमिट करें`
+                          : `Submit Paid Listing (₹${totalPayable.toLocaleString('en-IN')} • ${getCycleShortLabel(selectedCycle, 'en')})`
                       : language === 'hi'
-                        ? `₹${planPrice.toLocaleString('en-IN')} (${getCycleShortLabel(selectedCycle, 'hi')}) के साथ सबमिट करें`
-                        : `Submit Paid Listing (₹${planPrice.toLocaleString('en-IN')} • ${getCycleShortLabel(selectedCycle, 'en')})`
-                    : language === 'hi'
-                      ? 'Google से लॉगिन करके सबमिट करें'
-                      : 'Sign In & Continue'}{' '}
+                        ? 'Google से लॉगिन करके सबमिट करें'
+                        : 'Sign In & Continue'}{' '}
                 <ArrowRight className="h-5 w-5" />
               </button>
             </form>
@@ -1122,6 +1817,33 @@ const RegisterBusiness: React.FC = () => {
           </div>
         </div>
       </main>
+
+      <MapLocationPickerModal
+        isOpen={isMapPickerOpen}
+        initialCoords={parseCoordsFromMapsUrl(form.location)}
+        language={language}
+        onClose={() => setIsMapPickerOpen(false)}
+        onConfirm={handleMapLocationConfirm}
+      />
+
+      <UpiPaymentModal
+        isOpen={showUpiModal}
+        onClose={() => setShowUpiModal(false)}
+        title={`${selectedPlan === 'free' ? 'Free Trial' : `${selectedPlan.toUpperCase()} (${getCycleShortLabel(selectedCycle, 'en')})`}${
+          verifiedBadgeRequested ? ' + Verified Badge' : ''
+        }`}
+        amount={totalPayable}
+        note={`ScanBhilai ${selectedPlan.toUpperCase()} ${selectedCycle.toUpperCase()}${verifiedBadgeRequested ? '+VERIF' : ''}`}
+        upiId={activeUpiId}
+        payeeName={activePayeeName}
+        adminPhone={masterSettings.paymentPhone || '7047100343'}
+        businessName={form.name.trim() || undefined}
+        initialUtr={form.paymentRef}
+        onUtrConfirm={(utr) => {
+          setForm((prev) => ({ ...prev, paymentRef: utr }));
+          setShowUpiModal(false);
+        }}
+      />
 
       <Footer />
     </motion.div>

@@ -36,6 +36,8 @@ import {
   Clock,
   AlertTriangle,
   Crown,
+  Inbox,
+  Trophy,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -49,6 +51,8 @@ import {
   PaymentStatus,
   PLAN_PRICES,
   PLAN_CYCLE_PRICES,
+  DEFAULT_UPI_ID,
+  DEFAULT_UPI_PAYEE_NAME,
   getCycleFromAmount,
   getCycleShortLabel,
 } from '../types';
@@ -64,6 +68,7 @@ import {
 import { fetchAllBusinessStats } from '../utils/leadTracker';
 import { downloadPromoPoster } from '../utils/promoPoster';
 import AdminPlatformTabs from '../components/AdminPlatformTabs';
+import { AdminLeadsTab, AdminQuizTab } from '../components/AdminMonetizationTabs';
 import {
   downloadKnownFirestoreBackup,
   BackupResult,
@@ -120,9 +125,12 @@ const AdminDashboard: React.FC = () => {
     updateMasterSettings,
   } = useBusinesses();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'businesses' | 'platform' | 'masterqr'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'businesses' | 'leads' | 'quiz' | 'platform' | 'masterqr'>('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'free' | 'pending' | 'expiring' | 'expired'>('all');
+  const [quickPlanMap, setQuickPlanMap] = useState<Record<string, BusinessPlan>>({});
+  const [quickExpiryMap, setQuickExpiryMap] = useState<Record<string, string>>({});
+  const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
 
   const [busyAction, setBusyAction] = useState(false);
   const [posterBusy, setPosterBusy] = useState(false);
@@ -190,7 +198,8 @@ const AdminDashboard: React.FC = () => {
     masterTitleHi: masterSettings.masterTitleHi || '',
     masterSubtitle: masterSettings.masterSubtitle || '',
     masterSubtitleHi: masterSettings.masterSubtitleHi || '',
-    upiId: masterSettings.upiId || '7047100343@ybl',
+    upiId: masterSettings.upiId || DEFAULT_UPI_ID,
+    upiPayeeName: masterSettings.upiPayeeName || DEFAULT_UPI_PAYEE_NAME,
     paymentPhone: masterSettings.paymentPhone || '7047100343',
   });
 
@@ -438,6 +447,39 @@ const AdminDashboard: React.FC = () => {
     }
   };
 
+  const handleQuickPlanSave = async (biz: Business) => {
+    const nextPlan = quickPlanMap[biz.id] ?? biz.plan;
+    const nextExpiry = quickExpiryMap[biz.id] ?? biz.validUntil ?? '';
+    const nextCycle: BillingCycle =
+      nextPlan === 'free'
+        ? '3m'
+        : biz.billingCycle === '6m' || biz.billingCycle === '12m' || biz.billingCycle === '3m'
+          ? biz.billingCycle
+          : getCycleFromAmount(biz.plan, biz.planAmount);
+    const nextAmount =
+      nextPlan === 'free' ? 0 : PLAN_CYCLE_PRICES[nextPlan][nextCycle];
+    try {
+      await updateBusiness(
+        biz.id,
+        {
+          plan: nextPlan,
+          billingCycle: (nextPlan === 'free' ? '30d' : nextCycle) as StoredBillingCycle,
+          planAmount: nextAmount,
+          validUntil: nextExpiry,
+          paymentStatus: 'paid',
+          isActive: true,
+        },
+        { asAdmin: true }
+      );
+      notify(
+        'ok',
+        `Updated "${biz.name}" to ${nextPlan.toUpperCase()}${nextExpiry ? ` (valid till ${nextExpiry})` : ''}.`
+      );
+    } catch (err) {
+      notify('err', err instanceof Error ? err.message : 'Quick plan update failed.');
+    }
+  };
+
   const handleDeleteConfirm = async () => {
     if (!confirmDeleteBiz) return;
     setBusyAction(true);
@@ -582,20 +624,23 @@ const AdminDashboard: React.FC = () => {
           {[
             { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
             { id: 'businesses', label: `Businesses (${adminBusinesses.length})`, icon: <Store className="h-4 w-4" /> },
+            { id: 'leads', label: 'Leads', icon: <Inbox className="h-4 w-4" /> },
+            { id: 'quiz', label: 'Quiz & Winners', icon: <Trophy className="h-4 w-4" /> },
             { id: 'platform', label: 'Platform Queues', icon: <ShieldCheck className="h-4 w-4" /> },
             { id: 'masterqr', label: 'Master QR & UPI', icon: <QrCode className="h-4 w-4" /> },
           ].map((item) => (
             <button
               key={item.id}
               onClick={() => {
-                setActiveTab(item.id as 'overview' | 'businesses' | 'platform' | 'masterqr');
+                setActiveTab(item.id as 'overview' | 'businesses' | 'leads' | 'quiz' | 'platform' | 'masterqr');
                 if (item.id === 'masterqr') {
                   setMasterForm({
                     masterTitle: masterSettings.masterTitle || '',
                     masterTitleHi: masterSettings.masterTitleHi || '',
                     masterSubtitle: masterSettings.masterSubtitle || '',
                     masterSubtitleHi: masterSettings.masterSubtitleHi || '',
-                    upiId: masterSettings.upiId || '7047100343@ybl',
+                    upiId: masterSettings.upiId || DEFAULT_UPI_ID,
+                    upiPayeeName: masterSettings.upiPayeeName || DEFAULT_UPI_PAYEE_NAME,
                     paymentPhone: masterSettings.paymentPhone || '7047100343',
                   });
                 }
@@ -1117,6 +1162,24 @@ const AdminDashboard: React.FC = () => {
                         <span className="text-slate-600">{biz.validUntil || 'Not activated'}</span>
                         {daysLeft !== null && !bizExpired && ` (${daysLeft}d left)`}
                       </p>
+                      {(biz.verifiedBadgeRequested || biz.verificationDocNumber || biz.verificationDocImage) && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-[10px] font-bold text-emerald-900">
+                          <BadgeCheck className="h-3.5 w-3.5 text-emerald-600 flex-shrink-0" />
+                          <span>
+                            Verified Badge Add-on Requested
+                            {biz.verificationDocNumber ? ` • Doc: ${biz.verificationDocNumber}` : ''}
+                          </span>
+                          {biz.verificationDocImage && (
+                            <button
+                              type="button"
+                              onClick={() => setProofPreviewUrl(biz.verificationDocImage || null)}
+                              className="px-2 py-0.5 rounded bg-white border border-emerald-300 text-emerald-800 font-black uppercase hover:bg-emerald-100"
+                            >
+                              View Proof Photo
+                            </button>
+                          )}
+                        </div>
+                      )}
                       {bizStats && (
                         <div className="mt-2 flex flex-wrap gap-2 text-[10px] font-black">
                           <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-700">
@@ -1133,10 +1196,63 @@ const AdminDashboard: React.FC = () => {
                           </span>
                         </div>
                       )}
+                      {/* 1-Click Inline Plan & Expiry Update */}
+                      <div className="mt-3 flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2">
+                        <select
+                          value={quickPlanMap[biz.id] ?? biz.plan}
+                          onChange={(e) =>
+                            setQuickPlanMap((prev) => ({
+                              ...prev,
+                              [biz.id]: e.target.value as BusinessPlan,
+                            }))
+                          }
+                          aria-label={`Plan for ${biz.name}`}
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[10px] font-black uppercase text-brand-navy"
+                        >
+                          <option value="free">Free</option>
+                          <option value="starter">Starter</option>
+                          <option value="premium">Premium</option>
+                          <option value="vip">VIP</option>
+                        </select>
+                        <input
+                          type="date"
+                          value={quickExpiryMap[biz.id] ?? biz.validUntil ?? ''}
+                          onChange={(e) =>
+                            setQuickExpiryMap((prev) => ({
+                              ...prev,
+                              [biz.id]: e.target.value,
+                            }))
+                          }
+                          aria-label={`Expiry date for ${biz.name}`}
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[10px] font-bold text-slate-700"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleQuickPlanSave(biz)}
+                          className="px-3 py-1.5 rounded-lg bg-brand-navy hover:bg-brand-navy/90 text-white text-[10px] font-black uppercase tracking-wider"
+                        >
+                          Save Plan
+                        </button>
+                      </div>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleField(biz, 'isVerified')}
+                      className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 border ${
+                        biz.isVerified
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : biz.verifiedBadgeRequested
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-400 hover:bg-emerald-100'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <BadgeCheck className="h-3.5 w-3.5" />
+                      {biz.isVerified ? 'Verified ✓' : 'Approve Verified Badge'}
+                    </button>
+
                     {biz.paymentStatus !== 'paid' || !biz.isActive ? (
                       <button
                         onClick={() => handleApproveAndActivate(biz)}
@@ -1250,6 +1366,18 @@ const AdminDashboard: React.FC = () => {
           </motion.div>
         )}
 
+        {activeTab === 'leads' && (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <AdminLeadsTab onNotify={notify} />
+          </motion.div>
+        )}
+
+        {activeTab === 'quiz' && (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <AdminQuizTab onNotify={notify} />
+          </motion.div>
+        )}
+
         {activeTab === 'platform' && (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
             <AdminPlatformTabs />
@@ -1306,7 +1434,21 @@ const AdminDashboard: React.FC = () => {
               <h3 className="text-lg font-black text-brand-navy uppercase italic">
                 UPI Payment & Master QR Headlines
               </h3>
-              <div className="grid sm:grid-cols-2 gap-4 bg-emerald-50/50 p-4 rounded-2xl border border-emerald-100">
+              <div className="grid sm:grid-cols-3 gap-4 bg-emerald-50/50 p-4 rounded-2xl border border-emerald-100">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-brand-navy tracking-widest">
+                    Payee Name (Shown in UPI App)
+                  </label>
+                  <input
+                    required
+                    value={masterForm.upiPayeeName}
+                    onChange={(e) =>
+                      setMasterForm({ ...masterForm, upiPayeeName: e.target.value })
+                    }
+                    placeholder="Anurag Nath Tiwari"
+                    className="w-full mt-1 px-4 py-3 bg-white border border-slate-200 rounded-xl font-bold text-sm"
+                  />
+                </div>
                 <div>
                   <label className="text-[10px] font-black uppercase text-brand-navy tracking-widest">
                     Your UPI ID (For Business Payments)
@@ -1317,7 +1459,7 @@ const AdminDashboard: React.FC = () => {
                     onChange={(e) =>
                       setMasterForm({ ...masterForm, upiId: e.target.value })
                     }
-                    placeholder="yourname@okaxis or 7047100343@ybl"
+                    placeholder="tiwari08anurag-2@okaxis"
                     className="w-full mt-1 px-4 py-3 bg-white border border-slate-200 rounded-xl font-bold text-sm"
                   />
                 </div>
@@ -1964,6 +2106,28 @@ const AdminDashboard: React.FC = () => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {/* Verification Proof Photo Lightbox */}
+      {proofPreviewUrl && (
+        <div
+          className="fixed inset-0 z-[2100] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setProofPreviewUrl(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setProofPreviewUrl(null)}
+            aria-label="Close proof preview"
+            className="absolute top-5 right-5 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center"
+          >
+            <X className="h-6 w-6" />
+          </button>
+          <img
+            src={proofPreviewUrl}
+            alt="Verification Document Proof"
+            className="max-w-full max-h-[88vh] rounded-2xl object-contain shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          />
         </div>
       )}
     </div>

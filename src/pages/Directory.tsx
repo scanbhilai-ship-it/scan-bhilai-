@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import Footer from '../components/Footer';
 import QrShareModal from '../components/QrShareModal';
 import ReportModal from '../components/ReportModal';
+import ShareCopyButtons from '../components/ShareCopyButtons';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import { Business, CITIES } from '../types';
@@ -272,9 +273,10 @@ const Directory: React.FC = () => {
                       <h4 className="font-black text-lg text-brand-navy uppercase tracking-tight leading-snug">
                         {bus.name}
                       </h4>
-                      {bus.offerBadge && (
-                        <span className="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-lg text-[10px] font-black whitespace-nowrap">
-                          {bus.offerBadge}
+                      {(Boolean((bus.offerTitle || '').trim()) ||
+                        Boolean((bus.offerBadge || '').trim())) && (
+                        <span className="bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider whitespace-nowrap shadow shadow-amber-500/30 animate-pulse">
+                          OFFER{bus.offerBadge ? ` • ${bus.offerBadge}` : ''}
                         </span>
                       )}
                     </div>
@@ -333,6 +335,14 @@ const Directory: React.FC = () => {
                         </button>
                       )}
                     </div>
+                    <ShareCopyButtons
+                      compact
+                      className="mt-2.5"
+                      title={bus.name}
+                      text={`Check out ${bus.name} on Scan Bhilai!`}
+                      url={`${publicOrigin}/business/${bus.id}`}
+                      onShare={() => trackBusinessEvent(bus.id, 'shares')}
+                    />
                   </div>
                 </motion.div>
               </div>

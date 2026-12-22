@@ -4,8 +4,10 @@ import Footer from '../components/Footer';
 import PlanTierBreakdown from '../components/PlanTierBreakdown';
 import PlanComparisonTable from '../components/PlanComparisonTable';
 import { useLanguage } from '../context/LanguageContext';
+import { useBusinesses } from '../context/BusinessContext';
 import { motion } from 'motion/react';
-import { CheckCircle, CheckCircle2, ShieldCheck, Sparkles, ArrowRight } from 'lucide-react';
+import { CheckCircle, CheckCircle2, ShieldCheck, Sparkles, ArrowRight, MessageCircle, BadgeCheck, QrCode } from 'lucide-react';
+import UpiPaymentModal from '../components/UpiPaymentModal';
 import {
   BillingCycle,
   BILLING_CYCLES,
@@ -13,13 +15,53 @@ import {
   PLAN_CYCLE_PRICES,
   PLAN_CYCLE_MRP,
   PLAN_CYCLE_MONTHLY,
+  VERIFIED_BADGE_ADDON_PRICE,
+  DEFAULT_UPI_ID,
+  DEFAULT_UPI_PAYEE_NAME,
   getCycleLabel,
   getCycleShortLabel,
 } from '../types';
 
 const PricingPage: React.FC = () => {
   const { t, language } = useLanguage();
+  const { masterSettings } = useBusinesses();
   const [cycle, setCycle] = useState<BillingCycle>('3m');
+  const [includeVerifiedBadge, setIncludeVerifiedBadge] = useState(false);
+  const [upiModal, setUpiModal] = useState<{
+    title: string;
+    amount: number;
+    note: string;
+  } | null>(null);
+
+  const openPlanUpi = (plan: 'starter' | 'premium' | 'vip') => {
+    const base = PLAN_CYCLE_PRICES[plan][cycle];
+    const total = base + (includeVerifiedBadge ? VERIFIED_BADGE_ADDON_PRICE : 0);
+    setUpiModal({
+      title: `${plan.toUpperCase()} Plan (${getCycleShortLabel(cycle, 'en')})${
+        includeVerifiedBadge ? ' + Verified Badge' : ''
+      }`,
+      amount: total,
+      note: `ScanBhilai ${plan.toUpperCase()} ${cycle.toUpperCase()}${
+        includeVerifiedBadge ? '+VERIF' : ''
+      }`,
+    });
+  };
+
+  const badgeQuery = includeVerifiedBadge ? '&badge=1' : '';
+  const adminPhoneDigits = (masterSettings.paymentPhone || '7047100343').replace(/\D/g, '');
+  const buildPlanWaHref = (plan: 'starter' | 'premium' | 'vip') => {
+    const base = PLAN_CYCLE_PRICES[plan][cycle];
+    const total = base + (includeVerifiedBadge ? VERIFIED_BADGE_ADDON_PRICE : 0);
+    const msg = `Hello Scan Bhilai Team! I want to activate the ${plan.toUpperCase()} Plan (${getCycleShortLabel(cycle, 'en')} - ₹${base.toLocaleString('en-IN')})${
+      includeVerifiedBadge
+        ? ` + Verified & Trusted Badge Add-on (₹${VERIFIED_BADGE_ADDON_PRICE}/year)`
+        : ''
+    }. Total Amount: ₹${total.toLocaleString('en-IN')}. Please share UPI / activation details.`;
+    return `https://wa.me/91${adminPhoneDigits}?text=${encodeURIComponent(msg)}`;
+  };
+  const badgeOnlyWaHref = `https://wa.me/91${adminPhoneDigits}?text=${encodeURIComponent(
+    `Hello Scan Bhilai Team! I want to add the Verified & Trusted Badge (₹${VERIFIED_BADGE_ADDON_PRICE}/year - Physical/Document Verification) to my business profile. Please share UPI details.`
+  )}`;
 
   const cycleLabel = getCycleLabel(cycle, language);
   const discountTag = BILLING_CYCLE_DISCOUNT[cycle];
@@ -199,12 +241,31 @@ const PricingPage: React.FC = () => {
                     </li>
                   ))}
                 </ul>
-                <Link
-                  to={`/register?plan=starter&cycle=${cycle}`}
-                  className="bg-emerald-500 hover:bg-emerald-600 w-full py-4 text-center text-white rounded-xl font-black uppercase tracking-widest text-xs shadow-lg shadow-emerald-100 active:scale-95 transition-all"
-                >
-                  {t.selectPlan}
-                </Link>
+                <div className="space-y-2">
+                  <Link
+                    to={`/register?plan=starter&cycle=${cycle}${badgeQuery}`}
+                    className="block bg-emerald-500 hover:bg-emerald-600 w-full py-3.5 text-center text-white rounded-xl font-black uppercase tracking-widest text-xs shadow-lg shadow-emerald-100 active:scale-95 transition-all"
+                  >
+                    {t.selectPlan}
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => openPlanUpi('starter')}
+                    className="flex items-center justify-center gap-1.5 w-full py-2.5 px-3 bg-brand-navy hover:bg-slate-800 text-white rounded-xl font-black uppercase tracking-wider text-[10px] transition-all"
+                  >
+                    <QrCode className="h-3.5 w-3.5" />
+                    Pay via UPI (₹{(PLAN_CYCLE_PRICES.starter[cycle] + (includeVerifiedBadge ? VERIFIED_BADGE_ADDON_PRICE : 0)).toLocaleString('en-IN')})
+                  </button>
+                  <a
+                    href={buildPlanWaHref('starter')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1.5 w-full py-2.5 px-3 bg-green-600 hover:bg-green-700 text-white rounded-xl font-black uppercase tracking-wider text-[10px] transition-all"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    Activate via WhatsApp / UPI
+                  </a>
+                </div>
               </div>
             </div>
 
@@ -263,12 +324,31 @@ const PricingPage: React.FC = () => {
                     </li>
                   ))}
                 </ul>
-                <Link
-                  to={`/register?plan=premium&cycle=${cycle}`}
-                  className="bg-brand-navy hover:bg-brand-navy/90 w-full py-4 text-center text-white rounded-xl font-black uppercase tracking-widest text-xs shadow-lg shadow-blue-100 active:scale-95 transition-all italic"
-                >
-                  {t.startGrowing}
-                </Link>
+                <div className="space-y-2">
+                  <Link
+                    to={`/register?plan=premium&cycle=${cycle}${badgeQuery}`}
+                    className="block bg-brand-navy hover:bg-brand-navy/90 w-full py-3.5 text-center text-white rounded-xl font-black uppercase tracking-widest text-xs shadow-lg shadow-blue-100 active:scale-95 transition-all italic"
+                  >
+                    {t.startGrowing}
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => openPlanUpi('premium')}
+                    className="flex items-center justify-center gap-1.5 w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black uppercase tracking-wider text-[10px] transition-all"
+                  >
+                    <QrCode className="h-3.5 w-3.5" />
+                    Pay via UPI (₹{(PLAN_CYCLE_PRICES.premium[cycle] + (includeVerifiedBadge ? VERIFIED_BADGE_ADDON_PRICE : 0)).toLocaleString('en-IN')})
+                  </button>
+                  <a
+                    href={buildPlanWaHref('premium')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1.5 w-full py-2.5 px-3 bg-green-600 hover:bg-green-700 text-white rounded-xl font-black uppercase tracking-wider text-[10px] transition-all"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    Activate via WhatsApp / UPI
+                  </a>
+                </div>
               </div>
             </div>
 
@@ -319,13 +399,85 @@ const PricingPage: React.FC = () => {
                     </li>
                   ))}
                 </ul>
-                <Link
-                  to={`/register?plan=vip&cycle=${cycle}`}
-                  className="bg-orange-500 hover:bg-orange-600 w-full py-4 text-center text-white rounded-xl font-black uppercase tracking-widest text-xs shadow-lg shadow-orange-100 active:scale-95 transition-all"
-                >
-                  {t.goVip}
-                </Link>
+                <div className="space-y-2">
+                  <Link
+                    to={`/register?plan=vip&cycle=${cycle}${badgeQuery}`}
+                    className="block bg-orange-500 hover:bg-orange-600 w-full py-3.5 text-center text-white rounded-xl font-black uppercase tracking-widest text-xs shadow-lg shadow-orange-100 active:scale-95 transition-all"
+                  >
+                    {t.goVip}
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => openPlanUpi('vip')}
+                    className="flex items-center justify-center gap-1.5 w-full py-2.5 px-3 bg-brand-navy hover:bg-slate-800 text-white rounded-xl font-black uppercase tracking-wider text-[10px] transition-all"
+                  >
+                    <QrCode className="h-3.5 w-3.5" />
+                    Pay via UPI (₹{(PLAN_CYCLE_PRICES.vip[cycle] + (includeVerifiedBadge ? VERIFIED_BADGE_ADDON_PRICE : 0)).toLocaleString('en-IN')})
+                  </button>
+                  <a
+                    href={buildPlanWaHref('vip')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1.5 w-full py-2.5 px-3 bg-green-600 hover:bg-green-700 text-white rounded-xl font-black uppercase tracking-wider text-[10px] transition-all"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    Activate via WhatsApp / UPI
+                  </a>
+                </div>
               </div>
+            </div>
+          </div>
+
+          {/* Optional Verified & Trusted Badge Add-on (₹499/Year) */}
+          <div className="max-w-5xl mx-auto mb-12 bg-emerald-50 border-2 border-emerald-200 rounded-[2rem] p-6 md:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <label className="flex items-start gap-4 cursor-pointer flex-1">
+              <input
+                type="checkbox"
+                checked={includeVerifiedBadge}
+                onChange={(e) => setIncludeVerifiedBadge(e.target.checked)}
+                className="mt-1 h-5 w-5 rounded border-emerald-400 text-brand-green focus:ring-brand-green flex-shrink-0"
+              />
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <BadgeCheck className="h-5 w-5 text-emerald-600" />
+                  <h3 className="text-base md:text-lg font-black text-brand-navy">
+                    Add Verified &amp; Trusted Badge (₹{VERIFIED_BADGE_ADDON_PRICE}/year - Physical/Document Verification)
+                  </h3>
+                </div>
+                <p className="text-xs md:text-sm text-slate-600 font-medium mt-1">
+                  Optional add-on for any plan. Submit your Shop/GST photo or registration number during signup. Once Admin reviews and approves your proof, the green Verified Tick appears on your business card and profile.
+                </p>
+              </div>
+            </label>
+            <div className="flex flex-col gap-2 flex-shrink-0">
+              <span className="px-3 py-1 rounded-full bg-white border border-emerald-200 text-emerald-800 text-[10px] font-black uppercase tracking-wider text-center">
+                {includeVerifiedBadge
+                  ? `Included (+₹${VERIFIED_BADGE_ADDON_PRICE}/yr)`
+                  : `Optional +₹${VERIFIED_BADGE_ADDON_PRICE}/yr`}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setUpiModal({
+                    title: `Verified & Trusted Badge (1 Year)`,
+                    amount: VERIFIED_BADGE_ADDON_PRICE,
+                    note: 'ScanBhilai Verified Badge',
+                  })
+                }
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-navy hover:bg-slate-800 text-white text-[10px] font-black uppercase tracking-wider whitespace-nowrap"
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                Pay ₹{VERIFIED_BADGE_ADDON_PRICE} via UPI
+              </button>
+              <a
+                href={badgeOnlyWaHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-[10px] font-black uppercase tracking-wider whitespace-nowrap"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                Activate Badge via WA
+              </a>
             </div>
           </div>
 
@@ -379,6 +531,17 @@ const PricingPage: React.FC = () => {
           </div>
         </div>
       </main>
+
+      <UpiPaymentModal
+        isOpen={Boolean(upiModal)}
+        onClose={() => setUpiModal(null)}
+        title={upiModal?.title || ''}
+        amount={upiModal?.amount || 0}
+        note={upiModal?.note || 'ScanBhilai Payment'}
+        upiId={masterSettings.upiId || DEFAULT_UPI_ID}
+        payeeName={masterSettings.upiPayeeName || DEFAULT_UPI_PAYEE_NAME}
+        adminPhone={masterSettings.paymentPhone || '7047100343'}
+      />
 
       <Footer />
     </div>

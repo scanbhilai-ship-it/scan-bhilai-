@@ -129,6 +129,65 @@ export interface Business {
   isDemo?: boolean;
   isSuspended?: boolean;
   trustedOffers?: boolean;
+  verifiedBadgeRequested?: boolean;
+  verificationDocNumber?: string;
+  verificationDocImage?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export const VERIFIED_BADGE_ADDON_PRICE = 499;
+export const QUIZ_SPONSOR_PRICE_AMOUNT = 1500;
+export const QUIZ_SPONSOR_PRICE_LABEL = '₹1,500 + 1 Gift Voucher';
+export const DEFAULT_UPI_ID = 'tiwari08anurag-2@okaxis';
+export const DEFAULT_UPI_PAYEE_NAME = 'Anurag Nath Tiwari';
+
+export interface QuizQuestion {
+  id: string;
+  question: string;
+  options: [string, string, string, string];
+  correctIndex: number;
+}
+
+export interface QuizSettings {
+  weekTitle: string;
+  sponsorName: string;
+  sponsorBannerText: string;
+  sponsorBannerUrl?: string;
+  sponsorLink?: string;
+  prizeText: string;
+  questions: QuizQuestion[];
+  updatedAt?: unknown;
+}
+
+export interface QuizEntry {
+  id: string;
+  participantName: string;
+  score: number;
+  totalQuestions: number;
+  weekTitle: string;
+  winnerPhoto?: string;
+  winnerPhotoApproved: boolean;
+  createdAt?: unknown;
+}
+
+export interface QuizEntryContact {
+  entryId: string;
+  phone: string;
+  participantName: string;
+  createdAt?: unknown;
+}
+
+export interface BusinessLead {
+  id: string;
+  businessId: string;
+  businessName: string;
+  businessWhatsapp?: string;
+  businessOwnerId: string;
+  customerName: string;
+  customerPhone: string;
+  requirement: string;
+  status: 'new' | 'contacted' | 'closed';
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -149,6 +208,7 @@ export interface NetworkSettings {
   masterSubtitle: string;
   masterSubtitleHi: string;
   upiId: string;
+  upiPayeeName?: string;
   paymentPhone: string;
   announcement?: string;
   announcementHi?: string;

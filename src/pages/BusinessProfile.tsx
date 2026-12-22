@@ -6,7 +6,12 @@ import { useBusinesses, VALID_CATEGORIES } from '../context/BusinessContext';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { mockBusinesses } from '../data';
-import { Business, BusinessStats } from '../types';
+import {
+  Business,
+  BusinessStats,
+  DEFAULT_UPI_ID,
+  DEFAULT_UPI_PAYEE_NAME,
+} from '../types';
 import { getPublicSiteOrigin } from '../utils/siteUrl';
 import {
   buildWhatsAppLink,
@@ -22,12 +27,14 @@ import {
 } from '../utils/leadTracker';
 import { downloadPromoPoster } from '../utils/promoPoster';
 import ReportModal from '../components/ReportModal';
+import ShareCopyButtons from '../components/ShareCopyButtons';
 import { hasExternalQrEntryState } from '../components/QrBackGuard';
 import {
   createBusinessEnquiry,
   fetchSavedItems,
   toggleSavedItem,
 } from '../utils/platformApi';
+import { submitBusinessLead } from '../utils/monetizationApi';
 import {
   Bookmark,
   BookmarkCheck,
@@ -58,6 +65,7 @@ import {
   ExternalLink,
   AlertTriangle,
   Crown,
+  CheckCircle2,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -101,6 +109,20 @@ const BusinessProfile: React.FC = () => {
   const [enqForm, setEnqForm] = useState({ customerName: '', customerPhone: '', message: '' });
   const [enqSending, setEnqSending] = useState(false);
   const [enqStatus, setEnqStatus] = useState('');
+
+  // Public VIP / Premium Lead Generation Form (no login required)
+  const [leadForm, setLeadForm] = useState({
+    customerName: '',
+    customerPhone: '',
+    requirement: '',
+  });
+  const [leadSending, setLeadSending] = useState(false);
+  const [leadError, setLeadError] = useState('');
+  const [leadSubmitted, setLeadSubmitted] = useState<{
+    name: string;
+    phone: string;
+    requirement: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!id) {
@@ -250,6 +272,52 @@ const BusinessProfile: React.FC = () => {
       setEnqStatus(err instanceof Error ? err.message : 'Failed to send enquiry.');
     } finally {
       setEnqSending(false);
+    }
+  };
+
+  const handleSubmitLead = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!business) return;
+    setLeadError('');
+    if (leadForm.customerName.trim().length < 2) {
+      setLeadError('Please enter your name.');
+      return;
+    }
+    if (leadForm.customerPhone.replace(/\D/g, '').length < 7) {
+      setLeadError('Please enter a valid mobile number.');
+      return;
+    }
+    if (leadForm.requirement.trim().length < 3) {
+      setLeadError('Please briefly describe your requirement.');
+      return;
+    }
+    if (business.isDemo) {
+      setLeadError('Demo profile preview — quote leads save live on real Premium & VIP businesses.');
+      return;
+    }
+    setLeadSending(true);
+    try {
+      await submitBusinessLead({
+        businessId: business.id,
+        businessName: business.name,
+        businessWhatsapp: business.whatsapp || business.phone,
+        businessOwnerId: business.ownerId || 'system',
+        customerName: leadForm.customerName,
+        customerPhone: leadForm.customerPhone,
+        requirement: leadForm.requirement,
+      });
+      setLeadSubmitted({
+        name: leadForm.customerName.trim(),
+        phone: leadForm.customerPhone.trim(),
+        requirement: leadForm.requirement.trim(),
+      });
+      setLeadForm({ customerName: '', customerPhone: '', requirement: '' });
+    } catch (err) {
+      setLeadError(
+        err instanceof Error ? err.message : 'Could not send enquiry. Please try again.'
+      );
+    } finally {
+      setLeadSending(false);
     }
   };
 
@@ -489,9 +557,15 @@ const BusinessProfile: React.FC = () => {
             </p>
             <div className="bg-slate-50 rounded-2xl p-4 text-xs font-bold text-slate-700 border border-slate-100">
               <p>
+                Payee Name:{' '}
+                <span className="text-brand-navy">
+                  {masterSettings.upiPayeeName || DEFAULT_UPI_PAYEE_NAME}
+                </span>
+              </p>
+              <p className="mt-1">
                 UPI ID:{' '}
                 <span className="text-brand-navy">
-                  {masterSettings.upiId || '7047100343@ybl'}
+                  {masterSettings.upiId || DEFAULT_UPI_ID}
                 </span>
               </p>
               <p className="mt-1">
@@ -901,30 +975,35 @@ const BusinessProfile: React.FC = () => {
               targetTitle={business.name}
             />
 
-            <section className="bg-brand-green rounded-[2.5rem] p-8 md:p-10 text-white shadow-2xl shadow-emerald-200 relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-32 -mt-32" />
-              <div className="relative z-10">
-                <h3 className="text-xl font-black flex items-center gap-3 mb-5 uppercase tracking-tighter italic">
-                  <Zap className="h-6 w-6 text-brand-gold" />{' '}
-                  {t.specialOffers}
-                </h3>
-                <div className="space-y-4">
-                  <div className="bg-white p-6 rounded-3xl shadow-lg flex items-center justify-between gap-4 group">
-                    <div>
-                      <h4 className="font-black text-brand-navy text-lg md:text-xl uppercase tracking-tighter leading-none mb-2">
-                        {business.offerTitle || t.smartQrDiscount}
-                      </h4>
-                      <p className="text-xs md:text-sm text-slate-400 font-bold">
-                        {t.showProfileOffer}
-                      </p>
-                    </div>
-                    <div className="starter-plan text-white px-5 py-3 rounded-2xl text-lg md:text-xl font-black shadow-lg whitespace-nowrap">
-                      {business.offerBadge || '-10%'}
+            {(Boolean((business.offerTitle || '').trim()) ||
+              Boolean((business.offerBadge || '').trim())) && (
+              <section className="bg-brand-green rounded-[2.5rem] p-8 md:p-10 text-white shadow-2xl shadow-emerald-200 relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-32 -mt-32" />
+                <div className="relative z-10">
+                  <h3 className="text-xl font-black flex items-center gap-3 mb-5 uppercase tracking-tighter italic">
+                    <Zap className="h-6 w-6 text-brand-gold" />{' '}
+                    {t.specialOffers}
+                  </h3>
+                  <div className="space-y-4">
+                    <div className="bg-white p-6 rounded-3xl shadow-lg flex items-center justify-between gap-4 group">
+                      <div>
+                        <h4 className="font-black text-brand-navy text-lg md:text-xl uppercase tracking-tighter leading-none mb-2">
+                          {business.offerTitle || business.offerBadge}
+                        </h4>
+                        <p className="text-xs md:text-sm text-slate-400 font-bold">
+                          {t.showProfileOffer}
+                        </p>
+                      </div>
+                      {business.offerBadge && (
+                        <div className="starter-plan text-white px-5 py-3 rounded-2xl text-lg md:text-xl font-black shadow-lg whitespace-nowrap">
+                          {business.offerBadge}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
-              </div>
-            </section>
+              </section>
+            )}
 
             {/* Contact Actions (Plan-wise Locks) */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -1018,6 +1097,123 @@ const BusinessProfile: React.FC = () => {
               </button>
             </div>
 
+            {/* Universal Social Media Share & Copy Link Bar */}
+            <div className="bg-white rounded-3xl p-4 border border-slate-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-black text-brand-navy uppercase tracking-wider">
+                  Share This Business
+                </p>
+                <p className="text-[11px] text-slate-500 font-medium truncate">
+                  Share directly on WhatsApp, Facebook, Instagram, Telegram &amp; more.
+                </p>
+              </div>
+              <ShareCopyButtons
+                className="sm:w-64 flex-shrink-0"
+                title={business.name}
+                text={`Check out ${business.name} on Scan Bhilai! ${business.address || ''}`}
+                url={permanentUrl}
+                onShare={() => trackBusinessEvent(business.id, 'shares')}
+              />
+            </div>
+
+            {/* VIP / Premium Inline Lead Generation Form */}
+            {(business.plan === 'premium' || business.plan === 'vip') && (
+              <section className="bg-gradient-to-br from-brand-navy via-slate-900 to-emerald-950 rounded-[2.5rem] p-7 md:p-9 text-white shadow-2xl border border-emerald-500/30">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-brand-navy text-[9px] font-black uppercase tracking-widest mb-2">
+                      <Crown className="h-3 w-3" /> {business.plan.toUpperCase()} Priority Enquiry
+                    </span>
+                    <h3 className="text-xl md:text-2xl font-black uppercase italic tracking-tight">
+                      Get Free Quote / Send Enquiry
+                    </h3>
+                    <p className="text-xs text-white/75 font-medium mt-1">
+                      Leave your details — {business.name} will contact you directly with a quote.
+                    </p>
+                  </div>
+                </div>
+
+                {leadSubmitted ? (
+                  <div className="bg-white text-slate-800 rounded-2xl p-5 space-y-3">
+                    <p className="text-sm font-black text-emerald-700 flex items-center gap-2">
+                      <CheckCircle2 className="h-5 w-5" />
+                      Enquiry Submitted! We&apos;ll notify {business.name}.
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      For an instant reply, you can also send this enquiry straight to {business.name} on WhatsApp:
+                    </p>
+                    <div className="flex flex-wrap gap-2.5">
+                      <a
+                        href={`https://wa.me/91${(business.whatsapp || business.phone).replace(/\D/g, '')}?text=${encodeURIComponent(
+                          `Hello ${business.name}! New Scan Bhilai Enquiry:\nName: ${leadSubmitted.name}\nMobile: ${leadSubmitted.phone}\nRequirement: ${leadSubmitted.requirement}`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-black uppercase tracking-wider"
+                      >
+                        <MessageCircle className="h-4 w-4" /> Send on WhatsApp Now
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => setLeadSubmitted(null)}
+                        className="px-4 py-2.5 rounded-xl bg-slate-100 text-brand-navy text-xs font-black uppercase tracking-wider"
+                      >
+                        Send Another
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmitLead} className="space-y-3">
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      <input
+                        required
+                        type="text"
+                        value={leadForm.customerName}
+                        onChange={(e) =>
+                          setLeadForm({ ...leadForm, customerName: e.target.value })
+                        }
+                        placeholder="Your Name *"
+                        className="w-full px-4 py-3.5 rounded-xl bg-white text-slate-800 font-bold text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                      />
+                      <input
+                        required
+                        type="tel"
+                        value={leadForm.customerPhone}
+                        onChange={(e) =>
+                          setLeadForm({ ...leadForm, customerPhone: e.target.value })
+                        }
+                        placeholder="Mobile Number *"
+                        className="w-full px-4 py-3.5 rounded-xl bg-white text-slate-800 font-bold text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                      />
+                    </div>
+                    <textarea
+                      required
+                      rows={3}
+                      value={leadForm.requirement}
+                      onChange={(e) =>
+                        setLeadForm({ ...leadForm, requirement: e.target.value })
+                      }
+                      placeholder="Your requirement / quote details *"
+                      className="w-full px-4 py-3 rounded-xl bg-white text-slate-800 font-bold text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    />
+                    {leadError && (
+                      <p className="text-xs font-bold text-amber-200 bg-white/10 border border-amber-300/30 rounded-xl px-3.5 py-2">
+                        {leadError}
+                      </p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={leadSending}
+                      className="w-full py-4 rounded-2xl bg-brand-green hover:bg-emerald-600 text-white font-black uppercase tracking-widest text-xs shadow-lg flex items-center justify-center gap-2 disabled:opacity-60 transition-all"
+                    >
+                      <Send className="h-4 w-4" />
+                      {leadSending ? 'Sending Enquiry...' : 'Get Free Quote / Send Enquiry'}
+                    </button>
+                  </form>
+                )}
+              </section>
+            )}
+
             {/* Photo Gallery (1 Free / 5 Starter / 15 Premium & VIP) */}
             {galleryPhotos.length > 1 && (
               <section className="bg-white rounded-[2.5rem] p-7 md:p-8 shadow-xl border border-slate-100">
@@ -1050,18 +1246,32 @@ const BusinessProfile: React.FC = () => {
               </section>
             )}
 
-            {/* Business Video (Premium / VIP) */}
+            {/* Business Video (Starter / Premium / VIP) */}
             {youtubeEmbed && (
               <section className="bg-white rounded-[2.5rem] p-7 md:p-8 shadow-xl border border-slate-100">
-                <h3 className="text-lg font-black text-brand-navy flex items-center gap-2.5 uppercase tracking-tight italic mb-5">
-                  <Video className="h-5 w-5 text-rose-500" />
-                  {language === 'hi' ? 'बिजनेस वीडियो' : 'Business Video'}
-                </h3>
+                <div className="flex items-center justify-between gap-3 mb-5">
+                  <h3 className="text-lg font-black text-brand-navy flex items-center gap-2.5 uppercase tracking-tight italic">
+                    <Video className="h-5 w-5 text-rose-500" />
+                    {language === 'hi' ? 'प्रमोशनल वीडियो' : 'Promotional Video'}
+                  </h3>
+                  {safeExternalUrl(business.videoUrl) && (
+                    <a
+                      href={safeExternalUrl(business.videoUrl) || '#'}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[10px] font-black uppercase tracking-wider text-rose-600 hover:underline inline-flex items-center gap-1"
+                    >
+                      YouTube <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
                 <div className="aspect-video w-full rounded-2xl overflow-hidden bg-slate-900 shadow-inner">
                   <iframe
                     src={youtubeEmbed}
-                    title={`${business.name} video`}
+                    title={`${business.name} promotional video`}
                     className="w-full h-full"
+                    loading="lazy"
+                    referrerPolicy="strict-origin-when-cross-origin"
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen
                   />
@@ -1546,8 +1756,8 @@ const BusinessProfile: React.FC = () => {
                   <div className="p-3 bg-slate-50 border border-dashed border-slate-200 rounded-xl text-[11px] font-bold text-slate-500 flex items-center gap-2">
                     <Lock className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
                     {language === 'hi'
-                      ? 'YouTube वीडियो और सोशल लिंक Premium/VIP प्लान में उपलब्ध हैं।'
-                      : 'Video embed & Social links unlock on Premium/VIP plans.'}
+                      ? 'YouTube वीडियो Starter/Premium/VIP प्लान में और सोशल लिंक Premium/VIP प्लान में उपलब्ध हैं।'
+                      : 'YouTube video unlocks on Starter/Premium/VIP; Social links unlock on Premium/VIP plans.'}
                   </div>
                 )}
 

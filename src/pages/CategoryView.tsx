@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import Footer from '../components/Footer';
 import QrShareModal from '../components/QrShareModal';
+import ShareCopyButtons from '../components/ShareCopyButtons';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import { Business } from '../types';
@@ -151,6 +152,13 @@ const CategoryView: React.FC = () => {
                             >
                               <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
                             </button>
+
+                            {(Boolean((bus.offerTitle || '').trim()) ||
+                              Boolean((bus.offerBadge || '').trim())) && (
+                              <span className="absolute bottom-3 right-3 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest shadow-lg shadow-amber-500/40 animate-pulse">
+                                OFFER{bus.offerBadge ? ` • ${bus.offerBadge}` : ''}
+                              </span>
+                            )}
                           </div>
 
                           <div className="p-6 flex-1 flex flex-col">
@@ -199,6 +207,14 @@ const CategoryView: React.FC = () => {
                                 <MessageCircle className="h-3.5 w-3.5" /> {t.whatsapp}
                               </a>
                             </div>
+                            <ShareCopyButtons
+                              compact
+                              className="mt-2.5"
+                              title={bus.name}
+                              text={`Check out ${bus.name} on Scan Bhilai!`}
+                              url={`${publicOrigin}/business/${bus.id}`}
+                              onShare={() => trackBusinessEvent(bus.id, 'shares')}
+                            />
                           </div>
                         </motion.div>
                       </div>
@@ -270,6 +286,13 @@ const CategoryView: React.FC = () => {
                             >
                               <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
                             </button>
+
+                            {(Boolean((bus.offerTitle || '').trim()) ||
+                              Boolean((bus.offerBadge || '').trim())) && (
+                              <span className="absolute bottom-3 right-3 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest shadow-lg shadow-amber-500/40 animate-pulse">
+                                OFFER{bus.offerBadge ? ` • ${bus.offerBadge}` : ''}
+                              </span>
+                            )}
                           </div>
 
                           <div className="p-6 flex-1 flex flex-col">
@@ -323,6 +346,14 @@ const CategoryView: React.FC = () => {
                                 <MessageCircle className="h-3.5 w-3.5" /> {t.whatsapp}
                               </a>
                             </div>
+                            <ShareCopyButtons
+                              compact
+                              className="mt-2.5"
+                              title={bus.name}
+                              text={`Check out ${bus.name} on Scan Bhilai!`}
+                              url={`${publicOrigin}/business/${bus.id}`}
+                              onShare={() => trackBusinessEvent(bus.id, 'shares')}
+                            />
                           </div>
                         </motion.div>
                       </div>

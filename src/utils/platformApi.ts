@@ -726,7 +726,13 @@ export async function toggleSavedItem(
     itemId: item.itemId.slice(0, 128),
     title: item.title.trim().slice(0, 140),
     subtitle: item.subtitle.trim().slice(0, 200),
-    image: item.image.trim().slice(0, 1000),
+    image: (() => {
+      const trimmed = item.image.trim();
+      if (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(trimmed)) {
+        return trimmed.length <= 200000 ? trimmed : '';
+      }
+      return trimmed.slice(0, 1000);
+    })(),
     createdAt: serverTimestamp(),
   });
   return true;

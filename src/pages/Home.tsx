@@ -4,6 +4,8 @@ import QrShareModal from '../components/QrShareModal';
 import PlanTierBreakdown from '../components/PlanTierBreakdown';
 import PlanComparisonTable from '../components/PlanComparisonTable';
 import VipBannerCarousel from '../components/VipBannerCarousel';
+import WeeklyQuizSection from '../components/WeeklyQuizSection';
+import ShareCopyButtons from '../components/ShareCopyButtons';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import {
@@ -119,6 +121,17 @@ const Home: React.FC = () => {
     () => liveBusinesses.filter((b) => b.isFeatured),
     [liveBusinesses]
   );
+
+  const merchantProfileOffers = useMemo(
+    () =>
+      liveBusinesses.filter(
+        (b) => !b.isDemo && Boolean((b.offerTitle || '').trim())
+      ),
+    [liveBusinesses]
+  );
+
+  const hasAnyTodayOffers =
+    liveOffers.length > 0 || merchantProfileOffers.length > 0;
 
   const allMasterBusinesses = useMemo(() => {
     return liveBusinesses.filter((b) => {
@@ -363,7 +376,7 @@ const Home: React.FC = () => {
               {language === 'hi' ? 'सभी ऑफर्स' : 'View All'} <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
-          {liveOffers.length > 0 ? (
+          {hasAnyTodayOffers ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {liveOffers.slice(0, 3).map((off) => (
                 <div
@@ -410,6 +423,56 @@ const Home: React.FC = () => {
                   </div>
                 </div>
               ))}
+              {merchantProfileOffers
+                .slice(0, Math.max(0, 6 - Math.min(3, liveOffers.length)))
+                .map((bus) => (
+                  <div
+                    key={`biz-offer-${bus.id}`}
+                    className="bg-white rounded-2xl border border-amber-200 shadow-sm overflow-hidden flex flex-col"
+                  >
+                    {bus.image && (
+                      <div className="relative h-36 w-full overflow-hidden">
+                        <img
+                          src={bus.image}
+                          alt={bus.offerTitle}
+                          className="h-full w-full object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                        <span className="absolute top-2.5 right-2.5 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest shadow-lg shadow-amber-500/40 animate-pulse">
+                          OFFER{bus.offerBadge ? ` • ${bus.offerBadge}` : ''}
+                        </span>
+                      </div>
+                    )}
+                    <div className="p-4 flex-1 flex flex-col">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-[10px] font-black uppercase text-brand-green tracking-wider truncate">
+                          {bus.name}
+                        </span>
+                        {bus.offerBadge && (
+                          <span className="bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-black px-2 py-0.5 rounded-full whitespace-nowrap">
+                            {bus.offerBadge}
+                          </span>
+                        )}
+                      </div>
+                      <h4 className="font-black text-brand-navy text-sm line-clamp-2">
+                        {bus.offerTitle}
+                      </h4>
+                      {bus.address && (
+                        <p className="text-[11px] text-slate-500 mt-1 truncate">
+                          {bus.address}
+                        </p>
+                      )}
+                      <div className="mt-auto pt-3">
+                        <Link
+                          to={`/business/${bus.id}`}
+                          className="block w-full text-center py-2 rounded-xl bg-brand-navy text-white text-[10px] font-black uppercase tracking-wider hover:opacity-90"
+                        >
+                          {language === 'hi' ? 'ऑफर / बिजनेस देखें' : 'View Business Offer'}
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                ))}
             </div>
           ) : (
             <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-5 flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -427,6 +490,9 @@ const Home: React.FC = () => {
             </div>
           )}
         </section>
+
+        {/* Automated Sponsored Bhilai-Durg Weekly Quiz Contest + Wall of Winners */}
+        <WeeklyQuizSection />
 
         {/* Marketplace Highlights: Need a Service, Jobs, Property, Opportunities */}
         <section className="max-w-7xl mx-auto mt-8 px-4 sm:px-6 lg:px-8">
@@ -676,9 +742,10 @@ const Home: React.FC = () => {
                             {t.categories[bus.category as keyof typeof t.categories] ||
                               bus.category}
                           </span>
-                          {bus.offerBadge && (
-                            <span className="bg-brand-gold text-brand-navy text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest shadow">
-                              {bus.offerBadge}
+                          {(Boolean((bus.offerTitle || '').trim()) ||
+                            Boolean((bus.offerBadge || '').trim())) && (
+                            <span className="bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest shadow-lg shadow-amber-500/40 animate-pulse">
+                              OFFER{bus.offerBadge ? ` • ${bus.offerBadge}` : ''}
                             </span>
                           )}
                         </div>
@@ -750,6 +817,14 @@ const Home: React.FC = () => {
                             </button>
                           )}
                         </div>
+                        <ShareCopyButtons
+                          compact
+                          className="mt-2.5"
+                          title={bus.name}
+                          text={`Check out ${bus.name} on Scan Bhilai!`}
+                          url={`${getPublicSiteOrigin()}/business/${bus.id}`}
+                          onShare={() => trackBusinessEvent(bus.id, 'shares')}
+                        />
                       </div>
                     </motion.div>
                   </div>
@@ -805,6 +880,14 @@ const Home: React.FC = () => {
                           : 'Sample profile, not a real business'}
                       </p>
                     )}
+                    <ShareCopyButtons
+                      compact
+                      className="mt-2"
+                      title={bus.name}
+                      text={`Check out ${bus.name} on Scan Bhilai!`}
+                      url={`${getPublicSiteOrigin()}/business/${bus.id}`}
+                      onShare={() => trackBusinessEvent(bus.id, 'shares')}
+                    />
                   </div>
                 </Link>
               ))}

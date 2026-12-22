@@ -76,6 +76,13 @@ service cloud.firestore {
         incoming()[field] == existing()[field] + 1;
     }
 
+    function isValidImageValue(val) {
+      return val is string && (
+        val.size() <= 1000 ||
+        (val.size() <= 200000 && val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+      );
+    }
+
     function isValidBusiness(data, expectedId) {
       return data.keys().hasAll([
         'id', 'name', 'category', 'phone', 'whatsapp', 'location', 'address',
@@ -91,6 +98,7 @@ service cloud.firestore {
         'plan', 'billingCycle', 'planAmount', 'paymentStatus', 'paymentRef', 'validUntil',
         'ownerId', 'gallery', 'services', 'videoUrl', 'instagramUrl', 'facebookUrl',
         'youtubeUrl', 'bannerUrl', 'isDemo', 'isSuspended', 'trustedOffers',
+        'verifiedBadgeRequested', 'verificationDocNumber', 'verificationDocImage',
         'createdAt', 'updatedAt'
       ]) &&
       data.id == expectedId &&
@@ -106,7 +114,7 @@ service cloud.firestore {
       data.descriptionHi is string && data.descriptionHi.size() <= 1500 &&
       data.offerTitle is string && data.offerTitle.size() <= 120 &&
       data.offerBadge is string && data.offerBadge.size() <= 40 &&
-      data.image is string && data.image.size() <= 1000 &&
+      isValidImageValue(data.image) &&
       data.rating is number && data.rating >= 0 && data.rating <= 5 &&
       data.reviews is number && data.reviews >= 0 && data.reviews <= 1000000 &&
       data.isVerified is bool &&
@@ -129,6 +137,9 @@ service cloud.firestore {
       (!('isDemo' in data) || data.isDemo is bool) &&
       (!('isSuspended' in data) || data.isSuspended is bool) &&
       (!('trustedOffers' in data) || data.trustedOffers is bool) &&
+      (!('verifiedBadgeRequested' in data) || data.verifiedBadgeRequested is bool) &&
+      (!('verificationDocNumber' in data) || (data.verificationDocNumber is string && data.verificationDocNumber.size() <= 80)) &&
+      (!('verificationDocImage' in data) || (data.verificationDocImage == '' || isValidImageValue(data.verificationDocImage))) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }
@@ -151,7 +162,7 @@ service cloud.firestore {
       ]) &&
       data.keys().hasOnly([
         'initialized', 'masterTitle', 'masterTitleHi', 'masterSubtitle',
-        'masterSubtitleHi', 'upiId', 'paymentPhone', 'announcement',
+        'masterSubtitleHi', 'upiId', 'upiPayeeName', 'paymentPhone', 'announcement',
         'announcementHi', 'showDemoInPublic', 'updatedAt'
       ]) &&
       data.initialized is bool &&
@@ -160,6 +171,7 @@ service cloud.firestore {
       data.masterSubtitle is string && data.masterSubtitle.size() <= 300 &&
       data.masterSubtitleHi is string && data.masterSubtitleHi.size() <= 300 &&
       data.upiId is string && data.upiId.size() <= 120 &&
+      (!('upiPayeeName' in data) || (data.upiPayeeName is string && data.upiPayeeName.size() <= 120)) &&
       data.paymentPhone is string && data.paymentPhone.size() <= 20 &&
       (!('announcement' in data) || (data.announcement is string && data.announcement.size() <= 300)) &&
       (!('announcementHi' in data) || (data.announcementHi is string && data.announcementHi.size() <= 300)) &&
@@ -884,7 +896,7 @@ service cloud.firestore {
           incoming().itemId is string && incoming().itemId.size() <= 128 &&
           incoming().title is string && incoming().title.size() <= 140 &&
           incoming().subtitle is string && incoming().subtitle.size() <= 200 &&
-          incoming().image is string && incoming().image.size() <= 1000 &&
+          isValidImageValue(incoming().image) &&
           incoming().createdAt == request.time;
         allow delete: if isOwner(userId) || isAdmin();
       }
@@ -897,6 +909,84 @@ service cloud.firestore {
       allow create, update: if isValidId(userId) && isAdmin() &&
         isValidAdminRole(incoming(), userId) && incoming().createdAt == request.time;
       allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    // Weekly Bhilai Quiz Sponsor Settings (public read, Admin write)
+    match /quizSettings/{docId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Weekly Quiz Entries & Wall of Winners (no raw phone numbers stored here)
+    match /quizEntries/{entryId} {
+      allow get, list: if true;
+      allow create: if isValidId(entryId) &&
+        incoming().keys().hasAll([
+          'id', 'participantName', 'score', 'totalQuestions',
+          'weekTitle', 'winnerPhotoApproved', 'createdAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'id', 'participantName', 'score', 'totalQuestions',
+          'weekTitle', 'winnerPhoto', 'winnerPhotoApproved', 'createdAt'
+        ]) &&
+        incoming().id == entryId &&
+        incoming().participantName is string && incoming().participantName.size() >= 2 && incoming().participantName.size() <= 80 &&
+        incoming().score is number && incoming().score >= 0 && incoming().score <= 10 &&
+        incoming().totalQuestions is number && incoming().totalQuestions >= 1 && incoming().totalQuestions <= 10 &&
+        incoming().weekTitle is string && incoming().weekTitle.size() <= 120 &&
+        (!('winnerPhoto' in incoming()) || incoming().winnerPhoto == '' || isValidImageValue(incoming().winnerPhoto)) &&
+        incoming().winnerPhotoApproved == false &&
+        incoming().createdAt == request.time;
+      allow update, delete: if isValidId(entryId) && isAdmin();
+    }
+
+    // Private Quiz Entry Contact Numbers (Admin read only)
+    match /quizEntryContacts/{entryId} {
+      allow get, list, update, delete: if isAdmin();
+      allow create: if isValidId(entryId) &&
+        incoming().keys().hasAll(['entryId', 'phone', 'participantName', 'createdAt']) &&
+        incoming().keys().hasOnly(['entryId', 'phone', 'participantName', 'createdAt']) &&
+        incoming().entryId == entryId &&
+        incoming().phone is string && incoming().phone.size() >= 7 && incoming().phone.size() <= 20 &&
+        incoming().participantName is string && incoming().participantName.size() >= 2 && incoming().participantName.size() <= 80 &&
+        incoming().createdAt == request.time;
+    }
+
+    // VIP / Premium Direct Quote Leads (public create for QR scanners, Admin & merchant owner read)
+    match /leads/{leadId} {
+      allow get, list: if isAdmin() || (
+        isSignedIn() && existing().businessOwnerId == request.auth.uid
+      );
+      allow create: if isValidId(leadId) &&
+        incoming().keys().hasAll([
+          'id', 'businessId', 'businessName', 'businessOwnerId',
+          'customerName', 'customerPhone', 'requirement', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'id', 'businessId', 'businessName', 'businessWhatsapp', 'businessOwnerId',
+          'customerName', 'customerPhone', 'requirement', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().id == leadId &&
+        isValidId(incoming().businessId) &&
+        incoming().businessName is string && incoming().businessName.size() <= 120 &&
+        (!('businessWhatsapp' in incoming()) || (incoming().businessWhatsapp is string && incoming().businessWhatsapp.size() <= 20)) &&
+        incoming().businessOwnerId is string && incoming().businessOwnerId.size() <= 128 &&
+        incoming().customerName is string && incoming().customerName.size() >= 2 && incoming().customerName.size() <= 100 &&
+        incoming().customerPhone is string && incoming().customerPhone.size() >= 7 && incoming().customerPhone.size() <= 20 &&
+        incoming().requirement is string && incoming().requirement.size() >= 3 && incoming().requirement.size() <= 1000 &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(leadId) && (
+        isAdmin() || (
+          isSignedIn() &&
+          existing().businessOwnerId == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(leadId) && isAdmin();
     }
   }
 }
