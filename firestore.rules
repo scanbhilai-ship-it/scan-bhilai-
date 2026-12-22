@@ -32,10 +32,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isEmailVerified() && (
-        request.auth.token.email == 'scanbhilai@gmail.com' ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      return isEmailVerified() && request.auth.token.email == 'scanbhilai@gmail.com';
     }
 
     function isValidCategory(category) {
@@ -76,9 +73,24 @@ service cloud.firestore {
         incoming()[field] == existing()[field] + 1;
     }
 
+    function isSafeText(val, maxLen) {
+      return val is string &&
+        val.size() <= maxLen &&
+        !val.matches('(?i).*<\\s*script.*') &&
+        !val.matches('(?i).*javascript\\s*:.*') &&
+        !val.matches('(?i).*vbscript\\s*:.*');
+    }
+
+    function isSafeOptionalHttpUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (
+        val == '' || val.matches('^https?://[^\\s<>"]+$')
+      );
+    }
+
     function isValidImageValue(val) {
       return val is string && (
-        val.size() <= 1000 ||
+        val == '' ||
+        (val.size() <= 1000 && (val.matches('^https?://[^\\s<>"]+$') || val.matches('^/assets/[^\\s<>"]+$'))) ||
         (val.size() <= 200000 && val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$'))
       );
     }
@@ -103,17 +115,17 @@ service cloud.firestore {
       ]) &&
       data.id == expectedId &&
       isValidId(data.id) &&
-      data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+      isSafeText(data.name, 120) && data.name.size() >= 2 &&
       data.category is string && isValidCategory(data.category) &&
       data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20 && data.phone.matches('^[0-9+\\-\\s()]{7,20}$') &&
       data.whatsapp is string && data.whatsapp.size() >= 7 && data.whatsapp.size() <= 20 && data.whatsapp.matches('^[0-9+\\-\\s()]{7,20}$') &&
-      data.location is string && data.location.size() <= 500 &&
-      data.address is string && data.address.size() <= 250 &&
-      data.timings is string && data.timings.size() <= 100 &&
-      data.description is string && data.description.size() <= 1500 &&
-      data.descriptionHi is string && data.descriptionHi.size() <= 1500 &&
-      data.offerTitle is string && data.offerTitle.size() <= 120 &&
-      data.offerBadge is string && data.offerBadge.size() <= 40 &&
+      isSafeOptionalHttpUrl(data.location, 500) &&
+      isSafeText(data.address, 250) &&
+      isSafeText(data.timings, 100) &&
+      isSafeText(data.description, 1500) &&
+      isSafeText(data.descriptionHi, 1500) &&
+      isSafeText(data.offerTitle, 120) &&
+      isSafeText(data.offerBadge, 40) &&
       isValidImageValue(data.image) &&
       data.rating is number && data.rating >= 0 && data.rating <= 5 &&
       data.reviews is number && data.reviews >= 0 && data.reviews <= 1000000 &&
@@ -124,21 +136,21 @@ service cloud.firestore {
       (!('billingCycle' in data) || (data.billingCycle is string && isValidBillingCycle(data.billingCycle))) &&
       isValidPlanAmount(data.plan, data.planAmount) &&
       data.paymentStatus is string && isValidPaymentStatus(data.paymentStatus) &&
-      data.paymentRef is string && data.paymentRef.size() <= 120 &&
-      data.validUntil is string && data.validUntil.size() <= 40 &&
+      isSafeText(data.paymentRef, 120) &&
+      isSafeText(data.validUntil, 40) &&
       data.ownerId is string && isValidId(data.ownerId) &&
-      (!('gallery' in data) || (data.gallery is list && data.gallery.size() <= 14 && (data.gallery.size() == 0 || (data.gallery[0] is string && data.gallery[0].size() <= 1000)))) &&
-      (!('services' in data) || (data.services is list && data.services.size() <= 25 && (data.services.size() == 0 || (data.services[0] is string && data.services[0].size() <= 100)))) &&
-      (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 300)) &&
-      (!('instagramUrl' in data) || (data.instagramUrl is string && data.instagramUrl.size() <= 300)) &&
-      (!('facebookUrl' in data) || (data.facebookUrl is string && data.facebookUrl.size() <= 300)) &&
-      (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 300)) &&
-      (!('bannerUrl' in data) || (data.bannerUrl is string && data.bannerUrl.size() <= 1000)) &&
+      (!('gallery' in data) || (data.gallery is list && data.gallery.size() <= 14 && (data.gallery.size() == 0 || isSafeOptionalHttpUrl(data.gallery[0], 1000)))) &&
+      (!('services' in data) || (data.services is list && data.services.size() <= 25 && (data.services.size() == 0 || isSafeText(data.services[0], 100)))) &&
+      (!('videoUrl' in data) || isSafeOptionalHttpUrl(data.videoUrl, 300)) &&
+      (!('instagramUrl' in data) || isSafeOptionalHttpUrl(data.instagramUrl, 300)) &&
+      (!('facebookUrl' in data) || isSafeOptionalHttpUrl(data.facebookUrl, 300)) &&
+      (!('youtubeUrl' in data) || isSafeOptionalHttpUrl(data.youtubeUrl, 300)) &&
+      (!('bannerUrl' in data) || isSafeOptionalHttpUrl(data.bannerUrl, 1000)) &&
       (!('isDemo' in data) || data.isDemo is bool) &&
       (!('isSuspended' in data) || data.isSuspended is bool) &&
       (!('trustedOffers' in data) || data.trustedOffers is bool) &&
       (!('verifiedBadgeRequested' in data) || data.verifiedBadgeRequested is bool) &&
-      (!('verificationDocNumber' in data) || (data.verificationDocNumber is string && data.verificationDocNumber.size() <= 80)) &&
+      (!('verificationDocNumber' in data) || isSafeText(data.verificationDocNumber, 80)) &&
       (!('verificationDocImage' in data) || (data.verificationDocImage == '' || isValidImageValue(data.verificationDocImage))) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
@@ -166,15 +178,15 @@ service cloud.firestore {
         'announcementHi', 'showDemoInPublic', 'updatedAt'
       ]) &&
       data.initialized is bool &&
-      data.masterTitle is string && data.masterTitle.size() <= 120 &&
-      data.masterTitleHi is string && data.masterTitleHi.size() <= 120 &&
-      data.masterSubtitle is string && data.masterSubtitle.size() <= 300 &&
-      data.masterSubtitleHi is string && data.masterSubtitleHi.size() <= 300 &&
-      data.upiId is string && data.upiId.size() <= 120 &&
-      (!('upiPayeeName' in data) || (data.upiPayeeName is string && data.upiPayeeName.size() <= 120)) &&
+      isSafeText(data.masterTitle, 120) &&
+      isSafeText(data.masterTitleHi, 120) &&
+      isSafeText(data.masterSubtitle, 300) &&
+      isSafeText(data.masterSubtitleHi, 300) &&
+      isSafeText(data.upiId, 120) &&
+      (!('upiPayeeName' in data) || isSafeText(data.upiPayeeName, 120)) &&
       data.paymentPhone is string && data.paymentPhone.size() <= 20 &&
-      (!('announcement' in data) || (data.announcement is string && data.announcement.size() <= 300)) &&
-      (!('announcementHi' in data) || (data.announcementHi is string && data.announcementHi.size() <= 300)) &&
+      (!('announcement' in data) || isSafeText(data.announcement, 300)) &&
+      (!('announcementHi' in data) || isSafeText(data.announcementHi, 300)) &&
       (!('showDemoInPublic' in data) || data.showDemoInPublic is bool) &&
       data.updatedAt is timestamp;
     }
@@ -902,19 +914,37 @@ service cloud.firestore {
       }
     }
 
-    // Admin Roles
+    // Admin Roles (locked strictly to verified scanbhilai@gmail.com; no secondary admin writes allowed)
     match /admins/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
-      allow create, update: if isValidId(userId) && isAdmin() &&
-        isValidAdminRole(incoming(), userId) && incoming().createdAt == request.time;
-      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+      allow create, update, delete: if false;
     }
 
-    // Weekly Bhilai Quiz Sponsor Settings (public read, Admin write)
+    function isValidQuizSettings(data) {
+      return data.keys().hasAll([
+        'weekTitle', 'sponsorName', 'sponsorBannerText', 'prizeText', 'questions', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'weekTitle', 'sponsorName', 'sponsorBannerText', 'sponsorBannerUrl',
+        'sponsorLink', 'prizeText', 'questions', 'updatedAt'
+      ]) &&
+      isSafeText(data.weekTitle, 120) &&
+      isSafeText(data.sponsorName, 100) &&
+      isSafeText(data.sponsorBannerText, 220) &&
+      (!('sponsorBannerUrl' in data) || isSafeOptionalHttpUrl(data.sponsorBannerUrl, 1000)) &&
+      (!('sponsorLink' in data) || isSafeOptionalHttpUrl(data.sponsorLink, 300)) &&
+      isSafeText(data.prizeText, 160) &&
+      data.questions is list && data.questions.size() == 3 &&
+      data.updatedAt is timestamp;
+    }
+
+    // Weekly Bhilai Quiz Sponsor Settings (public read, Admin write only with strict schema)
     match /quizSettings/{docId} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if docId == 'current' && isAdmin() &&
+        isValidQuizSettings(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if docId == 'current' && isAdmin();
     }
 
     // Weekly Quiz Entries & Wall of Winners (no raw phone numbers stored here)
@@ -930,10 +960,11 @@ service cloud.firestore {
           'weekTitle', 'winnerPhoto', 'winnerPhotoApproved', 'createdAt'
         ]) &&
         incoming().id == entryId &&
-        incoming().participantName is string && incoming().participantName.size() >= 2 && incoming().participantName.size() <= 80 &&
+        isSafeText(incoming().participantName, 80) && incoming().participantName.size() >= 2 &&
         incoming().score is number && incoming().score >= 0 && incoming().score <= 10 &&
         incoming().totalQuestions is number && incoming().totalQuestions >= 1 && incoming().totalQuestions <= 10 &&
-        incoming().weekTitle is string && incoming().weekTitle.size() <= 120 &&
+        incoming().score <= incoming().totalQuestions &&
+        isSafeText(incoming().weekTitle, 120) && incoming().weekTitle.size() >= 2 &&
         (!('winnerPhoto' in incoming()) || incoming().winnerPhoto == '' || isValidImageValue(incoming().winnerPhoto)) &&
         incoming().winnerPhotoApproved == false &&
         incoming().createdAt == request.time;
@@ -948,7 +979,8 @@ service cloud.firestore {
         incoming().keys().hasOnly(['entryId', 'phone', 'participantName', 'createdAt']) &&
         incoming().entryId == entryId &&
         incoming().phone is string && incoming().phone.size() >= 7 && incoming().phone.size() <= 20 &&
-        incoming().participantName is string && incoming().participantName.size() >= 2 && incoming().participantName.size() <= 80 &&
+        incoming().phone.matches('^[0-9+\\-\\s()]{7,20}$') &&
+        isSafeText(incoming().participantName, 80) && incoming().participantName.size() >= 2 &&
         incoming().createdAt == request.time;
     }
 
@@ -970,12 +1002,17 @@ service cloud.firestore {
         ]) &&
         incoming().id == leadId &&
         isValidId(incoming().businessId) &&
-        incoming().businessName is string && incoming().businessName.size() <= 120 &&
-        (!('businessWhatsapp' in incoming()) || (incoming().businessWhatsapp is string && incoming().businessWhatsapp.size() <= 20)) &&
-        incoming().businessOwnerId is string && incoming().businessOwnerId.size() <= 128 &&
-        incoming().customerName is string && incoming().customerName.size() >= 2 && incoming().customerName.size() <= 100 &&
+        isSafeText(incoming().businessName, 120) && incoming().businessName.size() >= 1 &&
+        (!('businessWhatsapp' in incoming()) || (
+          incoming().businessWhatsapp is string &&
+          incoming().businessWhatsapp.size() <= 20 &&
+          (incoming().businessWhatsapp == '' || incoming().businessWhatsapp.matches('^[0-9+\\-\\s()]{7,20}$'))
+        )) &&
+        incoming().businessOwnerId is string && isValidId(incoming().businessOwnerId) &&
+        isSafeText(incoming().customerName, 100) && incoming().customerName.size() >= 2 &&
         incoming().customerPhone is string && incoming().customerPhone.size() >= 7 && incoming().customerPhone.size() <= 20 &&
-        incoming().requirement is string && incoming().requirement.size() >= 3 && incoming().requirement.size() <= 1000 &&
+        incoming().customerPhone.matches('^[0-9+\\-\\s()]{7,20}$') &&
+        isSafeText(incoming().requirement, 1000) && incoming().requirement.size() >= 3 &&
         incoming().status == 'new' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
@@ -983,7 +1020,9 @@ service cloud.firestore {
         isAdmin() || (
           isSignedIn() &&
           existing().businessOwnerId == request.auth.uid &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          incoming().status in ['new', 'contacted', 'closed'] &&
+          incoming().updatedAt == request.time
         )
       );
       allow delete: if isValidId(leadId) && isAdmin();

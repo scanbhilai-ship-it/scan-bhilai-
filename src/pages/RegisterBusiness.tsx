@@ -25,7 +25,9 @@ import {
   parseGalleryTextarea,
   extractYouTubeVideoId,
   getYouTubeEmbedUrl,
+  safeExternalUrl,
 } from '../utils/planFeatures';
+import { checkRateLimit, recordRateLimit } from '../utils/security';
 import {
   compressCoverImageToDataUrl,
   compressSquareImageToDataUrl,
@@ -393,6 +395,18 @@ const RegisterBusiness: React.FC = () => {
       return;
     }
 
+    if (!isAdmin) {
+      const rl = checkRateLimit('business_register', 60_000, 3);
+      if (!rl.allowed) {
+        setErrorMsg(
+          rl.hourlyExceeded
+            ? `Submission limit reached — please wait ${Math.ceil(rl.waitSeconds / 60)} min before adding another business.`
+            : `Please wait ${rl.waitSeconds}s before submitting another business listing.`
+        );
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       const created = await createBusiness(
@@ -416,6 +430,9 @@ const RegisterBusiness: React.FC = () => {
         },
         { asAdmin: isAdmin }
       );
+      if (!isAdmin) {
+        recordRateLimit('business_register');
+      }
       setCreatedBusiness(created);
     } catch (err) {
       setErrorMsg(
@@ -1037,9 +1054,9 @@ const RegisterBusiness: React.FC = () => {
                         <CheckCircle2 className="h-3.5 w-3.5 flex-shrink-0 text-emerald-600" />
                         <span className="truncate">{locationStatus}</span>
                       </span>
-                      {form.location && (
+                      {safeExternalUrl(form.location) && (
                         <a
-                          href={form.location}
+                          href={safeExternalUrl(form.location) || '#'}
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-emerald-700 hover:underline flex-shrink-0"

@@ -38,6 +38,7 @@ import {
   generateWinnerStatusCardDataUrl,
   shareStatusCardToWhatsApp,
 } from '../utils/winnerStatusCard';
+import { checkRateLimit, recordRateLimit } from '../utils/security';
 
 const QUIZ_SHARE_UNLOCK_KEY = 'scan_bhilai_quiz_share_unlocked';
 const QUIZ_SHARE_URL = 'https://scan-bhilai.vercel.app/#weekly-quiz';
@@ -244,6 +245,16 @@ const WeeklyQuizSection: React.FC = () => {
       return;
     }
 
+    const rl = checkRateLimit('quiz_submit', 60_000, 3);
+    if (!rl.allowed) {
+      setSubmitError(
+        rl.hourlyExceeded
+          ? `Rate limit reached — please wait ${Math.ceil(rl.waitSeconds / 60)} min before submitting again.`
+          : `Please wait ${rl.waitSeconds}s before submitting another quiz entry.`
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
       const saved = await submitQuizEntry({
@@ -254,6 +265,7 @@ const WeeklyQuizSection: React.FC = () => {
         weekTitle: settings.weekTitle,
         winnerPhoto: calculatedScore >= 2 ? winnerPhoto : '',
       });
+      recordRateLimit('quiz_submit');
       setSubmittedEntry(saved);
       setEntries((prev) => [saved, ...prev]);
 

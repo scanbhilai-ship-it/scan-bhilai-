@@ -35,6 +35,7 @@ import {
   toggleSavedItem,
 } from '../utils/platformApi';
 import { submitBusinessLead } from '../utils/monetizationApi';
+import { checkRateLimit, recordRateLimit } from '../utils/security';
 import {
   Bookmark,
   BookmarkCheck,
@@ -295,6 +296,15 @@ const BusinessProfile: React.FC = () => {
       setLeadError('Demo profile preview — quote leads save live on real Premium & VIP businesses.');
       return;
     }
+    const rl = checkRateLimit('lead_submit', 45_000, 5);
+    if (!rl.allowed) {
+      setLeadError(
+        rl.hourlyExceeded
+          ? `Too many quote requests from this device — please wait ${Math.ceil(rl.waitSeconds / 60)} min.`
+          : `Please wait ${rl.waitSeconds}s before sending another quote request.`
+      );
+      return;
+    }
     setLeadSending(true);
     try {
       await submitBusinessLead({
@@ -306,6 +316,7 @@ const BusinessProfile: React.FC = () => {
         customerPhone: leadForm.customerPhone,
         requirement: leadForm.requirement,
       });
+      recordRateLimit('lead_submit');
       setLeadSubmitted({
         name: leadForm.customerName.trim(),
         phone: leadForm.customerPhone.trim(),

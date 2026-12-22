@@ -18,6 +18,11 @@ import {
   QuizEntryContact,
   QuizSettings,
 } from '../types';
+import {
+  sanitizeText,
+  sanitizeSafeHttpUrl,
+  sanitizeImageValue,
+} from './security';
 
 export const DEFAULT_QUIZ_SETTINGS: QuizSettings = {
   weekTitle: 'Bhilai-Durg Weekly Quiz',
@@ -79,14 +84,22 @@ export async function fetchQuizSettings(): Promise<QuizSettings> {
 }
 
 export async function saveQuizSettings(settings: QuizSettings): Promise<void> {
+  const cleanQuestions = settings.questions.slice(0, 3).map((q, idx) => ({
+    id: (q.id || `q${idx + 1}`).replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 20) || `q${idx + 1}`,
+    question: sanitizeText(q.question, 220),
+    options: (Array.isArray(q.options) ? q.options : [])
+      .slice(0, 4)
+      .map((opt) => sanitizeText(opt, 100)),
+    correctIndex: Math.min(3, Math.max(0, Math.round(Number(q.correctIndex) || 0))),
+  }));
   await setDoc(doc(db, 'quizSettings', 'current'), {
-    weekTitle: settings.weekTitle.trim().slice(0, 120),
-    sponsorName: settings.sponsorName.trim().slice(0, 100),
-    sponsorBannerText: settings.sponsorBannerText.trim().slice(0, 220),
-    sponsorBannerUrl: (settings.sponsorBannerUrl || '').trim().slice(0, 1000),
-    sponsorLink: (settings.sponsorLink || '').trim().slice(0, 300),
-    prizeText: settings.prizeText.trim().slice(0, 160),
-    questions: settings.questions.slice(0, 3),
+    weekTitle: sanitizeText(settings.weekTitle, 120) || 'Bhilai-Durg Weekly Quiz',
+    sponsorName: sanitizeText(settings.sponsorName, 100),
+    sponsorBannerText: sanitizeText(settings.sponsorBannerText, 220),
+    sponsorBannerUrl: sanitizeSafeHttpUrl(settings.sponsorBannerUrl, 1000),
+    sponsorLink: sanitizeSafeHttpUrl(settings.sponsorLink, 300),
+    prizeText: sanitizeText(settings.prizeText, 160),
+    questions: cleanQuestions,
     updatedAt: serverTimestamp(),
   });
 }
@@ -131,21 +144,19 @@ export async function submitQuizEntry(input: {
   winnerPhoto?: string;
 }): Promise<QuizEntry> {
   const id = `quiz-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  const cleanName = input.participantName.trim().slice(0, 80);
-  const cleanPhone = input.phone.trim().slice(0, 20);
-  const cleanPhoto =
-    input.winnerPhoto &&
-    /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(input.winnerPhoto) &&
-    input.winnerPhoto.length <= 200000
-      ? input.winnerPhoto
-      : '';
+  const cleanName = sanitizeText(input.participantName, 80);
+  const cleanPhone = input.phone.replace(/[^0-9+\-\s()]/g, '').trim().slice(0, 20);
+  const safeTotal = Math.min(10, Math.max(1, Math.round(Number(input.totalQuestions) || 3)));
+  const safeScore = Math.min(safeTotal, Math.max(0, Math.round(Number(input.score) || 0)));
+  const cleanWeek = sanitizeText(input.weekTitle, 120) || 'Bhilai-Durg Weekly Quiz';
+  const cleanPhoto = sanitizeImageValue(input.winnerPhoto, '');
 
   const entryPayload: Record<string, unknown> = {
     id,
     participantName: cleanName,
-    score: input.score,
-    totalQuestions: input.totalQuestions,
-    weekTitle: input.weekTitle.trim().slice(0, 120),
+    score: safeScore,
+    totalQuestions: safeTotal,
+    weekTitle: cleanWeek,
     winnerPhotoApproved: false,
     createdAt: serverTimestamp(),
   };
@@ -164,9 +175,9 @@ export async function submitQuizEntry(input: {
   return {
     id,
     participantName: cleanName,
-    score: input.score,
-    totalQuestions: input.totalQuestions,
-    weekTitle: input.weekTitle.trim().slice(0, 120),
+    score: safeScore,
+    totalQuestions: safeTotal,
+    weekTitle: cleanWeek,
     winnerPhoto: cleanPhoto || undefined,
     winnerPhotoApproved: false,
   };
@@ -210,12 +221,18 @@ export async function submitBusinessLead(input: {
   const payload = {
     id,
     businessId: input.businessId.replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 128),
-    businessName: input.businessName.trim().slice(0, 120),
-    businessWhatsapp: (input.businessWhatsapp || '').trim().slice(0, 20),
-    businessOwnerId: (input.businessOwnerId || 'system').slice(0, 128),
-    customerName: input.customerName.trim().slice(0, 100),
-    customerPhone: input.customerPhone.trim().slice(0, 20),
-    requirement: input.requirement.trim().slice(0, 1000),
+    businessName: sanitizeText(input.businessName, 120),
+    businessWhatsapp: (input.businessWhatsapp || '')
+      .replace(/[^0-9+\-\s()]/g, '')
+      .trim()
+      .slice(0, 20),
+    businessOwnerId:
+      (input.businessOwnerId || 'system')
+        .replace(/[^a-zA-Z0-9_\-]/g, '')
+        .slice(0, 128) || 'system',
+    customerName: sanitizeText(input.customerName, 100),
+    customerPhone: input.customerPhone.replace(/[^0-9+\-\s()]/g, '').trim().slice(0, 20),
+    requirement: sanitizeText(input.requirement, 1000, { allowNewlines: true }),
     status: 'new' as const,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),

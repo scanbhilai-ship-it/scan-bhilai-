@@ -34,6 +34,13 @@ import {
   OperationType,
 } from '../firebase';
 import {
+  sanitizeText,
+  sanitizeMapUrl,
+  sanitizeYouTubeUrl,
+  sanitizeSafeHttpUrl,
+  sanitizeImageValue,
+} from '../utils/security';
+import {
   Business,
   BusinessPlan,
   BillingCycle,
@@ -128,7 +135,7 @@ export function sanitizeBusinessInput(
       ? raw.paymentStatus
       : 'pending';
 
-  const cleanName = (raw.name || 'New Business').trim().slice(0, 120);
+  const cleanName = sanitizeText(raw.name || 'New Business', 120) || 'New Business';
   const safeName = cleanName.length >= 2 ? cleanName : `${cleanName} Shop`;
 
   const cleanId = (raw.id || slugifyBusinessId(safeName))
@@ -160,18 +167,21 @@ export function sanitizeBusinessInput(
   const cleanGallery = Array.isArray(raw.gallery)
     ? raw.gallery
         .filter((u): u is string => typeof u === 'string')
-        .map((u) => u.trim().slice(0, 1000))
-        .filter((u) => /^https?:\/\//i.test(u))
+        .map((u) => sanitizeSafeHttpUrl(u, 1000))
+        .filter(Boolean)
         .slice(0, 14)
     : [];
 
   const cleanServices = Array.isArray(raw.services)
     ? raw.services
         .filter((s): s is string => typeof s === 'string')
-        .map((s) => s.trim().slice(0, 100))
+        .map((s) => sanitizeText(s, 100))
         .filter(Boolean)
         .slice(0, 25)
     : [];
+
+  const defaultCover =
+    'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=800&q=80';
 
   return {
     id: cleanId || `biz-${Date.now()}`,
@@ -179,27 +189,16 @@ export function sanitizeBusinessInput(
     category: validCategory,
     phone: validPhone,
     whatsapp: validWhatsapp,
-    location: (raw.location || '').trim().slice(0, 500),
-    address: (raw.address || 'Bhilai - Durg, CG').trim().slice(0, 250),
-    timings: (raw.timings || '10:00 AM - 9:00 PM').trim().slice(0, 100),
-    description: (raw.description || '').trim().slice(0, 1500),
-    descriptionHi: (raw.descriptionHi || raw.description || '')
-      .trim()
-      .slice(0, 1500),
-    offerTitle: (raw.offerTitle || '').trim().slice(0, 120),
-    offerBadge: (raw.offerBadge || '').trim().slice(0, 40),
-    image: (() => {
-      const candidate = (
-        raw.image ||
-        'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=800&q=80'
-      ).trim();
-      if (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(candidate)) {
-        return candidate.length <= 200000
-          ? candidate
-          : 'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=800&q=80';
-      }
-      return candidate.slice(0, 1000);
-    })(),
+    location: sanitizeMapUrl(raw.location, 500),
+    address: sanitizeText(raw.address || 'Bhilai - Durg, CG', 250) || 'Bhilai - Durg, CG',
+    timings: sanitizeText(raw.timings || '10:00 AM - 9:00 PM', 100) || '10:00 AM - 9:00 PM',
+    description: sanitizeText(raw.description, 1500, { allowNewlines: true }),
+    descriptionHi: sanitizeText(raw.descriptionHi || raw.description, 1500, {
+      allowNewlines: true,
+    }),
+    offerTitle: sanitizeText(raw.offerTitle, 120),
+    offerBadge: sanitizeText(raw.offerBadge, 40),
+    image: sanitizeImageValue(raw.image, defaultCover),
     rating: safeRating,
     reviews: safeReviews,
     isVerified: Boolean(raw.isVerified),
@@ -209,32 +208,25 @@ export function sanitizeBusinessInput(
     billingCycle: validCycle,
     planAmount: computedPlanAmount,
     paymentStatus: validPaymentStatus,
-    paymentRef: (raw.paymentRef || '').trim().slice(0, 120),
-    validUntil: (raw.validUntil || '').trim().slice(0, 40),
+    paymentRef: sanitizeText(raw.paymentRef, 120),
+    validUntil: sanitizeText(raw.validUntil, 40),
     ownerId:
       (raw.ownerId || fallbackOwnerId || 'system')
         .replace(/[^a-zA-Z0-9_\-]/g, '')
         .slice(0, 128) || 'system',
     gallery: cleanGallery,
     services: cleanServices,
-    videoUrl: (raw.videoUrl || '').trim().slice(0, 300),
-    instagramUrl: (raw.instagramUrl || '').trim().slice(0, 300),
-    facebookUrl: (raw.facebookUrl || '').trim().slice(0, 300),
-    youtubeUrl: (raw.youtubeUrl || '').trim().slice(0, 300),
-    bannerUrl: (raw.bannerUrl || '').trim().slice(0, 1000),
+    videoUrl: sanitizeYouTubeUrl(raw.videoUrl, 300),
+    instagramUrl: sanitizeSafeHttpUrl(raw.instagramUrl, 300),
+    facebookUrl: sanitizeSafeHttpUrl(raw.facebookUrl, 300),
+    youtubeUrl: sanitizeYouTubeUrl(raw.youtubeUrl, 300),
+    bannerUrl: sanitizeSafeHttpUrl(raw.bannerUrl, 1000),
     isDemo: Boolean(raw.isDemo),
     isSuspended: Boolean(raw.isSuspended),
     trustedOffers: Boolean(raw.trustedOffers),
     verifiedBadgeRequested: Boolean(raw.verifiedBadgeRequested),
-    verificationDocNumber: (raw.verificationDocNumber || '').trim().slice(0, 80),
-    verificationDocImage: (() => {
-      const candidate = (raw.verificationDocImage || '').trim();
-      if (!candidate) return '';
-      if (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(candidate)) {
-        return candidate.length <= 200000 ? candidate : '';
-      }
-      return candidate.slice(0, 1000);
-    })(),
+    verificationDocNumber: sanitizeText(raw.verificationDocNumber, 80),
+    verificationDocImage: sanitizeImageValue(raw.verificationDocImage, ''),
   };
 }
 
@@ -332,7 +324,6 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [isAdminDoc, setIsAdminDoc] = useState(false);
 
   const [cloudActiveBusinesses, setCloudActiveBusinesses] = useState<
     Business[]
@@ -344,7 +335,8 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
     DEFAULT_MASTER_SETTINGS
   );
 
-  const isAdmin = Boolean(isAdminEmail(user) || isAdminDoc);
+  // Strict admin lock: only verified scanbhilai@gmail.com account
+  const isAdmin = isAdminEmail(user);
   const isCloudInitialized = Boolean(masterSettings.initialized);
 
   const visibleCloudBusinesses = cloudActiveBusinesses.filter((b) => {
@@ -386,19 +378,6 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         } catch {
           // Non-blocking profile sync
         }
-
-        if (!isAdminEmail(currentUser)) {
-          try {
-            const adminSnap = await getDoc(doc(db, 'admins', currentUser.uid));
-            setIsAdminDoc(adminSnap.exists());
-          } catch {
-            setIsAdminDoc(false);
-          }
-        } else {
-          setIsAdminDoc(true);
-        }
-      } else {
-        setIsAdminDoc(false);
       }
       setAuthReady(true);
     });
@@ -823,31 +802,40 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       const payload = {
         initialized: true,
-        masterTitle: (
-          settings.masterTitle ?? masterSettings.masterTitle
-        ).slice(0, 120),
-        masterTitleHi: (
-          settings.masterTitleHi ?? masterSettings.masterTitleHi
-        ).slice(0, 120),
-        masterSubtitle: (
-          settings.masterSubtitle ?? masterSettings.masterSubtitle
-        ).slice(0, 300),
-        masterSubtitleHi: (
-          settings.masterSubtitleHi ?? masterSettings.masterSubtitleHi
-        ).slice(0, 300),
-        upiId: (settings.upiId ?? masterSettings.upiId ?? DEFAULT_UPI_ID).slice(0, 120),
-        upiPayeeName: (
-          settings.upiPayeeName ?? masterSettings.upiPayeeName ?? DEFAULT_UPI_PAYEE_NAME
-        ).slice(0, 120),
+        masterTitle: sanitizeText(
+          settings.masterTitle ?? masterSettings.masterTitle,
+          120
+        ),
+        masterTitleHi: sanitizeText(
+          settings.masterTitleHi ?? masterSettings.masterTitleHi,
+          120
+        ),
+        masterSubtitle: sanitizeText(
+          settings.masterSubtitle ?? masterSettings.masterSubtitle,
+          300
+        ),
+        masterSubtitleHi: sanitizeText(
+          settings.masterSubtitleHi ?? masterSettings.masterSubtitleHi,
+          300
+        ),
+        upiId: sanitizeText(settings.upiId ?? masterSettings.upiId ?? DEFAULT_UPI_ID, 120),
+        upiPayeeName: sanitizeText(
+          settings.upiPayeeName ?? masterSettings.upiPayeeName ?? DEFAULT_UPI_PAYEE_NAME,
+          120
+        ),
         paymentPhone: (
           settings.paymentPhone ?? masterSettings.paymentPhone
-        ).slice(0, 20),
-        announcement: (
-          settings.announcement ?? masterSettings.announcement ?? ''
-        ).slice(0, 300),
-        announcementHi: (
-          settings.announcementHi ?? masterSettings.announcementHi ?? ''
-        ).slice(0, 300),
+        )
+          .replace(/[^0-9+\-\s()]/g, '')
+          .slice(0, 20),
+        announcement: sanitizeText(
+          settings.announcement ?? masterSettings.announcement ?? '',
+          300
+        ),
+        announcementHi: sanitizeText(
+          settings.announcementHi ?? masterSettings.announcementHi ?? '',
+          300
+        ),
         showDemoInPublic:
           settings.showDemoInPublic ?? Boolean(masterSettings.showDemoInPublic),
         updatedAt: serverTimestamp(),
