@@ -447,6 +447,11 @@ const PricingPage: React.FC = () => {
                 <p className="text-xs md:text-sm text-slate-600 font-medium mt-1">
                   Optional add-on for any plan. Submit your Shop/GST photo or registration number during signup. Once Admin reviews and approves your proof, the green Verified Tick appears on your business card and profile.
                 </p>
+                <p className="text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mt-2">
+                  {language === 'hi'
+                    ? 'अस्वीकरण: Verified Badge केवल दस्तावेज़ों की जाँच होने के बाद Admin approval से ही मिलेगा।'
+                    : 'Disclaimer: Badge is granted strictly after documents are checked and approved by the Admin.'}
+                </p>
               </div>
             </label>
             <div className="flex flex-col gap-2 flex-shrink-0">

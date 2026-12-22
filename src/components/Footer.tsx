@@ -92,6 +92,7 @@ const Footer: React.FC = () => {
             <Link to="/about" className="text-xs font-bold text-slate-600 hover:text-brand-green">{t.nav.about}</Link>
             <Link to="/contact" className="text-xs font-bold text-slate-600 hover:text-brand-green">{t.nav.contact}</Link>
             <Link to="/privacy" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'गोपनीयता नीति' : 'Privacy Policy'}</Link>
+            <Link to="/refund-policy" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'रिफंड नीति' : 'Refund Policy'}</Link>
             <Link to="/terms" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'नियम और शर्तें' : 'Terms & Conditions'}</Link>
             {isAdmin && (
               <Link to="/admin" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'एडमिन पैनल' : 'Admin Panel'}</Link>

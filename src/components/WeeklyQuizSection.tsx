@@ -14,6 +14,7 @@ import {
   QrCode,
   Lock,
   Bell,
+  FileText,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
@@ -107,6 +108,7 @@ const WeeklyQuizSection: React.FC = () => {
   const [cardBusy, setCardBusy] = useState(false);
   const [shareNote, setShareNote] = useState('');
   const [showSponsorUpi, setShowSponsorUpi] = useState(false);
+  const [showRulesModal, setShowRulesModal] = useState(false);
   const [quizUnlocked, setQuizUnlocked] = useState<boolean>(() => {
     try {
       return localStorage.getItem(QUIZ_SHARE_UNLOCK_KEY) === '1';
@@ -648,6 +650,16 @@ const WeeklyQuizSection: React.FC = () => {
                 </p>
               )}
             </div>
+            <div className="mt-4 text-center">
+              <button
+                type="button"
+                onClick={() => setShowRulesModal(true)}
+                className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500 hover:text-brand-navy underline underline-offset-4 transition-colors"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>Contest Rules / नियम व शर्तें</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -669,6 +681,68 @@ const WeeklyQuizSection: React.FC = () => {
           payeeName={masterSettings.upiPayeeName || DEFAULT_UPI_PAYEE_NAME}
           adminPhone={masterSettings.paymentPhone || '7047100343'}
         />
+
+        {showRulesModal && (
+          <div
+            className="fixed inset-0 z-[2250] bg-brand-navy/70 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setShowRulesModal(false)}
+          >
+            <div
+              className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100 relative max-h-[88vh] overflow-y-auto space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={() => setShowRulesModal(false)}
+                aria-label="Close contest rules"
+                className="absolute top-4 right-4 p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              <div className="flex items-center gap-2.5 pr-8">
+                <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0">
+                  <FileText className="h-5 w-5" />
+                </div>
+                <h4 className="text-lg font-black text-brand-navy">
+                  {isHi ? 'प्रतियोगिता के नियम व शर्तें' : 'Weekly Quiz Contest Rules'}
+                </h4>
+              </div>
+              <ul className="list-disc pl-5 space-y-2 text-xs sm:text-sm text-slate-700 font-medium leading-relaxed">
+                {isHi ? (
+                  <>
+                    <li><strong>100% निःशुल्क एंट्री:</strong> इस साप्ताहिक क्विज़ में भाग लेने का कोई शुल्क नहीं है। यह केवल स्थानीय ज्ञान पर आधारित प्रतियोगिता है।</li>
+                    <li><strong>पात्रता:</strong> भिलाई, दुर्ग और राजनांदगांव क्षेत्र के निवासी भाग ले सकते हैं। प्रति व्यक्ति/मोबाइल नंबर सप्ताह में 1 मान्य एंट्री स्वीकृत होगी।</li>
+                    <li><strong>एंट्री अनलॉक:</strong> प्रतियोगिता शुरू करने के लिए इसे अपने WhatsApp स्टेटस पर लगाना या किसी 1 दोस्त/ग्रुप को शेयर करना आवश्यक है।</li>
+                    <li><strong>विजेता चयन व फोटो:</strong> सर्वाधिक सही उत्तर देने वालों में से विजेता चुना जाएगा (बराबर स्कोर होने पर Admin द्वारा निष्पक्ष चयन)। विजेता की फोटो Admin approval के बाद ही विजेताओं की दीवार पर दिखेगी।</li>
+                    <li><strong>इनाम वितरण:</strong> घोषित गिफ्ट वाउचर/इनाम रजिस्टर्ड WhatsApp नंबर के माध्यम से दिए जाएंगे।</li>
+                    <li><strong>निष्पक्ष खेल:</strong> फर्जी/डुप्लीकेट एंट्री, स्पैम या अनुचित फोटो अपलोड करने पर एंट्री रद्द की जा सकती है। किसी भी विवाद में Admin का निर्णय अंतिम होगा।</li>
+                  </>
+                ) : (
+                  <>
+                    <li><strong>100% Free Entry:</strong> There is no entry fee. This is a free, skill-based local knowledge contest.</li>
+                    <li><strong>Eligibility:</strong> Open to residents of the Bhilai-Durg-Rajnandgaon region. One valid entry per person/phone number per week.</li>
+                    <li><strong>Entry Unlock:</strong> Sharing the contest once on WhatsApp Status or with a friend/group unlocks weekly participation.</li>
+                    <li><strong>Winner Selection &amp; Photos:</strong> Winners are selected based on highest score (ties resolved fairly by Admin). Winner photos appear on the Wall of Winners strictly after Admin approval.</li>
+                    <li><strong>Prizes:</strong> Sponsored gift vouchers/prizes are coordinated via the registered WhatsApp number and are non-transferable.</li>
+                    <li><strong>Fair Play:</strong> Fake/duplicate entries, spam, or inappropriate photos result in disqualification. Admin&apos;s decision is final in all matters.</li>
+                  </>
+                )}
+              </ul>
+              <p className="text-[11px] font-bold text-slate-500 pt-2 border-t border-slate-100">
+                {isHi
+                  ? 'सहायता / शिकायत संपर्क: scanbhilai@gmail.com'
+                  : 'Support / Grievance Contact: scanbhilai@gmail.com'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowRulesModal(false)}
+                className="w-full py-3 rounded-xl bg-brand-navy text-white font-black text-xs uppercase tracking-wider hover:opacity-95"
+              >
+                {isHi ? 'समझ गया / बंद करें' : 'Got It / Close'}
+              </button>
+            </div>
+          </div>
+        )}
       </section>
     );
   }
@@ -1214,6 +1288,17 @@ const WeeklyQuizSection: React.FC = () => {
             </div>
           </div>
         </div>
+
+        <div className="px-5 sm:px-8 py-3 bg-slate-50 border-t border-slate-100 text-center">
+          <button
+            type="button"
+            onClick={() => setShowRulesModal(true)}
+            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500 hover:text-brand-navy underline underline-offset-4 transition-colors"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>Contest Rules / नियम व शर्तें</span>
+          </button>
+        </div>
       </div>
       <UpiPaymentModal
         isOpen={showSponsorUpi}
@@ -1233,6 +1318,68 @@ const WeeklyQuizSection: React.FC = () => {
         payeeName={masterSettings.upiPayeeName || DEFAULT_UPI_PAYEE_NAME}
         adminPhone={masterSettings.paymentPhone || '7047100343'}
       />
+
+      {showRulesModal && (
+        <div
+          className="fixed inset-0 z-[2250] bg-brand-navy/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowRulesModal(false)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100 relative max-h-[88vh] overflow-y-auto space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setShowRulesModal(false)}
+              aria-label="Close contest rules"
+              className="absolute top-4 right-4 p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <div className="flex items-center gap-2.5 pr-8">
+              <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0">
+                <FileText className="h-5 w-5" />
+              </div>
+              <h4 className="text-lg font-black text-brand-navy">
+                {isHi ? 'प्रतियोगिता के नियम व शर्तें' : 'Weekly Quiz Contest Rules'}
+              </h4>
+            </div>
+            <ul className="list-disc pl-5 space-y-2 text-xs sm:text-sm text-slate-700 font-medium leading-relaxed">
+              {isHi ? (
+                <>
+                  <li><strong>100% निःशुल्क एंट्री:</strong> इस साप्ताहिक क्विज़ में भाग लेने का कोई शुल्क नहीं है। यह केवल स्थानीय ज्ञान पर आधारित प्रतियोगिता है।</li>
+                  <li><strong>पात्रता:</strong> भिलाई, दुर्ग और राजनांदगांव क्षेत्र के निवासी भाग ले सकते हैं। प्रति व्यक्ति/मोबाइल नंबर सप्ताह में 1 मान्य एंट्री स्वीकृत होगी।</li>
+                  <li><strong>एंट्री अनलॉक:</strong> प्रतियोगिता शुरू करने के लिए इसे अपने WhatsApp स्टेटस पर लगाना या किसी 1 दोस्त/ग्रुप को शेयर करना आवश्यक है।</li>
+                  <li><strong>विजेता चयन व फोटो:</strong> सर्वाधिक सही उत्तर देने वालों में से विजेता चुना जाएगा (बराबर स्कोर होने पर Admin द्वारा निष्पक्ष चयन)। विजेता की फोटो Admin approval के बाद ही विजेताओं की दीवार पर दिखेगी।</li>
+                  <li><strong>इनाम वितरण:</strong> घोषित गिफ्ट वाउचर/इनाम रजिस्टर्ड WhatsApp नंबर के माध्यम से दिए जाएंगे।</li>
+                  <li><strong>निष्पक्ष खेल:</strong> फर्जी/डुप्लीकेट एंट्री, स्पैम या अनुचित फोटो अपलोड करने पर एंट्री रद्द की जा सकती है। किसी भी विवाद में Admin का निर्णय अंतिम होगा।</li>
+                </>
+              ) : (
+                <>
+                  <li><strong>100% Free Entry:</strong> There is no entry fee. This is a free, skill-based local knowledge contest.</li>
+                  <li><strong>Eligibility:</strong> Open to residents of the Bhilai-Durg-Rajnandgaon region. One valid entry per person/phone number per week.</li>
+                  <li><strong>Entry Unlock:</strong> Sharing the contest once on WhatsApp Status or with a friend/group unlocks weekly participation.</li>
+                  <li><strong>Winner Selection &amp; Photos:</strong> Winners are selected based on highest score (ties resolved fairly by Admin). Winner photos appear on the Wall of Winners strictly after Admin approval.</li>
+                  <li><strong>Prizes:</strong> Sponsored gift vouchers/prizes are coordinated via the registered WhatsApp number and are non-transferable.</li>
+                  <li><strong>Fair Play:</strong> Fake/duplicate entries, spam, or inappropriate photos result in disqualification. Admin&apos;s decision is final in all matters.</li>
+                </>
+              )}
+            </ul>
+            <p className="text-[11px] font-bold text-slate-500 pt-2 border-t border-slate-100">
+              {isHi
+                ? 'सहायता / शिकायत संपर्क: scanbhilai@gmail.com'
+                : 'Support / Grievance Contact: scanbhilai@gmail.com'}
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowRulesModal(false)}
+              className="w-full py-3 rounded-xl bg-brand-navy text-white font-black text-xs uppercase tracking-wider hover:opacity-95"
+            >
+              {isHi ? 'समझ गया / बंद करें' : 'Got It / Close'}
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 };

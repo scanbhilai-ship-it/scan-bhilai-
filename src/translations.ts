@@ -202,7 +202,25 @@ export const translations = {
       securityTitle: "Data Storage & Access",
       securityText: "Application data is stored on Google Firebase (Cloud Firestore) and protected by Firebase Authentication and Firestore Security Rules limiting edits to authorized owners and Admins. We do not sell your personal information to third parties. Because this platform is in pre-launch development, please do not submit sensitive passwords, bank PINs, or OTPs.",
       cookiesTitle: "Browser Storage & Analytics",
-      cookiesText: "This website does not use third-party advertising analytics or custom marketing cookies. It uses browser local storage for daily aggregate visit counting (sb_unique_YYYY-MM-DD) and standard Firebase Authentication session storage when you sign in with Google."
+      cookiesText: "This website does not use third-party advertising analytics or custom marketing cookies. It uses browser local storage for daily aggregate visit counting (sb_unique_YYYY-MM-DD) and standard Firebase Authentication session storage when you sign in with Google.",
+      retentionTitle: "Data Retention Period",
+      retentionText: "We retain personal and business records only as long as necessary to operate the directory, verify payments, prevent fraud/spam, or comply with legal obligations:",
+      retentionItems: [
+        "Active user accounts & business listings: retained while your account or listing remains active.",
+        "Expired or paused listings: retained up to 12 months so you can easily renew without losing your permanent QR URL (unless you request earlier deletion).",
+        "Payment reference hashes (UTR), verification logs & 90-day trial cooldown hashes: retained up to 3 years in hashed or Admin-restricted form for fraud prevention and accounting records.",
+        "Weekly Quiz entries & Launch Waitlist contacts: retained up to 12 months (or removed earlier on request).",
+        "Daily aggregate site analytics (views, calls, shares): non-personal counts retained indefinitely."
+      ],
+      deletionTitle: "Data Deletion Request",
+      deletionText: "You have the right to request permanent deletion of your account profile, business listing, uploaded verification documents, enquiries, or waitlist phone number at any time:",
+      deletionSteps: [
+        "Send an email to scanbhilai@gmail.com with the subject line \"Data Deletion Request\".",
+        "Email from your registered Gmail account (or mention your Business ID / registered phone number for ownership verification).",
+        "Our team will verify and permanently delete eligible personal records within 7–15 business days (excluding legally required hashed anti-fraud/tax records) and confirm via email."
+      ],
+      grievanceTitle: "Grievance Officer & Contact Details",
+      grievanceText: "For any privacy concerns, data correction/deletion requests, or grievances, please reach out to our Grievance Contact Desk:"
     }
   },
   hi: {
@@ -408,7 +426,25 @@ export const translations = {
       securityTitle: "डेटा स्टोरेज और एक्सेस",
       securityText: "ऐप का डेटा Google Firebase (Cloud Firestore) पर स्टोर होता है और Firebase Authentication व Firestore Security Rules से सुरक्षित किया गया है ताकि एडिटिंग केवल अधिकृत मालिक और एडमिन तक सीमित रहे। हम आपकी व्यक्तिगत जानकारी तीसरे पक्ष को नहीं बेचते। कृपया किसी भी फॉर्म में बैंक PIN, OTP या पासवर्ड न डालें।",
       cookiesTitle: "ब्राउज़र स्टोरेज और एनालिटिक्स",
-      cookiesText: "यह वेबसाइट किसी थर्ड-पार्टी विज्ञापन एनालिटिक्स या मार्केटिंग कुकीज़ का उपयोग नहीं करती। इसमें दैनिक एग्रीगेट विज़िट काउंट के लिए ब्राउज़र localStorage (sb_unique_YYYY-MM-DD) और Google साइन-इन के समय मानक Firebase Authentication सेशन स्टोरेज का उपयोग होता है।"
+      cookiesText: "यह वेबसाइट किसी थर्ड-पार्टी विज्ञापन एनालिटिक्स या मार्केटिंग कुकीज़ का उपयोग नहीं करती। इसमें दैनिक एग्रीगेट विज़िट काउंट के लिए ब्राउज़र localStorage (sb_unique_YYYY-MM-DD) और Google साइन-इन के समय मानक Firebase Authentication सेशन स्टोरेज का उपयोग होता है।",
+      retentionTitle: "डेटा रखने की अवधि (Data Retention Period)",
+      retentionText: "हम आपका व्यक्तिगत व बिजनेस डेटा केवल उतने समय तक रखते हैं जितना प्लेटफॉर्म चलाने, भुगतान सत्यापन, धोखाधड़ी रोकने या कानूनी दायित्वों के लिए आवश्यक है:",
+      retentionItems: [
+        "सक्रिय अकाउंट और बिजनेस लिस्टिंग: जब तक आपका अकाउंट या लिस्टिंग सक्रिय रहती है।",
+        "समाप्त (Expired / Paused) लिस्टिंग: अधिकतम 12 महीने तक (ताकि आप अपना वही परमानेंट QR बिना खोए आसानी से रिन्यू कर सकें), जब तक आप पहले हटाने का अनुरोध न करें।",
+        "भुगतान संदर्भ हैश (UTR hash), वेरिफिकेशन लॉग और 90-दिन कूलडाउन हैश: धोखाधड़ी रोकने और लेखा रिकॉर्ड के लिए अधिकतम 3 वर्ष तक सुरक्षित/हैश रूप में।",
+        "साप्ताहिक क्विज़ एंट्री और वेटलिस्ट नंबर: अधिकतम 12 महीने तक (या आपके अनुरोध पर पहले हटा दिए जाते हैं)।",
+        "दैनिक एग्रीगेट एनालिटिक्स (व्यूज, कॉल्स, शेयर): बिना व्यक्तिगत पहचान वाले आंकड़े स्थायी रूप से।"
+      ],
+      deletionTitle: "डेटा हटाने का अनुरोध (Data Deletion Request)",
+      deletionText: "आप किसी भी समय अपने अकाउंट, बिजनेस लिस्टिंग, अपलोड किए गए वेरिफिकेशन दस्तावेज़, या वेटलिस्ट नंबर को स्थायी रूप से हटाने का अनुरोध कर सकते हैं:",
+      deletionSteps: [
+        "scanbhilai@gmail.com पर \"Data Deletion Request\" विषय के साथ ईमेल भेजें।",
+        "कृपया अपने रजिस्टर्ड Gmail अकाउंट से ईमेल करें (या पहचान की पुष्टि के लिए अपना Business ID / रजिस्टर्ड मोबाइल नंबर लिखें)।",
+        "सत्यापन के बाद 7–15 कार्यदिवसों के भीतर आपका पात्र डेटा स्थायी रूप से हटाकर ईमेल द्वारा पुष्टि भेजी जाएगी (कानूनी रूप से आवश्यक हैश रिकॉर्ड को छोड़कर)।"
+      ],
+      grievanceTitle: "शिकायत निवारण अधिकारी एवं संपर्क (Grievance Contact)",
+      grievanceText: "गोपनीयता से जुड़े किसी भी प्रश्न, डेटा सुधार/हटाने के अनुरोध या शिकायत के लिए सीधे हमसे संपर्क करें:"
     }
   }
 };

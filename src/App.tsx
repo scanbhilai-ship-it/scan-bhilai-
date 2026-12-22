@@ -19,6 +19,7 @@ import PricingPage from './pages/Pricing';
 import Contact from './pages/Contact';
 import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
+import RefundPolicy from './pages/RefundPolicy';
 import AdminDashboard from './pages/Admin';
 import Offers from './pages/Offers';
 import Services from './pages/Services';
@@ -76,6 +77,7 @@ export default function App() {
                     <Route path="/contact" element={<Contact />} />
                     <Route path="/terms" element={<Terms />} />
                     <Route path="/privacy" element={<Privacy />} />
+                    <Route path="/refund-policy" element={<RefundPolicy />} />
                     <Route path="/admin" element={<AdminDashboard />} />
                   </Routes>
                 </AnimatePresence>

@@ -4,12 +4,20 @@ import {
   Smartphone,
   Copy,
   Check,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
   MessageCircle,
   ShieldCheck,
   IndianRupee,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { DEFAULT_UPI_ID, DEFAULT_UPI_PAYEE_NAME } from '../types';
+import {
+  DUPLICATE_UTR_MESSAGE_EN,
+  checkDuplicateUtr,
+  isRealUtrRef,
+} from '../utils/utrProtection';
 
 export interface UpiPaymentModalProps {
   isOpen: boolean;
@@ -46,13 +54,44 @@ const UpiPaymentModal: React.FC<UpiPaymentModalProps> = ({
   const [utr, setUtr] = useState(initialUtr);
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [utrError, setUtrError] = useState('');
+  const [utrCheckState, setUtrCheckState] = useState<
+    'idle' | 'checking' | 'ok' | 'duplicate'
+  >('idle');
 
   useEffect(() => {
     if (isOpen) {
       setUtr(initialUtr);
       setUtrError('');
+      setUtrCheckState('idle');
     }
   }, [isOpen, initialUtr]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const trimmed = utr.trim();
+    if (!isRealUtrRef(trimmed)) {
+      setUtrCheckState('idle');
+      return;
+    }
+    let cancelled = false;
+    setUtrCheckState('checking');
+    const timer = setTimeout(() => {
+      void checkDuplicateUtr(trimmed).then((res) => {
+        if (cancelled) return;
+        if (res.duplicate) {
+          setUtrCheckState('duplicate');
+          setUtrError(DUPLICATE_UTR_MESSAGE_EN);
+        } else {
+          setUtrCheckState('ok');
+          setUtrError('');
+        }
+      });
+    }, 450);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isOpen, utr]);
 
   if (!isOpen) return null;
 
@@ -100,6 +139,16 @@ const UpiPaymentModal: React.FC<UpiPaymentModalProps> = ({
     if (digitsOnly.length < 6) {
       e.preventDefault();
       setUtrError('Please enter a valid UTR / Transaction ID (e.g. 12-digit UPI ref number).');
+      return;
+    }
+    if (utrCheckState === 'checking') {
+      e.preventDefault();
+      setUtrError('Verifying UTR number, please wait a moment...');
+      return;
+    }
+    if (utrCheckState === 'duplicate') {
+      e.preventDefault();
+      setUtrError(DUPLICATE_UTR_MESSAGE_EN);
       return;
     }
     setUtrError('');
@@ -198,8 +247,21 @@ const UpiPaymentModal: React.FC<UpiPaymentModalProps> = ({
               maxLength={32}
               className="w-full mt-1.5 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm text-brand-navy focus:outline-none focus:border-brand-green focus:bg-white"
             />
+            {utrCheckState === 'checking' && (
+              <p className="text-[11px] font-bold text-slate-500 mt-1 flex items-center gap-1.5">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking UTR uniqueness in Firestore...
+              </p>
+            )}
+            {utrCheckState === 'ok' && !utrError && (
+              <p className="text-[11px] font-bold text-emerald-700 mt-1 flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5" /> UTR available — ready to confirm!
+              </p>
+            )}
             {utrError && (
-              <p className="text-[11px] font-bold text-rose-600 mt-1">{utrError}</p>
+              <p className="text-[11px] font-bold text-rose-600 mt-1.5 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 flex items-start gap-1.5">
+                <AlertCircle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+                <span>{utrError}</span>
+              </p>
             )}
           </div>
 

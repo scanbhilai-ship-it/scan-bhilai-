@@ -1077,5 +1077,23 @@ service cloud.firestore {
         (isAdmin() || incoming().unlockDate >= existing().unlockDate);
       allow delete: if isValidId(cooldownId) && isAdmin();
     }
+
+    // Hashed Used UPI UTR Registry (exact-key get to reject duplicates; zero raw PII; immutable create-only)
+    match /usedUtrs/{utrHash} {
+      allow get: if isValidId(utrHash);
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isEmailVerified() && isValidId(utrHash) &&
+        incoming().keys().hasAll(['id', 'amount', 'purpose', 'businessId', 'createdAt']) &&
+        incoming().keys().hasOnly(['id', 'amount', 'purpose', 'businessId', 'createdAt']) &&
+        incoming().id == utrHash &&
+        utrHash.matches('^utr-[a-f0-9]{64}$') &&
+        incoming().amount is number && incoming().amount >= 0 && incoming().amount <= 500000 &&
+        incoming().purpose in ['business', 'upgrade', 'verified_badge', 'quiz_sponsor', 'other'] &&
+        incoming().businessId is string && incoming().businessId.size() <= 128 &&
+        (incoming().businessId == '' || isValidId(incoming().businessId)) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(utrHash) && isAdmin();
+    }
   }
 }

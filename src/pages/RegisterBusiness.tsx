@@ -37,6 +37,11 @@ import {
 import FreeTrialRenewalCard from '../components/FreeTrialRenewalCard';
 import { checkRateLimit, recordRateLimit } from '../utils/security';
 import {
+  checkDuplicateUtr,
+  getDuplicateUtrMessage,
+  isRealUtrRef,
+} from '../utils/utrProtection';
+import {
   compressCoverImageToDataUrl,
   compressSquareImageToDataUrl,
 } from '../utils/coverImageUpload';
@@ -462,6 +467,14 @@ const RegisterBusiness: React.FC = () => {
           : 'Please complete the plan payment and enter your UPI Transaction / UTR reference number (or select the 30-Day Free Trial plan to start free).'
       );
       return;
+    }
+
+    if (!isAdmin && !isFreePlan && isRealUtrRef(form.paymentRef)) {
+      const utrCheck = await checkDuplicateUtr(form.paymentRef);
+      if (utrCheck.duplicate) {
+        setErrorMsg(getDuplicateUtrMessage(language));
+        return;
+      }
     }
 
     if (!isAdmin) {
@@ -1572,6 +1585,11 @@ const RegisterBusiness: React.FC = () => {
                     </div>
                     <p className="text-[11px] font-medium text-slate-600 mt-1">
                       Optional add-on. Submit your GST/Registration number or upload a Shop/GST photo (compressed free in-browser). Admin reviews &amp; enables the green Verified Tick in 1 click.
+                    </p>
+                    <p className="text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mt-2">
+                      {language === 'hi'
+                        ? 'अस्वीकरण (Disclaimer): Verified Badge पेमेंट या फोटो अपलोड करते ही अपने-आप नहीं मिलेगा। यह बैज केवल दस्तावेज़ों की जाँच और Admin approval के बाद ही दिया जाएगा।'
+                        : 'Disclaimer: The Verified & Trusted Badge is granted strictly after physical/document verification and manual Admin approval (not automatically upon payment).'}
                     </p>
                   </div>
                 </label>

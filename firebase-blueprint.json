@@ -367,6 +367,19 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "keyType", "trialEndDate", "unlockDate", "lastBusinessId", "updatedAt"]
+    },
+    "UsedUtr": {
+      "title": "UsedUtr",
+      "description": "SHA-256 hashed UPI UTR/Transaction ID registry preventing duplicate payment reuse (zero raw PII).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^utr-[a-f0-9]{64}$" },
+        "amount": { "type": "number" },
+        "purpose": { "type": "string", "enum": ["business", "upgrade", "verified_badge", "quiz_sponsor", "other"] },
+        "businessId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "amount", "purpose", "businessId", "createdAt"]
     }
   },
   "firestore": {
@@ -391,6 +404,7 @@
     "/admins/{userId}": { "schema": { "$ref": "#/entities/AdminRole" }, "description": "Admin role grants." },
     "/quizSettings/{docId}": { "schema": { "$ref": "#/entities/QuizSettings" }, "description": "Weekly quiz mode, sponsor settings & questions." },
     "/quizWaitlist/{waitlistId}": { "schema": { "$ref": "#/entities/QuizWaitlist" }, "description": "Private quiz launch notification waitlist (Admin read only)." },
-    "/freeTrialCooldowns/{cooldownId}": { "schema": { "$ref": "#/entities/FreeTrialCooldown" }, "description": "Hashed 90-day Free Trial cooldown tracker (exact-key get only)." }
+    "/freeTrialCooldowns/{cooldownId}": { "schema": { "$ref": "#/entities/FreeTrialCooldown" }, "description": "Hashed 90-day Free Trial cooldown tracker (exact-key get only)." },
+    "/usedUtrs/{utrHash}": { "schema": { "$ref": "#/entities/UsedUtr" }, "description": "Immutable SHA-256 hashed UPI UTR registry preventing duplicate submission." }
   }
 }

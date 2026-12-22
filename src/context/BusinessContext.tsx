@@ -49,6 +49,7 @@ import {
   NetworkSettings,
   PaymentStatus,
   PLAN_CYCLE_PRICES,
+  VERIFIED_BADGE_ADDON_PRICE,
   DEFAULT_UPI_ID,
   DEFAULT_UPI_PAYEE_NAME,
   getCycleFromAmount,
@@ -66,6 +67,13 @@ import {
   isCooldownUnlocked,
   recordFreeTrialCooldown,
 } from '../utils/freeTrialCooldown';
+import {
+  DUPLICATE_UTR_MESSAGE_EN,
+  checkDuplicateUtr,
+  hashUtrDocId,
+  isRealUtrRef,
+  recordUsedUtr,
+} from '../utils/utrProtection';
 
 export const VALID_CATEGORIES = [
   'property',
@@ -636,12 +644,52 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
     );
 
     const path = `businesses/${sanitized.id}`;
+    const hasRealUtr = isRealUtrRef(sanitized.paymentRef);
+    const utrHash = hasRealUtr ? await hashUtrDocId(sanitized.paymentRef) : '';
+    if (hasRealUtr && !adminCreate) {
+      const utrCheck = await checkDuplicateUtr(sanitized.paymentRef);
+      if (utrCheck.duplicate) {
+        throw new Error(DUPLICATE_UTR_MESSAGE_EN);
+      }
+    }
+
     try {
-      await setDoc(doc(db, 'businesses', sanitized.id), {
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'businesses', sanitized.id), {
         ...sanitized,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      if (hasRealUtr && utrHash && !adminCreate) {
+        const totalPaid =
+          sanitized.planAmount +
+          (sanitized.verifiedBadgeRequested ? VERIFIED_BADGE_ADDON_PRICE : 0);
+        batch.set(doc(db, 'usedUtrs', utrHash), {
+          id: utrHash,
+          amount: Math.max(0, Math.min(500000, Math.round(totalPaid))),
+          purpose:
+            chosenPlan === 'free' && sanitized.verifiedBadgeRequested
+              ? 'verified_badge'
+              : 'business',
+          businessId: sanitized.id,
+          createdAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+      if (hasRealUtr && adminCreate) {
+        const totalPaid =
+          sanitized.planAmount +
+          (sanitized.verifiedBadgeRequested ? VERIFIED_BADGE_ADDON_PRICE : 0);
+        await recordUsedUtr({
+          rawUtr: sanitized.paymentRef,
+          amount: totalPaid,
+          purpose:
+            chosenPlan === 'free' && sanitized.verifiedBadgeRequested
+              ? 'verified_badge'
+              : 'business',
+          businessId: sanitized.id,
+        });
+      }
       if (chosenPlan === 'free') {
         const trialEndDate =
           sanitized.validUntil || addDaysToIso(getTodayIsoLocal(), FREE_TRIAL_DAYS);
@@ -659,6 +707,12 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       return sanitized;
     } catch (error) {
+      if (hasRealUtr && !adminCreate) {
+        const postCheck = await checkDuplicateUtr(sanitized.paymentRef);
+        if (postCheck.duplicate) {
+          throw new Error(DUPLICATE_UTR_MESSAGE_EN);
+        }
+      }
       handleFirestoreError(error, OperationType.CREATE, path);
     }
   };
@@ -719,8 +773,35 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
       } else {
         if (existingData.paymentStatus !== 'paid' || !existingData.isActive) {
           if (updates.paymentRef !== undefined && existingData.paymentStatus === 'pending') {
+            const nextRef = updates.paymentRef.trim().slice(0, 120);
+            if (isRealUtrRef(nextRef)) {
+              const utrCheck = await checkDuplicateUtr(nextRef, id);
+              if (utrCheck.duplicate) {
+                throw new Error(DUPLICATE_UTR_MESSAGE_EN);
+              }
+              const utrHash = await hashUtrDocId(nextRef);
+              const batch = writeBatch(db);
+              batch.update(ref, {
+                paymentRef: nextRef,
+                updatedAt: serverTimestamp(),
+              });
+              if (utrHash && existingData.paymentRef !== nextRef) {
+                const totalPaid =
+                  (existingData.planAmount || 0) +
+                  (existingData.verifiedBadgeRequested ? VERIFIED_BADGE_ADDON_PRICE : 0);
+                batch.set(doc(db, 'usedUtrs', utrHash), {
+                  id: utrHash,
+                  amount: Math.max(0, Math.min(500000, Math.round(totalPaid))),
+                  purpose: 'upgrade',
+                  businessId: id,
+                  createdAt: serverTimestamp(),
+                });
+              }
+              await batch.commit();
+              return;
+            }
             await updateDoc(ref, {
-              paymentRef: updates.paymentRef.trim().slice(0, 120),
+              paymentRef: nextRef,
               updatedAt: serverTimestamp(),
             });
             return;
