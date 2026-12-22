@@ -149,7 +149,10 @@ export interface QuizQuestion {
   correctIndex: number;
 }
 
+export type QuizMode = 'coming_soon' | 'live' | 'off';
+
 export interface QuizSettings {
+  mode?: QuizMode;
   weekTitle: string;
   sponsorName: string;
   sponsorBannerText: string;
@@ -158,6 +161,13 @@ export interface QuizSettings {
   prizeText: string;
   questions: QuizQuestion[];
   updatedAt?: unknown;
+}
+
+export interface QuizWaitlistEntry {
+  id: string;
+  name: string;
+  whatsapp: string;
+  createdAt?: unknown;
 }
 
 export interface QuizEntry {

@@ -37,7 +37,9 @@ const Header: React.FC = () => {
     { to: '/contact', label: t.nav.contact },
     { to: '/terms', label: language === 'hi' ? 'नियम व शर्तें' : 'Terms & Conditions' },
     { to: '/privacy', label: language === 'hi' ? 'प्राइवेसी नीति' : 'Privacy Policy' },
-    { to: '/admin', label: language === 'hi' ? 'एडमिन पैनल' : 'Admin Panel' },
+    ...(isAdmin
+      ? [{ to: '/admin', label: language === 'hi' ? 'एडमिन पैनल' : 'Admin Panel' }]
+      : []),
   ];
 
   const closeMenu = () => setIsMenuOpen(false);
@@ -94,6 +96,15 @@ const Header: React.FC = () => {
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+            {isAdmin && (
+              <Link
+                to="/admin"
+                className="hidden sm:flex items-center gap-1.5 bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-amber-100 transition-all whitespace-nowrap"
+              >
+                {language === 'hi' ? 'एडमिन पैनल' : 'Admin Panel'}
+              </Link>
+            )}
+
             {user ? (
               <Link
                 to={dashboardRoute}

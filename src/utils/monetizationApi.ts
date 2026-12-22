@@ -16,7 +16,9 @@ import {
   BusinessLead,
   QuizEntry,
   QuizEntryContact,
+  QuizMode,
   QuizSettings,
+  QuizWaitlistEntry,
 } from '../types';
 import {
   sanitizeText,
@@ -24,7 +26,13 @@ import {
   sanitizeImageValue,
 } from './security';
 
+function normalizeQuizMode(raw: unknown): QuizMode {
+  if (raw === 'live' || raw === 'off' || raw === 'coming_soon') return raw;
+  return 'coming_soon';
+}
+
 export const DEFAULT_QUIZ_SETTINGS: QuizSettings = {
+  mode: 'coming_soon',
   weekTitle: 'Bhilai-Durg Weekly Quiz',
   sponsorName: '',
   sponsorBannerText: 'Play free every week & share your Winner Status Card!',
@@ -68,6 +76,7 @@ export async function fetchQuizSettings(): Promise<QuizSettings> {
         ? data.questions
         : DEFAULT_QUIZ_SETTINGS.questions;
     return {
+      mode: normalizeQuizMode(data.mode),
       weekTitle: data.weekTitle || DEFAULT_QUIZ_SETTINGS.weekTitle,
       sponsorName: data.sponsorName || '',
       sponsorBannerText:
@@ -93,6 +102,7 @@ export async function saveQuizSettings(settings: QuizSettings): Promise<void> {
     correctIndex: Math.min(3, Math.max(0, Math.round(Number(q.correctIndex) || 0))),
   }));
   await setDoc(doc(db, 'quizSettings', 'current'), {
+    mode: normalizeQuizMode(settings.mode),
     weekTitle: sanitizeText(settings.weekTitle, 120) || 'Bhilai-Durg Weekly Quiz',
     sponsorName: sanitizeText(settings.sponsorName, 100),
     sponsorBannerText: sanitizeText(settings.sponsorBannerText, 220),
@@ -206,6 +216,50 @@ export async function deleteQuizEntry(entryId: string): Promise<void> {
   } catch {
     // Non-fatal if contact sub-doc already missing
   }
+}
+
+export async function submitQuizWaitlistEntry(input: {
+  name: string;
+  whatsapp: string;
+}): Promise<QuizWaitlistEntry> {
+  const id = `wait-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const cleanName = sanitizeText(input.name, 80);
+  const cleanWhatsapp = input.whatsapp
+    .replace(/[^0-9+\-\s()]/g, '')
+    .trim()
+    .slice(0, 20);
+  await setDoc(doc(db, 'quizWaitlist', id), {
+    id,
+    name: cleanName,
+    whatsapp: cleanWhatsapp,
+    createdAt: serverTimestamp(),
+  });
+  return {
+    id,
+    name: cleanName,
+    whatsapp: cleanWhatsapp,
+  };
+}
+
+export async function fetchQuizWaitlist(maxItems = 200): Promise<QuizWaitlistEntry[]> {
+  try {
+    const q = query(
+      collection(db, 'quizWaitlist'),
+      orderBy('createdAt', 'desc'),
+      limit(maxItems)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({
+      ...(d.data() as Omit<QuizWaitlistEntry, 'id'>),
+      id: d.id,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteQuizWaitlistEntry(id: string): Promise<void> {
+  await deleteDoc(doc(db, 'quizWaitlist', id));
 }
 
 export async function submitBusinessLead(input: {

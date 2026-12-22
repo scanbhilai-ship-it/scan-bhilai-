@@ -28,6 +28,7 @@ import {
 import { downloadPromoPoster } from '../utils/promoPoster';
 import ReportModal from '../components/ReportModal';
 import ShareCopyButtons from '../components/ShareCopyButtons';
+import FreeTrialRenewalCard from '../components/FreeTrialRenewalCard';
 import { hasExternalQrEntryState } from '../components/QrBackGuard';
 import {
   createBusinessEnquiry,
@@ -566,6 +567,11 @@ const BusinessProfile: React.FC = () => {
                 ? 'इस बिजनेस का सब्सक्रिप्शन समाप्त हो गया है। आपका परमानेंट QR लिंक यही रहेगा — रिन्यू करते ही यह दोबारा लाइव हो जाएगा।'
                 : 'This subscription has expired. The permanent QR link remains reserved and goes live again as soon as it is renewed.'}
             </p>
+            {isOwner && business.plan === 'free' && (
+              <div className="text-left">
+                <FreeTrialRenewalCard business={business} compact />
+              </div>
+            )}
             <div className="bg-slate-50 rounded-2xl p-4 text-xs font-bold text-slate-700 border border-slate-100">
               <p>
                 Payee Name:{' '}

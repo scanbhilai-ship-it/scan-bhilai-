@@ -13,6 +13,7 @@ import {
   X,
   QrCode,
   Lock,
+  Bell,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
@@ -31,6 +32,7 @@ import {
   fetchQuizEntries,
   fetchQuizSettings,
   submitQuizEntry,
+  submitQuizWaitlistEntry,
 } from '../utils/monetizationApi';
 import { compressSquareImageToDataUrl } from '../utils/coverImageUpload';
 import {
@@ -81,7 +83,14 @@ const WeeklyQuizSection: React.FC = () => {
   const { masterSettings } = useBusinesses();
 
   const [settings, setSettings] = useState<QuizSettings>(DEFAULT_QUIZ_SETTINGS);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [entries, setEntries] = useState<QuizEntry[]>([]);
+
+  const [waitlistName, setWaitlistName] = useState('');
+  const [waitlistWhatsapp, setWaitlistWhatsapp] = useState('');
+  const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
+  const [waitlistError, setWaitlistError] = useState('');
+  const [waitlistSuccess, setWaitlistSuccess] = useState(false);
 
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [participantName, setParticipantName] = useState('');
@@ -110,9 +119,17 @@ const WeeklyQuizSection: React.FC = () => {
   const galInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadQuizData = async () => {
-    const [s, e] = await Promise.all([fetchQuizSettings(), fetchQuizEntries(40)]);
-    setSettings(s);
-    setEntries(e);
+    try {
+      const s = await fetchQuizSettings();
+      setSettings(s);
+      setSettingsLoaded(true);
+      if ((s.mode || 'coming_soon') === 'live') {
+        const e = await fetchQuizEntries(40);
+        setEntries(e);
+      }
+    } catch {
+      setSettingsLoaded(true);
+    }
   };
 
   useEffect(() => {
@@ -426,6 +443,235 @@ const WeeklyQuizSection: React.FC = () => {
     setSubmitError('');
     setShareNote('');
   };
+
+  const handleWaitlistSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setWaitlistError('');
+    setWaitlistSuccess(false);
+
+    if (waitlistName.trim().length < 2) {
+      setWaitlistError(
+        isHi ? 'कृपया अपना नाम दर्ज करें।' : 'Please enter your name.'
+      );
+      return;
+    }
+    if (waitlistWhatsapp.replace(/\D/g, '').length < 7) {
+      setWaitlistError(
+        isHi
+          ? 'कृपया सही WhatsApp नंबर दर्ज करें।'
+          : 'Please enter a valid WhatsApp number.'
+      );
+      return;
+    }
+
+    const rl = checkRateLimit('quiz_waitlist', 60_000, 3);
+    if (!rl.allowed) {
+      setWaitlistError(
+        rl.hourlyExceeded
+          ? isHi
+            ? `सीमा पूर्ण हो गई — कृपया ${Math.ceil(rl.waitSeconds / 60)} मिनट बाद प्रयास करें।`
+            : `Rate limit reached — please wait ${Math.ceil(rl.waitSeconds / 60)} min before trying again.`
+          : isHi
+            ? `कृपया ${rl.waitSeconds} सेकंड प्रतीक्षा करें।`
+            : `Please wait ${rl.waitSeconds}s before submitting again.`
+      );
+      return;
+    }
+
+    setWaitlistSubmitting(true);
+    try {
+      await submitQuizWaitlistEntry({
+        name: waitlistName,
+        whatsapp: waitlistWhatsapp,
+      });
+      recordRateLimit('quiz_waitlist');
+      setWaitlistName('');
+      setWaitlistWhatsapp('');
+      setWaitlistSuccess(true);
+    } catch (err) {
+      setWaitlistError(
+        err instanceof Error
+          ? err.message
+          : isHi
+            ? 'सूचना अनुरोध सहेजा नहीं जा सका। कृपया पुनः प्रयास करें।'
+            : 'Could not save notification request. Please try again.'
+      );
+    } finally {
+      setWaitlistSubmitting(false);
+    }
+  };
+
+  const quizMode = settings.mode || 'coming_soon';
+
+  if (!settingsLoaded || quizMode === 'off') {
+    return null;
+  }
+
+  if (quizMode === 'coming_soon') {
+    return (
+      <section
+        id="weekly-quiz"
+        className="max-w-7xl mx-auto mt-10 px-4 sm:px-6 lg:px-8"
+      >
+        <div className="bg-white rounded-[2rem] border border-slate-200 shadow-lg overflow-hidden">
+          <div className="bg-gradient-to-r from-brand-navy via-slate-900 to-emerald-950 text-white p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="space-y-2.5 max-w-2xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-3 py-1 rounded-full bg-amber-400 text-brand-navy text-[10px] font-black uppercase tracking-widest inline-flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {isHi ? 'जल्द आ रहा है' : 'Coming Soon'}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-emerald-200 text-[10px] font-black uppercase tracking-wider">
+                  {isHi ? '100% निःशुल्क एंट्री' : '100% Free Entry'}
+                </span>
+              </div>
+              <h3 className="text-2xl sm:text-3xl font-black uppercase italic tracking-tight flex items-center gap-3">
+                <Trophy className="h-7 w-7 text-amber-300 flex-shrink-0" />
+                <span>
+                  {isHi
+                    ? 'भिलाई-दुर्ग साप्ताहिक क्विज़ प्रतियोगिता'
+                    : 'Bhilai-Durg Weekly Quiz Contest'}
+                </span>
+              </h3>
+              <p className="text-sm sm:text-base text-white/90 font-semibold leading-relaxed">
+                {isHi
+                  ? 'भिलाई-दुर्ग साप्ताहिक क्विज़ प्रतियोगिता जल्द शुरू हो रही है! शानदार इनाम जीतने के लिए तैयार रहें।'
+                  : 'The Bhilai-Durg Weekly Quiz Contest is starting soon! Get ready to play free and win exciting prizes.'}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowSponsorUpi(true)}
+                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-[11px] uppercase tracking-wider shadow-lg whitespace-nowrap transition-all"
+              >
+                <QrCode className="h-4 w-4" />
+                <span>
+                  {isHi
+                    ? `UPI से ₹${QUIZ_SPONSOR_PRICE_AMOUNT.toLocaleString('en-IN')} भुगतान करें`
+                    : `Pay ₹${QUIZ_SPONSOR_PRICE_AMOUNT.toLocaleString('en-IN')} via UPI`}
+                </span>
+              </button>
+              <a
+                href={sponsorWhatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-brand-navy font-black text-[11px] tracking-wide shadow-lg transition-all"
+              >
+                <MessageCircle className="h-4 w-4 flex-shrink-0" />
+                <span>
+                  {isHi
+                    ? 'अगले सप्ताह की क्विज़ प्रायोजित करें (Sponsor Launch Contest - ₹1,500 + 1 Gift Voucher)'
+                    : `Sponsor Launch Contest (${QUIZ_SPONSOR_PRICE_LABEL})`}
+                </span>
+              </a>
+            </div>
+          </div>
+
+          <div className="p-6 sm:p-8 bg-gradient-to-br from-amber-50/60 via-white to-emerald-50/50">
+            <div className="max-w-3xl mx-auto bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0">
+                  <Bell className="h-5 w-5" />
+                </div>
+                <div>
+                  <h4 className="text-base sm:text-lg font-black text-brand-navy">
+                    {isHi ? 'सूचना पाएं' : 'Notify Me'}
+                  </h4>
+                  <p className="text-xs sm:text-sm font-medium text-slate-600">
+                    {isHi
+                      ? 'क्विज़ शुरू होते ही WhatsApp पर सबसे पहले सूचना पाने के लिए अपना नाम और नंबर दर्ज करें।'
+                      : 'Enter your name and WhatsApp number to get notified as soon as the contest goes live.'}
+                  </p>
+                </div>
+              </div>
+
+              {waitlistSuccess ? (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3.5 flex items-center gap-2.5 text-emerald-800 text-xs sm:text-sm font-bold">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600 flex-shrink-0" />
+                  <span>
+                    {isHi
+                      ? 'धन्यवाद! क्विज़ शुरू होते ही हम आपको WhatsApp पर सूचना देंगे।'
+                      : "You're on the list! We'll message you on WhatsApp when the quiz launches."}
+                  </span>
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleWaitlistSubmit}
+                  className="grid sm:grid-cols-3 gap-3 items-center"
+                >
+                  <input
+                    required
+                    type="text"
+                    value={waitlistName}
+                    onChange={(e) => setWaitlistName(e.target.value)}
+                    placeholder={isHi ? 'आपका नाम *' : 'Your Name *'}
+                    maxLength={80}
+                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm text-slate-800 focus:outline-none focus:border-brand-green focus:bg-white"
+                  />
+                  <input
+                    required
+                    type="tel"
+                    value={waitlistWhatsapp}
+                    onChange={(e) => setWaitlistWhatsapp(e.target.value)}
+                    placeholder={isHi ? 'WhatsApp नंबर *' : 'WhatsApp Number *'}
+                    maxLength={20}
+                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm text-slate-800 focus:outline-none focus:border-brand-green focus:bg-white"
+                  />
+                  <button
+                    type="submit"
+                    disabled={waitlistSubmitting}
+                    className="w-full py-3 px-4 rounded-xl bg-brand-green hover:bg-emerald-600 text-white font-black text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 disabled:opacity-60 transition-all"
+                  >
+                    {waitlistSubmitting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Bell className="h-4 w-4" />
+                    )}
+                    <span>
+                      {waitlistSubmitting
+                        ? isHi
+                          ? 'सहेजा जा रहा है...'
+                          : 'Saving...'
+                        : isHi
+                          ? 'सूचना पाएं'
+                          : 'Notify Me'}
+                    </span>
+                  </button>
+                </form>
+              )}
+
+              {waitlistError && (
+                <p className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2">
+                  {waitlistError}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <UpiPaymentModal
+          isOpen={showSponsorUpi}
+          onClose={() => setShowSponsorUpi(false)}
+          title={
+            isHi
+              ? `साप्ताहिक क्विज़ प्रायोजन (${sponsorPriceLabelLocalized})`
+              : `Weekly Quiz Contest Sponsorship (${QUIZ_SPONSOR_PRICE_LABEL})`
+          }
+          amount={QUIZ_SPONSOR_PRICE_AMOUNT}
+          note={
+            isHi
+              ? 'स्कैन भिलाई साप्ताहिक क्विज़ प्रायोजन'
+              : 'ScanBhilai Weekly Quiz Sponsor'
+          }
+          upiId={masterSettings.upiId || DEFAULT_UPI_ID}
+          payeeName={masterSettings.upiPayeeName || DEFAULT_UPI_PAYEE_NAME}
+          adminPhone={masterSettings.paymentPhone || '7047100343'}
+        />
+      </section>
+    );
+  }
 
   return (
     <section

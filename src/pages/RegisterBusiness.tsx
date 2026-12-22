@@ -22,11 +22,19 @@ import {
 import { getPublicSiteOrigin } from '../utils/siteUrl';
 import {
   getPlanCapabilities,
+  isBusinessExpired,
   parseGalleryTextarea,
   extractYouTubeVideoId,
   getYouTubeEmbedUrl,
   safeExternalUrl,
 } from '../utils/planFeatures';
+import {
+  FreeTrialCooldownCheck,
+  FREE_TRIAL_RENEW_REF,
+  checkFreeTrialCooldown,
+  getFreeTrialActiveCooldownBlockMessage,
+} from '../utils/freeTrialCooldown';
+import FreeTrialRenewalCard from '../components/FreeTrialRenewalCard';
 import { checkRateLimit, recordRateLimit } from '../utils/security';
 import {
   compressCoverImageToDataUrl,
@@ -190,8 +198,49 @@ const RegisterBusiness: React.FC = () => {
       return 0;
     }
   });
+  // Live 90-day Free Trial cooldown check (same Gmail account OR same mobile number)
+  const [freeTrialCooldown, setFreeTrialCooldown] =
+    useState<FreeTrialCooldownCheck>({
+      blocked: false,
+      unlockDate: null,
+      daysLeft: 0,
+      source: null,
+    });
+  useEffect(() => {
+    if (selectedPlan !== 'free' || isAdmin || !user) {
+      setFreeTrialCooldown({
+        blocked: false,
+        unlockDate: null,
+        daysLeft: 0,
+        source: null,
+      });
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void checkFreeTrialCooldown({
+        uid: user.uid,
+        email: user.email,
+        phone: form.phone,
+        whatsapp: form.whatsapp,
+        myBusinesses,
+      }).then((res) => {
+        if (!cancelled) setFreeTrialCooldown(res);
+      });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [selectedPlan, isAdmin, user?.uid, user?.email, form.phone, form.whatsapp, myBusinesses]);
+
+  const isFreeTrialBlockedByCooldown =
+    selectedPlan === 'free' && !isAdmin && freeTrialCooldown.blocked;
+
   const isFreeTrialUnlocked =
-    selectedPlan !== 'free' || isAdmin || freeTrialShares >= FREE_TRIAL_SHARE_TARGET;
+    selectedPlan !== 'free' ||
+    isAdmin ||
+    (!isFreeTrialBlockedByCooldown && freeTrialShares >= FREE_TRIAL_SHARE_TARGET);
   const shareText = encodeURIComponent(
     'Scan Bhilai – Bhilai-Durg Smart QR Business Directory! Apna business add karein aur local offers dekhein: https://scan-bhilai.vercel.app/'
   );
@@ -378,6 +427,26 @@ const RegisterBusiness: React.FC = () => {
     }
 
     const isFreePlan = selectedPlan === 'free';
+    if (isFreePlan && !isAdmin) {
+      const latestCooldown = await checkFreeTrialCooldown({
+        uid: user.uid,
+        email: user.email,
+        phone: form.phone,
+        whatsapp: form.whatsapp,
+        myBusinesses,
+      });
+      setFreeTrialCooldown(latestCooldown);
+      if (latestCooldown.blocked && latestCooldown.unlockDate) {
+        setErrorMsg(
+          getFreeTrialActiveCooldownBlockMessage(
+            latestCooldown.unlockDate,
+            latestCooldown.source || 'account',
+            language
+          )
+        );
+        return;
+      }
+    }
     if (isFreePlan && !isAdmin && freeTrialShares < FREE_TRIAL_SHARE_TARGET) {
       setErrorMsg(
         language === 'hi'
@@ -625,35 +694,52 @@ const RegisterBusiness: React.FC = () => {
                 </span>
               </div>
               <div className="space-y-3">
-                {myBusinesses.map((biz) => (
-                  <div
-                    key={biz.id}
-                    className="flex items-center justify-between p-3.5 bg-slate-50 rounded-2xl border border-slate-100 gap-3"
-                  >
-                    <div>
-                      <p className="font-black text-sm text-brand-navy">
-                        {biz.name}{' '}
-                        <span className="text-[10px] text-brand-green uppercase">
-                          ({biz.plan} • ₹{biz.planAmount || PLAN_PRICES[biz.plan]})
-                        </span>
-                      </p>
-                      <p className="text-[10px] font-bold text-slate-500">
-                        /business/{biz.id} •{' '}
-                        {biz.paymentStatus === 'paid' && biz.isActive
-                          ? `Active (Valid till ${biz.validUntil || 'Active'})`
-                          : biz.paymentStatus === 'expired'
-                            ? 'Expired — Renewal Required'
-                            : 'Payment Verification Pending'}
-                      </p>
-                    </div>
-                    <Link
-                      to={`/business/${biz.id}`}
-                      className="px-4 py-2 bg-brand-green text-white rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap"
+                {myBusinesses.map((biz) => {
+                  const bizExpired =
+                    biz.paymentStatus === 'expired' ||
+                    isBusinessExpired(biz.validUntil);
+                  const isFreeExpired = biz.plan === 'free' && bizExpired;
+                  return (
+                    <div
+                      key={biz.id}
+                      className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 space-y-3"
                     >
-                      {biz.isActive ? 'Open QR' : 'Status'}
-                    </Link>
-                  </div>
-                ))}
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <p className="font-black text-sm text-brand-navy">
+                            {biz.name}{' '}
+                            <span className="text-[10px] text-brand-green uppercase">
+                              ({biz.plan} • ₹{biz.planAmount || PLAN_PRICES[biz.plan]})
+                            </span>
+                          </p>
+                          <p className="text-[10px] font-bold text-slate-500">
+                            /business/{biz.id} •{' '}
+                            {bizExpired
+                              ? language === 'hi'
+                                ? 'समाप्त / रुका हुआ (Expired / Paused)'
+                                : 'Expired / Paused — Hidden from Directory'
+                              : biz.paymentStatus === 'paid' && biz.isActive
+                                ? `Active (Valid till ${biz.validUntil || 'Active'})`
+                                : biz.paymentRef === FREE_TRIAL_RENEW_REF
+                                  ? language === 'hi'
+                                    ? 'फ्री ट्रायल रिन्यूअल पेंडिंग'
+                                    : 'Free Trial Renewal Pending'
+                                  : 'Payment Verification Pending'}
+                          </p>
+                        </div>
+                        <Link
+                          to={`/business/${biz.id}`}
+                          className="px-4 py-2 bg-brand-green text-white rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap"
+                        >
+                          {biz.isActive && !bizExpired ? 'Open QR' : 'Status'}
+                        </Link>
+                      </div>
+                      {isFreeExpired && (
+                        <FreeTrialRenewalCard business={biz} compact />
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1603,7 +1689,40 @@ const RegisterBusiness: React.FC = () => {
                       : 'No UPI payment or UTR is needed today. Your permanent QR activates after quick Admin verification. After 30 days, upgrade to 3 Months (10% off), 6 Months (15% off), or 1 Year (25% off) without changing your QR.'}
                   </p>
 
-                  {/* 10 WhatsApp Share Unlock Progress System */}
+                  {/* 90-Day Cooldown Block OR 10 WhatsApp Share Unlock Progress System */}
+                  {isFreeTrialBlockedByCooldown && freeTrialCooldown.unlockDate ? (
+                    <div className="bg-amber-500/20 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 space-y-3 text-white">
+                      <p className="text-xs font-black uppercase tracking-wider text-amber-200 flex items-center gap-2">
+                        <Lock className="h-4 w-4" />
+                        {language === 'hi'
+                          ? '90-दिन का फ्री ट्रायल कूलडाउन सक्रिय'
+                          : '90-Day Free Trial Cooldown Active'}
+                      </p>
+                      <p className="text-xs sm:text-sm font-bold leading-relaxed">
+                        {getFreeTrialActiveCooldownBlockMessage(
+                          freeTrialCooldown.unlockDate,
+                          freeTrialCooldown.source || 'account',
+                          language
+                        )}
+                      </p>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {(['starter', 'premium', 'vip'] as BusinessPlan[]).map(
+                          (upgradePlan) => (
+                            <button
+                              key={upgradePlan}
+                              type="button"
+                              onClick={() => setSelectedPlan(upgradePlan)}
+                              className="px-4 py-2 rounded-xl bg-white text-brand-navy font-black text-[10px] uppercase tracking-wider hover:bg-emerald-50 shadow"
+                            >
+                              {language === 'hi'
+                                ? `${upgradePlan.toUpperCase()} प्लान चुनें`
+                                : `Switch to ${upgradePlan.toUpperCase()}`}
+                            </button>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  ) : (
                   <div className="bg-white/10 border border-white/20 rounded-2xl p-4 sm:p-5 space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <p className="text-xs sm:text-sm font-bold text-white leading-snug">
@@ -1668,6 +1787,7 @@ const RegisterBusiness: React.FC = () => {
                       </p>
                     )}
                   </div>
+                  )}
                 </div>
               ) : (
                 <div className="bg-slate-900 text-white rounded-3xl p-6 md:p-8 space-y-5">
@@ -1804,8 +1924,12 @@ const RegisterBusiness: React.FC = () => {
                   ? language === 'hi'
                     ? 'सेव हो रहा है...'
                     : 'Submitting...'
-                  : selectedPlan === 'free' && !isFreeTrialUnlocked
-                    ? `Unlock Free Trial (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET} WhatsApp Shares)`
+                  : isFreeTrialBlockedByCooldown
+                    ? language === 'hi'
+                      ? '90-दिन कूलडाउन सक्रिय — पेड प्लान चुनें'
+                      : 'Free Trial Cooldown Active — Choose Paid Plan'
+                    : selectedPlan === 'free' && !isFreeTrialUnlocked
+                      ? `Unlock Free Trial (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET} WhatsApp Shares)`
                     : user
                       ? selectedPlan === 'free'
                         ? verifiedBadgeRequested

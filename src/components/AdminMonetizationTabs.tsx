@@ -9,22 +9,27 @@ import {
   RefreshCw,
   Award,
   XCircle,
+  Bell,
 } from 'lucide-react';
 import {
   BusinessLead,
   QuizEntry,
   QuizEntryContact,
+  QuizMode,
   QuizQuestion,
   QuizSettings,
+  QuizWaitlistEntry,
 } from '../types';
 import {
   DEFAULT_QUIZ_SETTINGS,
   deleteLead,
   deleteQuizEntry,
+  deleteQuizWaitlistEntry,
   fetchAllLeads,
   fetchQuizEntries,
   fetchQuizEntryContacts,
   fetchQuizSettings,
+  fetchQuizWaitlist,
   saveQuizSettings,
   toggleQuizWinnerApproval,
   updateLeadStatus,
@@ -197,19 +202,22 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
   const [settings, setSettings] = useState<QuizSettings>(DEFAULT_QUIZ_SETTINGS);
   const [entries, setEntries] = useState<QuizEntry[]>([]);
   const [contacts, setContacts] = useState<Record<string, QuizEntryContact>>({});
+  const [waitlist, setWaitlist] = useState<QuizWaitlistEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const loadAll = async () => {
     setLoading(true);
-    const [s, e, c] = await Promise.all([
+    const [s, e, c, w] = await Promise.all([
       fetchQuizSettings(),
       fetchQuizEntries(60),
       fetchQuizEntryContacts(),
+      fetchQuizWaitlist(200),
     ]);
     setSettings(s);
     setEntries(e);
     setContacts(c);
+    setWaitlist(w);
     setLoading(false);
   };
 
@@ -241,12 +249,35 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
     });
   };
 
+  const handleModeSwitch = async (nextMode: QuizMode) => {
+    const updated: QuizSettings = { ...settings, mode: nextMode };
+    setSettings(updated);
+    setSaving(true);
+    try {
+      await saveQuizSettings(updated);
+      const label =
+        nextMode === 'live'
+          ? 'LIVE'
+          : nextMode === 'off'
+            ? 'OFF (Hidden)'
+            : 'COMING SOON (Default)';
+      onNotify('ok', `Quiz Contest mode switched to ${label}.`);
+    } catch (err) {
+      onNotify(
+        'err',
+        err instanceof Error ? err.message : 'Failed to update quiz mode.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
       await saveQuizSettings(settings);
-      onNotify('ok', 'Weekly Quiz sponsor, banner, prize & questions updated live!');
+      onNotify('ok', 'Weekly Quiz mode, sponsor, banner, prize & questions updated live!');
     } catch (err) {
       onNotify('err', err instanceof Error ? err.message : 'Failed to save quiz settings.');
     } finally {
@@ -284,6 +315,16 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
     }
   };
 
+  const handleDeleteWaitlist = async (item: QuizWaitlistEntry) => {
+    try {
+      await deleteQuizWaitlistEntry(item.id);
+      setWaitlist((prev) => prev.filter((w) => w.id !== item.id));
+      onNotify('ok', `Removed ${item.name} from waitlist.`);
+    } catch (err) {
+      onNotify('err', err instanceof Error ? err.message : 'Failed to delete waitlist entry.');
+    }
+  };
+
   if (loading) {
     return (
       <div className="bg-white rounded-2xl p-10 text-center text-sm font-bold text-slate-400 border border-slate-200">
@@ -315,6 +356,68 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
             <Save className="h-4 w-4" />
             {saving ? 'Saving...' : 'Save Quiz Live'}
           </button>
+        </div>
+
+        {/* 3-Mode Selector (Saved to Firestore, Admin-only) */}
+        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-black uppercase tracking-wider text-brand-navy">
+              Homepage Contest Mode (Admin Control)
+            </p>
+            <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-brand-navy text-white">
+              Current: {(settings.mode || 'coming_soon').replace('_', ' ')}
+            </span>
+          </div>
+          <div className="grid sm:grid-cols-3 gap-2.5">
+            {(
+              [
+                {
+                  value: 'coming_soon' as QuizMode,
+                  title: 'COMING SOON',
+                  subtitle: 'Default • Banner + Notify Me + Sponsor CTA',
+                  activeCls: 'bg-amber-500 text-white border-amber-500 shadow',
+                },
+                {
+                  value: 'live' as QuizMode,
+                  title: 'LIVE',
+                  subtitle: 'Full quiz, WhatsApp unlock & Wall of Winners',
+                  activeCls: 'bg-emerald-600 text-white border-emerald-600 shadow',
+                },
+                {
+                  value: 'off' as QuizMode,
+                  title: 'OFF',
+                  subtitle: 'Completely hide section from homepage',
+                  activeCls: 'bg-rose-600 text-white border-rose-600 shadow',
+                },
+              ]
+            ).map((opt) => {
+              const active = (settings.mode || 'coming_soon') === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleModeSwitch(opt.value)}
+                  className={`text-left p-3.5 rounded-xl border transition-all disabled:opacity-60 ${
+                    active
+                      ? opt.activeCls
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-brand-navy'
+                  }`}
+                >
+                  <p className="text-xs font-black uppercase tracking-wider">
+                    {opt.title}
+                  </p>
+                  <p
+                    className={`text-[11px] font-semibold mt-0.5 ${
+                      active ? 'text-white/90' : 'text-slate-500'
+                    }`}
+                  >
+                    {opt.subtitle}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4">
@@ -514,6 +617,82 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
                       onClick={() => void handleDeleteEntry(entry)}
                       className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600"
                       title="Delete entry"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Launch Waitlist (Notify Me signups) with 1-click WhatsApp */}
+      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-xl font-black text-brand-navy uppercase italic flex items-center gap-2">
+              <Bell className="h-5 w-5 text-brand-green" /> Quiz Launch Waitlist ({waitlist.length})
+            </h3>
+            <p className="text-xs font-bold text-slate-500">
+              Users who clicked &ldquo;Notify Me&rdquo; in Coming Soon mode. Message them on WhatsApp in 1 click when the quiz goes live.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadAll()}
+            className="px-3.5 py-2 bg-slate-100 rounded-xl text-[10px] font-black uppercase tracking-wider text-brand-navy inline-flex items-center gap-1.5 w-fit"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+          </button>
+        </div>
+
+        {waitlist.length === 0 ? (
+          <p className="text-sm font-bold text-slate-400 py-8 text-center">
+            No waitlist signups yet.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {waitlist.map((item) => {
+              const rawDigits = item.whatsapp.replace(/\D/g, '');
+              const normalizedPhone =
+                rawDigits.length === 10 ? `91${rawDigits}` : rawDigits;
+              const waHref = normalizedPhone
+                ? `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(
+                    `नमस्ते ${item.name}! भिलाई-दुर्ग साप्ताहिक क्विज़ प्रतियोगिता अब लाइव है! अभी खेलें और शानदार इनाम जीतें:\nhttps://scan-bhilai.vercel.app/#weekly-quiz`
+                  )}`
+                : '';
+              return (
+                <div
+                  key={item.id}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border border-slate-200 bg-slate-50/70"
+                >
+                  <div className="min-w-0">
+                    <p className="font-black text-brand-navy text-sm truncate">
+                      {item.name}
+                    </p>
+                    <p className="text-xs font-bold text-slate-600">
+                      WhatsApp: <span className="text-brand-navy">{item.whatsapp}</span>
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+                    {waHref && (
+                      <a
+                        href={waHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" /> Notify on WhatsApp
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteWaitlist(item)}
+                      className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600"
+                      title="Delete waitlist entry"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

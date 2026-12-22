@@ -54,7 +54,18 @@ import {
   getCycleFromAmount,
 } from '../types';
 import { mockBusinesses } from '../data';
-import { getPlanCapabilities } from '../utils/planFeatures';
+import { getPlanCapabilities, isBusinessPubliclyLive } from '../utils/planFeatures';
+import {
+  FREE_TRIAL_DAYS,
+  FREE_TRIAL_RENEW_REF,
+  addDaysToIso,
+  checkFreeTrialCooldown,
+  getFreeTrialActiveCooldownBlockMessage,
+  getFreeTrialUnlockDate,
+  getTodayIsoLocal,
+  isCooldownUnlocked,
+  recordFreeTrialCooldown,
+} from '../utils/freeTrialCooldown';
 
 export const VALID_CATEGORIES = [
   'property',
@@ -293,6 +304,7 @@ interface BusinessContextValue {
     updates: Partial<Business>,
     options?: { asAdmin?: boolean }
   ) => Promise<void>;
+  requestFreeTrialRenewal: (id: string) => Promise<void>;
   deleteBusiness: (id: string) => Promise<void>;
   clearDemoBusinesses: () => Promise<number>;
   seedStarterBusinesses: () => Promise<void>;
@@ -341,12 +353,13 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const visibleCloudBusinesses = cloudActiveBusinesses.filter((b) => {
     if (b.isSuspended) return false;
+    if (!isBusinessPubliclyLive(b)) return false;
     if (b.isDemo && !masterSettings.showDemoInPublic) return false;
     return true;
   });
 
   const realBusinessCount = cloudActiveBusinesses.filter(
-    (b) => !b.isDemo && !b.isSuspended
+    (b) => !b.isDemo && !b.isSuspended && isBusinessPubliclyLive(b)
   ).length;
 
   const isUsingDemoData =
@@ -567,6 +580,26 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         ? input.plan
         : 'starter';
 
+    // Enforce 90-day Free Trial cooldown for same Gmail account or same mobile number
+    if (chosenPlan === 'free' && !adminCreate) {
+      const cd = await checkFreeTrialCooldown({
+        uid: currentUid,
+        email: auth.currentUser?.email,
+        phone: input.phone,
+        whatsapp: input.whatsapp,
+        myBusinesses,
+      });
+      if (cd.blocked && cd.unlockDate) {
+        throw new Error(
+          getFreeTrialActiveCooldownBlockMessage(
+            cd.unlockDate,
+            cd.source || 'account',
+            'en'
+          )
+        );
+      }
+    }
+
     const chosenCycle: StoredBillingCycle =
       chosenPlan === 'free'
         ? '30d'
@@ -590,7 +623,7 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         validUntil: adminCreate
           ? input.validUntil ||
             (chosenPlan === 'free'
-              ? getDaysFromToday(30)
+              ? getDaysFromToday(FREE_TRIAL_DAYS)
               : chosenCycle === '12m'
                 ? getOneYearFromToday()
                 : getDaysFromToday(BILLING_CYCLE_DAYS[chosenCycle as BillingCycle]))
@@ -609,6 +642,18 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      if (chosenPlan === 'free') {
+        const trialEndDate =
+          sanitized.validUntil || addDaysToIso(getTodayIsoLocal(), FREE_TRIAL_DAYS);
+        await recordFreeTrialCooldown({
+          uid: currentUid,
+          email: adminCreate ? '' : auth.currentUser?.email,
+          phone: sanitized.phone,
+          whatsapp: sanitized.whatsapp,
+          businessId: sanitized.id,
+          trialEndDate,
+        });
+      }
       if (adminCreate) {
         await ensureCloudInitializedFlag();
       }
@@ -718,6 +763,75 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
           updatedAt: serverTimestamp(),
         });
       }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  };
+
+  const requestFreeTrialRenewal = async (id: string): Promise<void> => {
+    const currentUid = auth.currentUser?.uid;
+    if (!currentUid) {
+      throw new Error('Please sign in with Google first.');
+    }
+    const path = `businesses/${id}`;
+    try {
+      const ref = doc(db, 'businesses', id);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        throw new Error('Business not found.');
+      }
+      const existingData = { ...(snap.data() as Business), id: snap.id };
+      if (existingData.ownerId !== currentUid) {
+        throw new Error('Only the business owner can request a Free Trial renewal.');
+      }
+      if (existingData.plan !== 'free') {
+        throw new Error('Free renewal applies only to the 30-Day Free Trial plan.');
+      }
+      if (existingData.isSuspended) {
+        throw new Error('Suspended listings cannot be renewed.');
+      }
+
+      const unlockDate = getFreeTrialUnlockDate(existingData);
+      if (unlockDate && !isCooldownUnlocked(unlockDate)) {
+        throw new Error(
+          getFreeTrialActiveCooldownBlockMessage(unlockDate, 'account', 'en')
+        );
+      }
+
+      const cd = await checkFreeTrialCooldown({
+        uid: currentUid,
+        email: auth.currentUser?.email,
+        phone: existingData.phone,
+        whatsapp: existingData.whatsapp,
+        myBusinesses,
+        excludeBusinessId: existingData.id,
+      });
+      if (cd.blocked && cd.unlockDate) {
+        throw new Error(
+          getFreeTrialActiveCooldownBlockMessage(
+            cd.unlockDate,
+            cd.source || 'phone',
+            'en'
+          )
+        );
+      }
+
+      await updateDoc(ref, {
+        paymentStatus: 'pending',
+        paymentRef: FREE_TRIAL_RENEW_REF,
+        isActive: false,
+        updatedAt: serverTimestamp(),
+      });
+
+      const nextTrialEnd = addDaysToIso(getTodayIsoLocal(), FREE_TRIAL_DAYS);
+      await recordFreeTrialCooldown({
+        uid: currentUid,
+        email: auth.currentUser?.email,
+        phone: existingData.phone,
+        whatsapp: existingData.whatsapp,
+        businessId: existingData.id,
+        trialEndDate: nextTrialEnd,
+      });
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, path);
     }
@@ -866,6 +980,7 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         getBusinessById,
         createBusiness,
         updateBusiness,
+        requestFreeTrialRenewal,
         deleteBusiness,
         clearDemoBusinesses,
         seedStarterBusinesses,

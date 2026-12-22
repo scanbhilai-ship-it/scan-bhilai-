@@ -1,5 +1,6 @@
 import React from 'react';
 import { useLanguage } from '../context/LanguageContext';
+import { useBusinesses } from '../context/BusinessContext';
 import { Phone, Globe, MapPin } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Link } from 'react-router-dom';
@@ -7,6 +8,7 @@ import { getPublicSiteOrigin, getPublicDisplayHost } from '../utils/siteUrl';
 
 const Footer: React.FC = () => {
   const { t, language } = useLanguage();
+  const { isAdmin } = useBusinesses();
   const publicOrigin = getPublicSiteOrigin();
   const displayHost = getPublicDisplayHost();
 
@@ -91,7 +93,9 @@ const Footer: React.FC = () => {
             <Link to="/contact" className="text-xs font-bold text-slate-600 hover:text-brand-green">{t.nav.contact}</Link>
             <Link to="/privacy" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'गोपनीयता नीति' : 'Privacy Policy'}</Link>
             <Link to="/terms" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'नियम और शर्तें' : 'Terms & Conditions'}</Link>
-            <Link to="/admin" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'एडमिन पैनल' : 'Admin Panel'}</Link>
+            {isAdmin && (
+              <Link to="/admin" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'एडमिन पैनल' : 'Admin Panel'}</Link>
+            )}
           </div>
         </div>
 

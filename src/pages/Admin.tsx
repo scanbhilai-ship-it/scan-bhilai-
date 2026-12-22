@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import {
   useBusinesses,
@@ -24,7 +24,6 @@ import {
   Star,
   Download,
   ExternalLink,
-  LogIn,
   LogOut,
   Search,
   UploadCloud,
@@ -65,6 +64,11 @@ import {
   isBusinessExpiringSoon,
   parseGalleryTextarea,
 } from '../utils/planFeatures';
+import {
+  FREE_TRIAL_DAYS,
+  FREE_TRIAL_RENEW_REF,
+  recordFreeTrialCooldown,
+} from '../utils/freeTrialCooldown';
 import { fetchAllBusinessStats } from '../utils/leadTracker';
 import { downloadPromoPoster } from '../utils/promoPoster';
 import AdminPlatformTabs from '../components/AdminPlatformTabs';
@@ -109,6 +113,7 @@ const DEFAULT_FORM = {
 
 const AdminDashboard: React.FC = () => {
   const { t, language } = useLanguage();
+  const navigate = useNavigate();
   const {
     user,
     authReady,
@@ -116,7 +121,6 @@ const AdminDashboard: React.FC = () => {
     adminBusinesses,
     isCloudInitialized,
     masterSettings,
-    signInWithGoogle,
     logout,
     createBusiness,
     updateBusiness,
@@ -387,13 +391,17 @@ const AdminDashboard: React.FC = () => {
           : biz.billingCycle === '6m' || biz.billingCycle === '12m' || biz.billingCycle === '3m'
             ? biz.billingCycle
             : getCycleFromAmount(biz.plan, biz.planAmount);
-      const nextValidUntil =
-        biz.validUntil ||
-        (biz.plan === 'free'
-          ? getDaysFromToday(30)
+      const isRenewalOrExpired =
+        biz.paymentRef === FREE_TRIAL_RENEW_REF ||
+        !biz.validUntil ||
+        isBusinessExpired(biz.validUntil);
+      const nextValidUntil = isRenewalOrExpired
+        ? biz.plan === 'free'
+          ? getDaysFromToday(FREE_TRIAL_DAYS)
           : cycle === '12m'
             ? getOneYearFromToday()
-            : getDaysFromToday(BILLING_CYCLE_DAYS[cycle]));
+            : getDaysFromToday(BILLING_CYCLE_DAYS[cycle])
+        : biz.validUntil;
       await updateBusiness(
         biz.id,
         {
@@ -404,10 +412,19 @@ const AdminDashboard: React.FC = () => {
         },
         { asAdmin: true }
       );
+      if (biz.plan === 'free') {
+        await recordFreeTrialCooldown({
+          uid: biz.ownerId,
+          phone: biz.phone,
+          whatsapp: biz.whatsapp,
+          businessId: biz.id,
+          trialEndDate: nextValidUntil,
+        });
+      }
       notify(
         'ok',
         biz.plan === 'free'
-          ? `30-Day Free Trial activated! "${biz.name}" is LIVE until ${nextValidUntil}.`
+          ? `30-Day Free Trial activated! "${biz.name}" is LIVE until ${nextValidUntil} (90-day cooldown updated).`
           : `Payment verified (${getCycleShortLabel(cycle, 'en')})! "${biz.name}" is LIVE until ${nextValidUntil}.`
       );
     } catch (err) {
@@ -551,6 +568,16 @@ const AdminDashboard: React.FC = () => {
       btoa(unescape(encodeURIComponent(svgData)));
   };
 
+  useEffect(() => {
+    if (!authReady) return;
+    if (!user || !isAdmin) {
+      const timer = window.setTimeout(() => {
+        navigate('/', { replace: true });
+      }, 1500);
+      return () => window.clearTimeout(timer);
+    }
+  }, [authReady, user, isAdmin, navigate]);
+
   if (!authReady) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
@@ -562,41 +589,27 @@ const AdminDashboard: React.FC = () => {
   if (!user || !isAdmin) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white rounded-[2.5rem] p-8 md:p-10 shadow-2xl border border-slate-100 text-center">
-          <div className="w-16 h-16 bg-brand-navy text-white rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg">
-            <ShieldCheck className="h-8 w-8 text-brand-green" />
+        <div className="max-w-md w-full bg-white rounded-[2.5rem] p-8 md:p-10 shadow-2xl border border-rose-100 text-center space-y-5">
+          <div className="w-16 h-16 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center mx-auto shadow-sm border border-rose-100">
+            <XCircle className="h-8 w-8" />
           </div>
-          <h1 className="text-2xl font-black text-brand-navy uppercase italic tracking-tight mb-2">
-            Admin Control Panel
-          </h1>
-          {!user ? (
-            <>
-              <p className="text-sm text-slate-500 font-medium mb-6 leading-relaxed">
-                {language === 'hi'
-                  ? 'पेमेंट वेरिफिकेशन, पेड बिजनेस एक्टिवेशन और मास्टर QR मैनेज करने के लिए अपने एडमिन Google अकाउंट से लॉगिन करें।'
-                  : 'Sign in with your authorized Admin Google account (scanbhilai@gmail.com) to verify payments, activate paid QR profiles, and manage the Master QR.'}
-              </p>
-              <button
-                onClick={signInWithGoogle}
-                className="w-full py-4 pamphlet-green text-white rounded-2xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 shadow-xl"
-              >
-                <LogIn className="h-4 w-4" /> Sign In with Google
-              </button>
-            </>
-          ) : (
-            <>
-              <p className="text-sm text-amber-700 bg-amber-50 p-4 rounded-2xl font-bold mb-6">
-                Signed in as <span className="underline">{user.email}</span>, which does not have Admin privileges. Please sign in with{' '}
-                <span className="font-black">scanbhilai@gmail.com</span>.
-              </p>
-              <button
-                onClick={logout}
-                className="w-full py-4 bg-brand-navy text-white rounded-2xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2"
-              >
-                <LogOut className="h-4 w-4" /> Sign Out & Switch Account
-              </button>
-            </>
-          )}
+          <div className="space-y-2">
+            <h1 className="text-2xl font-black text-brand-navy uppercase italic tracking-tight">
+              {language === 'hi' ? 'एक्सेस अस्वीकृत (Access Denied)' : 'Access Denied'}
+            </h1>
+            <p className="text-sm text-slate-600 font-medium leading-relaxed">
+              {language === 'hi'
+                ? 'आपको इस पेज को देखने की अनुमति नहीं है। आपको सीधे होम पेज पर भेजा जा रहा है...'
+                : 'You do not have permission to access this page. Redirecting you to the homepage...'}
+            </p>
+          </div>
+          <Link
+            to="/"
+            replace
+            className="inline-flex w-full items-center justify-center gap-2 py-3.5 bg-brand-navy hover:bg-slate-800 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg transition-all"
+          >
+            {language === 'hi' ? 'होम पेज पर जाएं' : 'Go to Homepage'}
+          </Link>
         </div>
       </div>
     );
@@ -1129,9 +1142,15 @@ const AdminDashboard: React.FC = () => {
                             ? ' / 30d'
                             : ` / ${biz.billingCycle || getCycleFromAmount(biz.plan, biz.planAmount)}`}
                         </span>
+                        {biz.paymentStatus === 'pending' &&
+                          biz.paymentRef === FREE_TRIAL_RENEW_REF && (
+                            <span className="px-2 py-0.5 bg-sky-600 text-white rounded text-[10px] font-black uppercase">
+                              Trial Renewal (10/10 Shares)
+                            </span>
+                          )}
                         {bizExpired ? (
                           <span className="px-2 py-0.5 bg-red-50 text-red-700 rounded text-[10px] font-black uppercase">
-                            Expired / Hidden
+                            Expired / Paused
                           </span>
                         ) : bizExpiring ? (
                           <span className="px-2 py-0.5 bg-amber-100 text-amber-800 rounded text-[10px] font-black uppercase">

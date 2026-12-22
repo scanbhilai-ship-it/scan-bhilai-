@@ -324,6 +324,49 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "createdAt"]
+    },
+    "QuizSettings": {
+      "title": "QuizSettings",
+      "description": "Weekly quiz contest mode, sponsor banner, prize, and 3 questions.",
+      "type": "object",
+      "properties": {
+        "mode": { "type": "string", "enum": ["coming_soon", "live", "off"] },
+        "weekTitle": { "type": "string", "maxLength": 120 },
+        "sponsorName": { "type": "string", "maxLength": 100 },
+        "sponsorBannerText": { "type": "string", "maxLength": 220 },
+        "sponsorBannerUrl": { "type": "string", "maxLength": 1000 },
+        "sponsorLink": { "type": "string", "maxLength": 300 },
+        "prizeText": { "type": "string", "maxLength": 160 },
+        "questions": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["weekTitle", "sponsorName", "sponsorBannerText", "prizeText", "questions", "updatedAt"]
+    },
+    "QuizWaitlist": {
+      "title": "QuizWaitlist",
+      "description": "Private launch notification signups for the Bhilai-Durg Weekly Quiz Contest.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "whatsapp": { "type": "string", "minLength": 7, "maxLength": 20, "pattern": "^[0-9+\\-\\s()]{7,20}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "whatsapp", "createdAt"]
+    },
+    "FreeTrialCooldown": {
+      "title": "FreeTrialCooldown",
+      "description": "SHA-256 hashed 90-day cooldown records for Free Trial abuse prevention (zero raw PII).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "keyType": { "type": "string", "enum": ["email", "phone"] },
+        "trialEndDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "unlockDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "lastBusinessId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "keyType", "trialEndDate", "unlockDate", "lastBusinessId", "updatedAt"]
     }
   },
   "firestore": {
@@ -345,6 +388,9 @@
     "/siteAnalytics/{dateKey}": { "schema": { "$ref": "#/entities/SiteAnalyticsDay" }, "description": "Daily aggregate platform analytics." },
     "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Private user profiles." },
     "/users/{userId}/savedItems/{itemId}": { "schema": { "type": "object" }, "description": "Saved businesses and favorite offers per user." },
-    "/admins/{userId}": { "schema": { "$ref": "#/entities/AdminRole" }, "description": "Admin role grants." }
+    "/admins/{userId}": { "schema": { "$ref": "#/entities/AdminRole" }, "description": "Admin role grants." },
+    "/quizSettings/{docId}": { "schema": { "$ref": "#/entities/QuizSettings" }, "description": "Weekly quiz mode, sponsor settings & questions." },
+    "/quizWaitlist/{waitlistId}": { "schema": { "$ref": "#/entities/QuizWaitlist" }, "description": "Private quiz launch notification waitlist (Admin read only)." },
+    "/freeTrialCooldowns/{cooldownId}": { "schema": { "$ref": "#/entities/FreeTrialCooldown" }, "description": "Hashed 90-day Free Trial cooldown tracker (exact-key get only)." }
   }
 }

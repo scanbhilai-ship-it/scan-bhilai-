@@ -516,6 +516,15 @@ service cloud.firestore {
             existing().ownerId == request.auth.uid &&
             existing().paymentStatus == 'pending' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['paymentRef', 'updatedAt'])
+          ) || (
+            existing().ownerId == request.auth.uid &&
+            existing().plan == 'free' &&
+            (!('isSuspended' in existing()) || existing().isSuspended != true) &&
+            (existing().paymentStatus == 'expired' || existing().isActive == false) &&
+            incoming().paymentStatus == 'pending' &&
+            incoming().paymentRef == 'FREE-TRIAL-RENEW-30D' &&
+            incoming().isActive == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'paymentRef', 'isActive', 'updatedAt'])
           )
         );
 
@@ -926,9 +935,10 @@ service cloud.firestore {
         'weekTitle', 'sponsorName', 'sponsorBannerText', 'prizeText', 'questions', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'weekTitle', 'sponsorName', 'sponsorBannerText', 'sponsorBannerUrl',
+        'mode', 'weekTitle', 'sponsorName', 'sponsorBannerText', 'sponsorBannerUrl',
         'sponsorLink', 'prizeText', 'questions', 'updatedAt'
       ]) &&
+      (!('mode' in data) || data.mode in ['coming_soon', 'live', 'off']) &&
       isSafeText(data.weekTitle, 120) &&
       isSafeText(data.sponsorName, 100) &&
       isSafeText(data.sponsorBannerText, 220) &&
@@ -984,6 +994,19 @@ service cloud.firestore {
         incoming().createdAt == request.time;
     }
 
+    // Weekly Quiz Launch Waitlist (public Notify Me signup, Admin-only read/manage)
+    match /quizWaitlist/{waitlistId} {
+      allow get, list, update, delete: if isAdmin();
+      allow create: if isValidId(waitlistId) &&
+        incoming().keys().hasAll(['id', 'name', 'whatsapp', 'createdAt']) &&
+        incoming().keys().hasOnly(['id', 'name', 'whatsapp', 'createdAt']) &&
+        incoming().id == waitlistId &&
+        isSafeText(incoming().name, 80) && incoming().name.size() >= 2 &&
+        incoming().whatsapp is string && incoming().whatsapp.size() >= 7 && incoming().whatsapp.size() <= 20 &&
+        incoming().whatsapp.matches('^[0-9+\\-\\s()]{7,20}$') &&
+        incoming().createdAt == request.time;
+    }
+
     // VIP / Premium Direct Quote Leads (public create for QR scanners, Admin & merchant owner read)
     match /leads/{leadId} {
       allow get, list: if isAdmin() || (
@@ -1026,6 +1049,33 @@ service cloud.firestore {
         )
       );
       allow delete: if isValidId(leadId) && isAdmin();
+    }
+
+    // Hashed Free Trial 90-Day Cooldown Records (exact-key get only; zero raw PII; no public list)
+    match /freeTrialCooldowns/{cooldownId} {
+      allow get: if isSignedIn() && isValidId(cooldownId);
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isEmailVerified() && isValidId(cooldownId) &&
+        incoming().keys().hasAll(['id', 'keyType', 'trialEndDate', 'unlockDate', 'lastBusinessId', 'updatedAt']) &&
+        incoming().keys().hasOnly(['id', 'keyType', 'trialEndDate', 'unlockDate', 'lastBusinessId', 'updatedAt']) &&
+        incoming().id == cooldownId &&
+        incoming().keyType in ['email', 'phone'] &&
+        incoming().trialEndDate is string && incoming().trialEndDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        incoming().unlockDate is string && incoming().unlockDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        incoming().unlockDate > incoming().trialEndDate &&
+        isValidId(incoming().lastBusinessId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isEmailVerified() && isValidId(cooldownId) &&
+        incoming().keys().hasAll(['id', 'keyType', 'trialEndDate', 'unlockDate', 'lastBusinessId', 'updatedAt']) &&
+        incoming().keys().hasOnly(['id', 'keyType', 'trialEndDate', 'unlockDate', 'lastBusinessId', 'updatedAt']) &&
+        incoming().id == existing().id &&
+        incoming().keyType == existing().keyType &&
+        incoming().trialEndDate is string && incoming().trialEndDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        incoming().unlockDate is string && incoming().unlockDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        isValidId(incoming().lastBusinessId) &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().unlockDate >= existing().unlockDate);
+      allow delete: if isValidId(cooldownId) && isAdmin();
     }
   }
 }
