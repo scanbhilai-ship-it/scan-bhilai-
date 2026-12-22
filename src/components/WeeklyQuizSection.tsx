@@ -43,8 +43,41 @@ import { checkRateLimit, recordRateLimit } from '../utils/security';
 const QUIZ_SHARE_UNLOCK_KEY = 'scan_bhilai_quiz_share_unlocked';
 const QUIZ_SHARE_URL = 'https://scan-bhilai.vercel.app/#weekly-quiz';
 
+// Pure Devanagari Hindi translations for default quiz questions & options
+const DEFAULT_QUESTION_HI_MAP: Record<
+  string,
+  { question: string; options: string[] }
+> = {
+  'Which famous steel plant is Bhilai widely known for?': {
+    question: 'भिलाई किस प्रसिद्ध इस्पात संयंत्र (स्टील प्लांट) के लिए जाना जाता है?',
+    options: [
+      'भिलाई इस्पात संयंत्र (सेल)',
+      'बोकारो इस्पात संयंत्र',
+      'राउरकेला इस्पात संयंत्र',
+      'दुर्गापुर इस्पात संयंत्र',
+    ],
+  },
+  'Which major commercial hub is located in the heart of Bhilai?': {
+    question: 'भिलाई के मध्य में स्थित प्रमुख व्यावसायिक केंद्र कौन-सा है?',
+    options: ['सिविक सेंटर', 'कनॉट प्लेस', 'एम.जी. रोड पुणे', 'पार्क स्ट्रीट'],
+  },
+  'Bhilai and Durg are twin cities located in which Indian state?': {
+    question: 'भिलाई और दुर्ग जुड़वां शहर भारत के किस राज्य में स्थित हैं?',
+    options: ['छत्तीसगढ़', 'महाराष्ट्र', 'मध्य प्रदेश', 'ओडिशा'],
+  },
+};
+
+const DEFAULT_TEXT_HI_MAP: Record<string, string> = {
+  'Bhilai-Durg Weekly Quiz': 'भिलाई-दुर्ग साप्ताहिक क्विज़',
+  'Play free every week & share your Winner Status Card!':
+    'हर सप्ताह निःशुल्क खेलें और अपना विजेता स्टेटस कार्ड शेयर करें!',
+  'Winner spotlight + Sponsor Gift Voucher':
+    'विजेता सम्मान और प्रायोजक उपहार वाउचर',
+};
+
 const WeeklyQuizSection: React.FC = () => {
   const { language } = useLanguage();
+  const isHi = language === 'hi';
   const { masterSettings } = useBusinesses();
 
   const [settings, setSettings] = useState<QuizSettings>(DEFAULT_QUIZ_SETTINGS);
@@ -86,6 +119,42 @@ const WeeklyQuizSection: React.FC = () => {
     void loadQuizData();
   }, []);
 
+  // Localized display helpers (maps default English strings to pure Hindi when Hindi is active)
+  const displayWeekTitle = useMemo(() => {
+    const raw = settings.weekTitle || 'Bhilai-Durg Weekly Quiz';
+    if (!isHi) return raw;
+    return DEFAULT_TEXT_HI_MAP[raw] || raw;
+  }, [settings.weekTitle, isHi]);
+
+  const displayBannerText = useMemo(() => {
+    const raw = settings.sponsorBannerText || settings.prizeText;
+    if (!isHi) return raw;
+    return DEFAULT_TEXT_HI_MAP[raw] || raw;
+  }, [settings.sponsorBannerText, settings.prizeText, isHi]);
+
+  const displayPrizeText = useMemo(() => {
+    const raw = settings.prizeText || 'Winner spotlight + Sponsor Gift Voucher';
+    if (!isHi) return raw;
+    return DEFAULT_TEXT_HI_MAP[raw] || raw;
+  }, [settings.prizeText, isHi]);
+
+  const displayQuestions = useMemo(() => {
+    return settings.questions.map((q) => {
+      if (!isHi) return q;
+      const hi = DEFAULT_QUESTION_HI_MAP[q.question.trim()];
+      if (!hi) return q;
+      return {
+        ...q,
+        question: hi.question,
+        options: q.options.map((opt, idx) => hi.options[idx] || opt),
+      };
+    });
+  }, [settings.questions, isHi]);
+
+  const sponsorPriceLabelLocalized = isHi
+    ? `₹${QUIZ_SPONSOR_PRICE_AMOUNT.toLocaleString('en-IN')} + 1 उपहार वाउचर`
+    : QUIZ_SPONSOR_PRICE_LABEL;
+
   const allAnswered = settings.questions.every(
     (q) => typeof answers[q.id] === 'number'
   );
@@ -112,14 +181,21 @@ const WeeklyQuizSection: React.FC = () => {
     ''
   );
   const sponsorWhatsappHref = `https://wa.me/91${adminPhoneDigits}?text=${encodeURIComponent(
-    `Hello Scan Bhilai Team! I want to sponsor next week's Bhilai-Durg Weekly Quiz Contest (${QUIZ_SPONSOR_PRICE_LABEL}). Please share availability & payment details.`
+    isHi
+      ? `नमस्ते स्कैन भिलाई टीम! मैं अगले सप्ताह की भिलाई-दुर्ग साप्ताहिक क्विज़ प्रतियोगिता को प्रायोजित करना चाहता/चाहती हूँ (${sponsorPriceLabelLocalized})। कृपया उपलब्धता और भुगतान जानकारी साझा करें।`
+      : `Hello Scan Bhilai Team! I want to sponsor next week's Bhilai-Durg Weekly Quiz Contest (${QUIZ_SPONSOR_PRICE_LABEL}). Please share availability & payment details.`
   )}`;
 
-  const quizInviteMessage =
-    `Join the FREE ${settings.weekTitle || 'Bhilai-Durg Weekly Quiz'} on Scan Bhilai! ${
-      settings.prizeText ? `Prize: ${settings.prizeText}. ` : ''
-    }Answer 3 quick questions & win!\n${QUIZ_SHARE_URL}`;
-  const quizInviteWhatsappHref = `https://wa.me/?text=${encodeURIComponent(quizInviteMessage)}`;
+  const quizInviteMessage = isHi
+    ? `स्कैन भिलाई की निःशुल्क '${displayWeekTitle}' प्रतियोगिता में भाग लें! ${
+        displayPrizeText ? `इनाम: ${displayPrizeText}। ` : ''
+      }केवल 3 आसान सवालों के जवाब दें और जीतें!\n${QUIZ_SHARE_URL}`
+    : `Join the FREE ${displayWeekTitle} on Scan Bhilai! ${
+        displayPrizeText ? `Prize: ${displayPrizeText}. ` : ''
+      }Answer 3 quick questions & win!\n${QUIZ_SHARE_URL}`;
+  const quizInviteWhatsappHref = `https://wa.me/?text=${encodeURIComponent(
+    quizInviteMessage
+  )}`;
 
   const unlockQuizEntry = () => {
     setQuizUnlocked(true);
@@ -140,7 +216,7 @@ const WeeklyQuizSection: React.FC = () => {
       e.preventDefault();
       try {
         await navigator.share({
-          title: settings.weekTitle || 'Bhilai-Durg Weekly Quiz',
+          title: displayWeekTitle,
           text: quizInviteMessage,
           url: QUIZ_SHARE_URL,
         });
@@ -167,22 +243,31 @@ const WeeklyQuizSection: React.FC = () => {
         true
       );
       setWinnerPhoto(result.dataUrl);
-      setPhotoInfo(`Ready • ${result.width}x${result.height}px (~${result.approxKb} KB)`);
+      setPhotoInfo(
+        isHi
+          ? `तैयार • ${result.width}x${result.height} पिक्सल (~${result.approxKb} KB)`
+          : `Ready • ${result.width}x${result.height}px (~${result.approxKb} KB)`
+      );
 
       // Immediately generate live 9:16 WhatsApp Status Card preview
       setCardBusy(true);
       const card = await generateWinnerStatusCardDataUrl({
-        winnerName: participantName.trim() || 'Champion',
+        winnerName: participantName.trim() || (isHi ? 'चैंपियन' : 'Champion'),
         winnerPhotoDataUrl: result.dataUrl,
         score: calculatedScore,
         totalQuestions: settings.questions.length,
         sponsorName: settings.sponsorName,
-        prizeText: settings.prizeText,
+        prizeText: displayPrizeText,
+        language,
       });
       setStatusCardUrl(card);
     } catch (err) {
       setPhotoError(
-        err instanceof Error ? err.message : 'Could not process winner photo.'
+        err instanceof Error
+          ? err.message
+          : isHi
+            ? 'विजेता फोटो प्रोसेस नहीं हो सकी।'
+            : 'Could not process winner photo.'
       );
     } finally {
       setPhotoBusy(false);
@@ -190,41 +275,52 @@ const WeeklyQuizSection: React.FC = () => {
     }
   };
 
+  // Re-generate status card whenever name, photo, score, settings, or language changes
   useEffect(() => {
     if (!winnerPhoto) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void generateWinnerStatusCardDataUrl({
-        winnerName: participantName.trim() || 'Champion',
+        winnerName: participantName.trim() || (isHi ? 'चैंपियन' : 'Champion'),
         winnerPhotoDataUrl: winnerPhoto,
         score: submittedEntry ? submittedEntry.score : calculatedScore,
         totalQuestions: settings.questions.length,
         sponsorName: settings.sponsorName,
-        prizeText: settings.prizeText,
+        prizeText: displayPrizeText,
+        language,
       }).then((url) => {
         if (!cancelled) setStatusCardUrl(url);
       });
-    }, 250);
+    }, 200);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [participantName, winnerPhoto, calculatedScore, settings, submittedEntry]);
+  }, [
+    participantName,
+    winnerPhoto,
+    calculatedScore,
+    settings,
+    submittedEntry,
+    language,
+    isHi,
+    displayPrizeText,
+  ]);
 
   const handleSubmitQuiz = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError('');
     if (!quizUnlocked) {
       setSubmitError(
-        language === 'hi'
-          ? 'Contest mein entry unlock karne ke liye ise apne WhatsApp Status par lagayein ya kisi ek friend/group ko share karein.'
-          : 'To unlock your contest entry, please post it on your WhatsApp Status or share it with a friend/group first.'
+        isHi
+          ? 'प्रतियोगिता में भाग लेने के लिए इसे अपने WhatsApp स्टेटस पर लगाएं या किसी एक दोस्त/ग्रुप को शेयर करें।'
+          : 'To unlock your contest entry, please post it on your WhatsApp Status or share it with a friend or group first.'
       );
       return;
     }
     if (!allAnswered) {
       setSubmitError(
-        language === 'hi'
+        isHi
           ? 'कृपया सभी 3 प्रश्नों के उत्तर चुनें।'
           : 'Please answer all 3 questions first.'
       );
@@ -232,13 +328,13 @@ const WeeklyQuizSection: React.FC = () => {
     }
     if (participantName.trim().length < 2) {
       setSubmitError(
-        language === 'hi' ? 'कृपया अपना नाम दर्ज करें।' : 'Please enter your name.'
+        isHi ? 'कृपया अपना पूरा नाम दर्ज करें।' : 'Please enter your name.'
       );
       return;
     }
     if (phone.replace(/\D/g, '').length < 7) {
       setSubmitError(
-        language === 'hi'
+        isHi
           ? 'कृपया सही मोबाइल नंबर दर्ज करें।'
           : 'Please enter a valid mobile number.'
       );
@@ -249,8 +345,12 @@ const WeeklyQuizSection: React.FC = () => {
     if (!rl.allowed) {
       setSubmitError(
         rl.hourlyExceeded
-          ? `Rate limit reached — please wait ${Math.ceil(rl.waitSeconds / 60)} min before submitting again.`
-          : `Please wait ${rl.waitSeconds}s before submitting another quiz entry.`
+          ? isHi
+            ? `सीमा पूर्ण हो गई — कृपया पुनः सबमिट करने से पहले ${Math.ceil(rl.waitSeconds / 60)} मिनट प्रतीक्षा करें।`
+            : `Rate limit reached — please wait ${Math.ceil(rl.waitSeconds / 60)} min before submitting again.`
+          : isHi
+            ? `कृपया अगली एंट्री भेजने से पहले ${rl.waitSeconds} सेकंड प्रतीक्षा करें।`
+            : `Please wait ${rl.waitSeconds}s before submitting another quiz entry.`
       );
       return;
     }
@@ -269,14 +369,15 @@ const WeeklyQuizSection: React.FC = () => {
       setSubmittedEntry(saved);
       setEntries((prev) => [saved, ...prev]);
 
-      if (saved.winnerPhoto && !statusCardUrl) {
+      if (saved.winnerPhoto) {
         const url = await generateWinnerStatusCardDataUrl({
           winnerName: saved.participantName,
           winnerPhotoDataUrl: saved.winnerPhoto,
           score: saved.score,
           totalQuestions: saved.totalQuestions,
           sponsorName: settings.sponsorName,
-          prizeText: settings.prizeText,
+          prizeText: displayPrizeText,
+          language,
         });
         setStatusCardUrl(url);
       }
@@ -284,7 +385,9 @@ const WeeklyQuizSection: React.FC = () => {
       setSubmitError(
         err instanceof Error
           ? err.message
-          : 'Could not save quiz entry. Please try again.'
+          : isHi
+            ? 'क्विज़ एंट्री सहेजी नहीं जा सकी। कृपया पुनः प्रयास करें।'
+            : 'Could not save quiz entry. Please try again.'
       );
     } finally {
       setSubmitting(false);
@@ -304,13 +407,14 @@ const WeeklyQuizSection: React.FC = () => {
     setShareNote('');
     const mode = await shareStatusCardToWhatsApp(
       statusCardUrl,
-      submittedEntry?.participantName || participantName || 'Champion',
-      settings.sponsorName
+      submittedEntry?.participantName || participantName || (isHi ? 'चैंपियन' : 'Champion'),
+      settings.sponsorName,
+      language
     );
     if (mode === 'downloaded') {
       setShareNote(
-        language === 'hi'
-          ? 'Status Card डाउनलोड हो गया — इसे WhatsApp Status में शेयर करें!'
+        isHi
+          ? 'स्टेटस कार्ड डाउनलोड हो गया — इसे अपने WhatsApp स्टेटस पर शेयर करें!'
           : 'Status Card downloaded — open WhatsApp Status to post it!'
       );
     }
@@ -338,19 +442,23 @@ const WeeklyQuizSection: React.FC = () => {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-brand-navy text-[9px] font-black uppercase tracking-widest">
-                  100% Free Entry
+                  {isHi ? '100% निःशुल्क एंट्री' : '100% Free Entry'}
                 </span>
                 {settings.sponsorName && (
                   <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-emerald-200 text-[9px] font-black uppercase tracking-wider">
-                    Sponsored By {settings.sponsorName}
+                    {isHi
+                      ? `प्रायोजक: ${settings.sponsorName}`
+                      : `Sponsored By ${settings.sponsorName}`}
                   </span>
                 )}
               </div>
               <h3 className="text-xl sm:text-2xl font-black uppercase italic tracking-tight">
-                {settings.weekTitle || 'Bhilai-Durg Weekly Quiz'}
+                {isHi
+                  ? `${displayWeekTitle} (100% निःशुल्क एंट्री)`
+                  : displayWeekTitle}
               </h3>
               <p className="text-xs sm:text-sm text-white/80 font-medium mt-0.5">
-                {settings.sponsorBannerText || settings.prizeText}
+                {displayBannerText}
               </p>
             </div>
           </div>
@@ -362,7 +470,11 @@ const WeeklyQuizSection: React.FC = () => {
               className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-[11px] uppercase tracking-wider shadow-lg whitespace-nowrap transition-all"
             >
               <QrCode className="h-4 w-4" />
-              <span>Pay ₹{QUIZ_SPONSOR_PRICE_AMOUNT.toLocaleString('en-IN')} via UPI</span>
+              <span>
+                {isHi
+                  ? `UPI से ₹${QUIZ_SPONSOR_PRICE_AMOUNT.toLocaleString('en-IN')} भुगतान करें`
+                  : `Pay ₹${QUIZ_SPONSOR_PRICE_AMOUNT.toLocaleString('en-IN')} via UPI`}
+              </span>
             </button>
             <a
               href={sponsorWhatsappHref}
@@ -372,7 +484,9 @@ const WeeklyQuizSection: React.FC = () => {
             >
               <MessageCircle className="h-4 w-4" />
               <span>
-                Sponsor Next Week Contest ({QUIZ_SPONSOR_PRICE_LABEL})
+                {isHi
+                  ? `अगले सप्ताह की क्विज़ प्रायोजित करें (${sponsorPriceLabelLocalized})`
+                  : `Sponsor Next Week Contest (${QUIZ_SPONSOR_PRICE_LABEL})`}
               </span>
             </a>
           </div>
@@ -383,7 +497,7 @@ const WeeklyQuizSection: React.FC = () => {
           <div className="bg-slate-900 border-b border-slate-200">
             <img
               src={settings.sponsorBannerUrl}
-              alt={settings.sponsorName || 'Quiz Sponsor'}
+              alt={settings.sponsorName || (isHi ? 'क्विज़ प्रायोजक' : 'Quiz Sponsor')}
               className="w-full max-h-44 object-cover"
               referrerPolicy="no-referrer"
             />
@@ -398,14 +512,20 @@ const WeeklyQuizSection: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-emerald-700">
-                      <CheckCircle2 className="h-4 w-4" /> Entry Saved to Leaderboard
+                      <CheckCircle2 className="h-4 w-4" />{' '}
+                      {isHi
+                        ? 'आपकी एंट्री लीडरबोर्ड में सहेजी गई'
+                        : 'Entry Saved to Leaderboard'}
                     </span>
                     <h4 className="text-2xl font-black text-brand-navy mt-1">
-                      {submittedEntry.participantName} scored{' '}
-                      {submittedEntry.score}/{submittedEntry.totalQuestions}!
+                      {isHi
+                        ? `${submittedEntry.participantName} ने ${submittedEntry.totalQuestions} में से ${submittedEntry.score} अंक प्राप्त किए!`
+                        : `${submittedEntry.participantName} scored ${submittedEntry.score}/${submittedEntry.totalQuestions}!`}
                     </h4>
                     <p className="text-xs font-bold text-slate-600 mt-1">
-                      Prize Pool: {settings.prizeText}
+                      {isHi
+                        ? `इनाम: ${displayPrizeText}`
+                        : `Prize Pool: ${displayPrizeText}`}
                     </p>
                   </div>
                   <button
@@ -413,7 +533,7 @@ const WeeklyQuizSection: React.FC = () => {
                     onClick={handlePlayAgain}
                     className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-black text-brand-navy uppercase tracking-wider hover:bg-slate-50"
                   >
-                    Play Again
+                    {isHi ? 'फिर से खेलें' : 'Play Again'}
                   </button>
                 </div>
 
@@ -421,34 +541,60 @@ const WeeklyQuizSection: React.FC = () => {
                   <div className="grid sm:grid-cols-2 gap-4 items-center bg-white p-4 rounded-2xl border border-emerald-100">
                     <img
                       src={statusCardUrl}
-                      alt="Scan Bhilai Winner Status Card"
+                      alt={
+                        isHi
+                          ? 'स्कैन भिलाई विजेता स्टेटस कार्ड'
+                          : 'Scan Bhilai Winner Status Card'
+                      }
                       className="w-full max-w-[240px] mx-auto rounded-2xl shadow-xl border border-slate-200"
                     />
                     <div className="space-y-3">
                       <h5 className="text-sm font-black text-brand-navy uppercase">
-                        Your 9:16 WhatsApp Status Card is Ready!
+                        {isHi
+                          ? 'आपका 9:16 WhatsApp स्टेटस कार्ड तैयार है!'
+                          : 'Your 9:16 WhatsApp Status Card is Ready!'}
                       </h5>
                       <p className="text-xs text-slate-600 leading-relaxed">
-                        Download or share directly to your WhatsApp Status. Once Admin approves your winner photo, it will also appear in the <strong>Wall of Winners</strong> below.
+                        {isHi ? (
+                          <>
+                            इसे डाउनलोड करें या सीधे अपने WhatsApp स्टेटस पर शेयर करें। व्यवस्थापक (एडमिन) द्वारा स्वीकृत होते ही आपकी फोटो नीचे <strong>विजेताओं की दीवार</strong> में भी दिखेगी।
+                          </>
+                        ) : (
+                          <>
+                            Download or share directly to your WhatsApp Status. Once Admin approves your winner photo, it will also appear in the <strong>Wall of Winners</strong> below.
+                          </>
+                        )}
                       </p>
                       <button
                         type="button"
                         onClick={handleDownloadCard}
                         className="w-full py-3 px-4 rounded-xl bg-brand-navy text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:opacity-95"
                       >
-                        <Download className="h-4 w-4" /> Download Status Card
+                        <Download className="h-4 w-4" />{' '}
+                        {isHi ? 'स्टेटस कार्ड डाउनलोड करें' : 'Download Status Card'}
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleShareStatusCard()}
                         className="w-full py-3 px-4 rounded-xl bg-green-600 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-green-700"
                       >
-                        <Share2 className="h-4 w-4" /> Share on WhatsApp Status
+                        <Share2 className="h-4 w-4" />{' '}
+                        {isHi
+                          ? 'WhatsApp स्टेटस पर लगाएं / शेयर करें'
+                          : 'Share on WhatsApp Status'}
                       </button>
                       <ShareCopyButtons
-                        title="Scan Bhilai Weekly Quiz Winner Card"
-                        text={`${submittedEntry?.participantName || participantName || 'Champion'} scored ${submittedEntry?.score ?? calculatedScore}/${settings.questions.length} in the Scan Bhilai Weekly Quiz! Play now:`}
-                        url="https://scan-bhilai.vercel.app/#weekly-quiz"
+                        title={
+                          isHi
+                            ? 'स्कैन भिलाई साप्ताहिक क्विज़ विजेता कार्ड'
+                            : 'Scan Bhilai Weekly Quiz Winner Card'
+                        }
+                        text={
+                          isHi
+                            ? `${submittedEntry?.participantName || participantName || 'चैंपियन'} ने स्कैन भिलाई साप्ताहिक क्विज़ में ${settings.questions.length} में से ${submittedEntry?.score ?? calculatedScore} अंक पाए! अभी खेलें:`
+                            : `${submittedEntry?.participantName || participantName || 'Champion'} scored ${submittedEntry?.score ?? calculatedScore}/${settings.questions.length} in the Scan Bhilai Weekly Quiz! Play now:`
+                        }
+                        url={QUIZ_SHARE_URL}
                         fileDataUrl={statusCardUrl}
                         fileName="scan-bhilai-winner-status.png"
                         className="w-full"
@@ -472,11 +618,13 @@ const WeeklyQuizSection: React.FC = () => {
                       </div>
                       <div className="space-y-1">
                         <span className="inline-block text-[10px] font-black uppercase tracking-widest text-amber-800">
-                          {language === 'hi' ? '1-Step Viral Entry Unlock' : '1-Step Free Entry Unlock'}
+                          {isHi
+                            ? 'निःशुल्क प्रवेश खोलने का आसान चरण'
+                            : '1-Step Free Entry Unlock'}
                         </span>
                         <p className="text-sm font-bold text-slate-800 leading-snug">
-                          {language === 'hi'
-                            ? 'Contest mein entry unlock karne ke liye ise apne WhatsApp Status par lagayein ya kisi ek friend/group ko share karein.'
+                          {isHi
+                            ? 'प्रतियोगिता में भाग लेने के लिए इसे अपने WhatsApp स्टेटस पर लगाएं या किसी एक दोस्त/ग्रुप को शेयर करें।'
                             : 'To unlock your contest entry, post it on your WhatsApp Status or share it with a friend or group.'}
                         </p>
                       </div>
@@ -489,22 +637,30 @@ const WeeklyQuizSection: React.FC = () => {
                       className="w-full py-3.5 px-4 rounded-xl bg-green-600 hover:bg-green-700 active:scale-[0.99] text-white font-black text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 transition-all"
                     >
                       <Share2 className="h-4 w-4" />
-                      <span>Share / Put on WhatsApp Status</span>
+                      <span>
+                        {isHi
+                          ? 'WhatsApp स्टेटस पर लगाएं / शेयर करें'
+                          : 'Share / Put on WhatsApp Status'}
+                      </span>
                     </a>
                   </div>
                 ) : (
                   <div className="flex items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-800">
                       <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                      {language === 'hi'
-                        ? 'Quiz Entry Unlocked! Ab aap quiz khel sakte hain.'
+                      {isHi
+                        ? 'प्रवेश खुल गया है! अब आप नीचे दिए सवालों के जवाब देकर खेल सकते हैं।'
                         : 'Contest Entry Unlocked! Answer below to enter.'}
                     </span>
                   </div>
                 )}
 
-                <div className={`grid gap-4 transition-opacity ${!quizUnlocked ? 'opacity-60' : ''}`}>
-                  {settings.questions.map((q, qIdx) => (
+                <div
+                  className={`grid gap-4 transition-opacity ${
+                    !quizUnlocked ? 'opacity-60' : ''
+                  }`}
+                >
+                  {displayQuestions.map((q, qIdx) => (
                     <div
                       key={q.id}
                       className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3"
@@ -539,14 +695,18 @@ const WeeklyQuizSection: React.FC = () => {
                 </div>
 
                 {/* Participant Details */}
-                <div className={`grid sm:grid-cols-2 gap-3 pt-1 ${!quizUnlocked ? 'opacity-60' : ''}`}>
+                <div
+                  className={`grid sm:grid-cols-2 gap-3 pt-1 ${
+                    !quizUnlocked ? 'opacity-60' : ''
+                  }`}
+                >
                   <input
                     required
                     disabled={!quizUnlocked}
                     type="text"
                     value={participantName}
                     onChange={(e) => setParticipantName(e.target.value)}
-                    placeholder="Your Full Name *"
+                    placeholder={isHi ? 'आपका पूरा नाम *' : 'Your Full Name *'}
                     className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm text-slate-800 focus:outline-none focus:border-brand-green focus:bg-white disabled:cursor-not-allowed"
                   />
                   <input
@@ -555,7 +715,9 @@ const WeeklyQuizSection: React.FC = () => {
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Mobile Number (Private) *"
+                    placeholder={
+                      isHi ? 'मोबाइल नंबर (गोपनीय) *' : 'Mobile Number (Private) *'
+                    }
                     className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm text-slate-800 focus:outline-none focus:border-brand-green focus:bg-white disabled:cursor-not-allowed"
                   />
                 </div>
@@ -566,10 +728,12 @@ const WeeklyQuizSection: React.FC = () => {
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-black text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
                         <Sparkles className="h-4 w-4 text-amber-600" />
-                        You Scored {calculatedScore}/{settings.questions.length}! Add Winner Selfie / Photo
+                        {isHi
+                          ? `बधाई हो! आपका स्कोर ${settings.questions.length} में से ${calculatedScore} है — विजेता फोटो जोड़ें`
+                          : `You Scored ${calculatedScore}/${settings.questions.length}! Add Winner Selfie / Photo`}
                       </p>
                       <span className="text-[10px] font-black text-amber-700">
-                        Max 400×400px (Free)
+                        {isHi ? 'अधिकतम 400×400 (निःशुल्क)' : 'Max 400×400px (Free)'}
                       </span>
                     </div>
 
@@ -596,7 +760,8 @@ const WeeklyQuizSection: React.FC = () => {
                         onClick={() => camInputRef.current?.click()}
                         className="py-2.5 px-3 rounded-xl bg-brand-navy text-white text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5"
                       >
-                        <Camera className="h-3.5 w-3.5" /> Take Selfie
+                        <Camera className="h-3.5 w-3.5" />{' '}
+                        {isHi ? 'सेल्फी लें' : 'Take Selfie'}
                       </button>
                       <button
                         type="button"
@@ -604,13 +769,17 @@ const WeeklyQuizSection: React.FC = () => {
                         onClick={() => galInputRef.current?.click()}
                         className="py-2.5 px-3 rounded-xl bg-white border border-amber-300 text-amber-900 text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5"
                       >
-                        <Upload className="h-3.5 w-3.5" /> Choose Photo
+                        <Upload className="h-3.5 w-3.5" />{' '}
+                        {isHi ? 'गैलरी से फोटो चुनें' : 'Choose Photo'}
                       </button>
                     </div>
 
                     {photoBusy && (
                       <p className="text-xs font-bold text-amber-800 flex items-center gap-1.5">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Compressing & generating card...
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />{' '}
+                        {isHi
+                          ? 'फोटो तैयार और स्टेटस कार्ड बन रहा है...'
+                          : 'Compressing & generating card...'}
                       </p>
                     )}
 
@@ -618,15 +787,18 @@ const WeeklyQuizSection: React.FC = () => {
                       <div className="flex items-center gap-3 bg-white p-2.5 rounded-xl border border-amber-200">
                         <img
                           src={winnerPhoto}
-                          alt="Winner selfie preview"
+                          alt={isHi ? 'विजेता सेल्फी पूर्वावलोकन' : 'Winner selfie preview'}
                           className="w-14 h-14 rounded-full object-cover border-2 border-amber-400"
                         />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-black text-emerald-700 truncate">
-                            {photoInfo || 'Winner photo ready'}
+                            {photoInfo ||
+                              (isHi ? 'विजेता फोटो तैयार है' : 'Winner photo ready')}
                           </p>
                           <p className="text-[10px] text-slate-500 font-bold">
-                            9:16 WhatsApp Status Card ready on submit!
+                            {isHi
+                              ? 'सबमिट करते ही आपका 9:16 WhatsApp स्टेटस कार्ड तैयार हो जाएगा!'
+                              : '9:16 WhatsApp Status Card ready on submit!'}
                           </p>
                         </div>
                         <button
@@ -637,7 +809,7 @@ const WeeklyQuizSection: React.FC = () => {
                             setPhotoInfo('');
                           }}
                           className="p-1.5 rounded-full bg-slate-100 text-slate-600"
-                          aria-label="Remove winner photo"
+                          aria-label={isHi ? 'विजेता फोटो हटाएं' : 'Remove winner photo'}
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -652,20 +824,34 @@ const WeeklyQuizSection: React.FC = () => {
                             onClick={handleDownloadCard}
                             className="px-3 py-2 rounded-xl bg-brand-navy text-white text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5"
                           >
-                            <Download className="h-3.5 w-3.5" /> Download Status Card
+                            <Download className="h-3.5 w-3.5" />{' '}
+                            {isHi
+                              ? 'स्टेटस कार्ड डाउनलोड करें'
+                              : 'Download Status Card'}
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleShareStatusCard()}
                             className="px-3 py-2 rounded-xl bg-green-600 text-white text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5"
                           >
-                            <Share2 className="h-3.5 w-3.5" /> Share on WhatsApp Status
+                            <Share2 className="h-3.5 w-3.5" />{' '}
+                            {isHi
+                              ? 'WhatsApp स्टेटस पर लगाएं / शेयर करें'
+                              : 'Share on WhatsApp Status'}
                           </button>
                         </div>
                         <ShareCopyButtons
-                          title="Scan Bhilai Weekly Quiz Winner Card"
-                          text={`${participantName || 'Champion'} scored ${calculatedScore}/${settings.questions.length} in the Scan Bhilai Weekly Quiz! Play now:`}
-                          url="https://scan-bhilai.vercel.app/#weekly-quiz"
+                          title={
+                            isHi
+                              ? 'स्कैन भिलाई साप्ताहिक क्विज़ विजेता कार्ड'
+                              : 'Scan Bhilai Weekly Quiz Winner Card'
+                          }
+                          text={
+                            isHi
+                              ? `${participantName || 'चैंपियन'} ने स्कैन भिलाई साप्ताहिक क्विज़ में ${settings.questions.length} में से ${calculatedScore} अंक पाए! अभी खेलें:`
+                              : `${participantName || 'Champion'} scored ${calculatedScore}/${settings.questions.length} in the Scan Bhilai Weekly Quiz! Play now:`
+                          }
+                          url={QUIZ_SHARE_URL}
                           fileDataUrl={statusCardUrl}
                           fileName="scan-bhilai-winner-status.png"
                           compact
@@ -674,7 +860,9 @@ const WeeklyQuizSection: React.FC = () => {
                     )}
 
                     {photoError && (
-                      <p className="text-[11px] font-bold text-rose-700">{photoError}</p>
+                      <p className="text-[11px] font-bold text-rose-700">
+                        {photoError}
+                      </p>
                     )}
                   </div>
                 )}
@@ -691,10 +879,16 @@ const WeeklyQuizSection: React.FC = () => {
                   className="w-full py-4 rounded-2xl bg-brand-green hover:bg-emerald-600 text-white font-black uppercase tracking-widest text-xs shadow-lg disabled:opacity-60 disabled:cursor-not-allowed transition-all"
                 >
                   {!quizUnlocked
-                    ? 'Share on WhatsApp Above to Unlock Entry'
+                    ? isHi
+                      ? 'प्रवेश खोलने के लिए ऊपर WhatsApp पर शेयर करें'
+                      : 'Share on WhatsApp Above to Unlock Entry'
                     : submitting
-                      ? 'Submitting Entry...'
-                      : 'Submit Free Quiz Entry'}
+                      ? isHi
+                        ? 'एंट्री भेजी जा रही है...'
+                        : 'Submitting Entry...'
+                      : isHi
+                        ? 'निःशुल्क क्विज़ एंट्री जमा करें'
+                        : 'Submit Free Quiz Entry'}
                 </button>
               </form>
             )}
@@ -704,7 +898,8 @@ const WeeklyQuizSection: React.FC = () => {
           <div className="space-y-5">
             <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
               <h4 className="text-xs font-black uppercase tracking-wider text-brand-navy flex items-center gap-2">
-                <Award className="h-4 w-4 text-amber-500" /> Weekly Leaderboard
+                <Award className="h-4 w-4 text-amber-500" />{' '}
+                {isHi ? 'साप्ताहिक लीडरबोर्ड' : 'Weekly Leaderboard'}
               </h4>
               {leaderboard.length > 0 ? (
                 <div className="space-y-2">
@@ -729,7 +924,9 @@ const WeeklyQuizSection: React.FC = () => {
                 </div>
               ) : (
                 <p className="text-xs text-slate-500 font-medium">
-                  Be the first to play this week&apos;s quiz!
+                  {isHi
+                    ? 'इस सप्ताह की क्विज़ खेलने वाले पहले प्रतिभागी बनें!'
+                    : "Be the first to play this week's quiz!"}
                 </p>
               )}
             </div>
@@ -737,7 +934,8 @@ const WeeklyQuizSection: React.FC = () => {
             {/* Wall of Winners (Admin-Approved Winner Photos) */}
             <div className="bg-amber-50/60 rounded-2xl p-4 border border-amber-200 space-y-3">
               <h4 className="text-xs font-black uppercase tracking-wider text-amber-900 flex items-center gap-2">
-                <Trophy className="h-4 w-4 text-amber-600" /> Wall of Winners
+                <Trophy className="h-4 w-4 text-amber-600" />{' '}
+                {isHi ? 'विजेताओं की दीवार' : 'Wall of Winners'}
               </h4>
               {approvedWinners.length > 0 ? (
                 <div className="grid grid-cols-3 gap-2.5">
@@ -762,7 +960,9 @@ const WeeklyQuizSection: React.FC = () => {
                 </div>
               ) : (
                 <p className="text-xs text-amber-900/75 font-medium">
-                  Approved weekly winner photos appear here!
+                  {isHi
+                    ? 'स्वीकृत साप्ताहिक विजेताओं की फोटो यहां दिखाई जाती हैं!'
+                    : 'Approved weekly winner photos appear here!'}
                 </p>
               )}
             </div>
@@ -772,9 +972,17 @@ const WeeklyQuizSection: React.FC = () => {
       <UpiPaymentModal
         isOpen={showSponsorUpi}
         onClose={() => setShowSponsorUpi(false)}
-        title={`Weekly Quiz Contest Sponsorship (${QUIZ_SPONSOR_PRICE_LABEL})`}
+        title={
+          isHi
+            ? `साप्ताहिक क्विज़ प्रायोजन (${sponsorPriceLabelLocalized})`
+            : `Weekly Quiz Contest Sponsorship (${QUIZ_SPONSOR_PRICE_LABEL})`
+        }
         amount={QUIZ_SPONSOR_PRICE_AMOUNT}
-        note="ScanBhilai Weekly Quiz Sponsor"
+        note={
+          isHi
+            ? 'स्कैन भिलाई साप्ताहिक क्विज़ प्रायोजन'
+            : 'ScanBhilai Weekly Quiz Sponsor'
+        }
         upiId={masterSettings.upiId || DEFAULT_UPI_ID}
         payeeName={masterSettings.upiPayeeName || DEFAULT_UPI_PAYEE_NAME}
         adminPhone={masterSettings.paymentPhone || '7047100343'}

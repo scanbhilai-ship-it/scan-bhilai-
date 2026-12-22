@@ -5,6 +5,7 @@ export interface WinnerStatusCardInput {
   totalQuestions: number;
   sponsorName?: string;
   prizeText?: string;
+  language?: 'en' | 'hi';
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -41,13 +42,18 @@ function drawRoundedRect(
 export async function generateWinnerStatusCardDataUrl(
   input: WinnerStatusCardInput
 ): Promise<string> {
+  const isHi = input.language === 'hi';
+  const fontStack = isHi
+    ? "'Noto Sans Devanagari', 'Inter', Arial, sans-serif"
+    : 'Inter, Arial, sans-serif';
+
   const W = 1080;
   const H = 1920;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas not supported.');
+  if (!ctx) throw new Error(isHi ? 'कैनवास समर्थित नहीं है।' : 'Canvas not supported.');
 
   // Celebratory Navy -> Deep Emerald gradient background
   const bg = ctx.createLinearGradient(0, 0, W, H);
@@ -76,29 +82,43 @@ export async function generateWinnerStatusCardDataUrl(
 
   // Top brand pill
   ctx.fillStyle = 'rgba(255,255,255,0.12)';
-  drawRoundedRect(ctx, 290, 120, 500, 74, 37);
+  drawRoundedRect(ctx, 210, 120, 660, 74, 37);
   ctx.fill();
   ctx.fillStyle = '#34d399';
-  ctx.font = 'bold 30px Inter, Arial, sans-serif';
+  ctx.font = `bold 30px ${fontStack}`;
   ctx.textAlign = 'center';
-  ctx.fillText('SCAN BHILAI • WEEKLY CONTEST', W / 2, 168);
+  ctx.fillText(
+    isHi ? 'स्कैन भिलाई • साप्ताहिक प्रतियोगिता' : 'SCAN BHILAI • WEEKLY CONTEST',
+    W / 2,
+    168
+  );
 
   // Gold Winner Headline
   ctx.fillStyle = '#fbbf24';
-  ctx.font = '900 76px Inter, Arial, sans-serif';
-  ctx.fillText('🏆 WINNER! 🏆', W / 2, 315);
+  ctx.font = `900 76px ${fontStack}`;
+  ctx.fillText(isHi ? '🏆 विजेता! 🏆' : '🏆 WINNER! 🏆', W / 2, 315);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 40px Inter, Arial, sans-serif';
-  ctx.fillText('Winner - Scan Bhilai Weekly Contest', W / 2, 392);
+  ctx.font = `bold 38px ${fontStack}`;
+  ctx.fillText(
+    isHi ? 'विजेता - स्कैन भिलाई साप्ताहिक क्विज़' : 'Winner - Scan Bhilai Weekly Contest',
+    W / 2,
+    392
+  );
 
   // Score badge
   ctx.fillStyle = '#10b981';
-  drawRoundedRect(ctx, 370, 440, 340, 68, 34);
+  drawRoundedRect(ctx, 355, 440, 370, 68, 34);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 32px Inter, Arial, sans-serif';
-  ctx.fillText(`SCORE: ${input.score}/${input.totalQuestions}`, W / 2, 486);
+  ctx.font = `900 32px ${fontStack}`;
+  ctx.fillText(
+    isHi
+      ? `स्कोर: ${input.score}/${input.totalQuestions}`
+      : `SCORE: ${input.score}/${input.totalQuestions}`,
+    W / 2,
+    486
+  );
 
   // Circular winner photo with glowing gold border
   const cx = W / 2;
@@ -131,15 +151,21 @@ export async function generateWinnerStatusCardDataUrl(
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 120px Inter, Arial, sans-serif';
-    ctx.fillText((input.winnerName || 'W').charAt(0).toUpperCase(), cx, cy + 40);
+    ctx.font = `bold 120px ${fontStack}`;
+    const fallbackInitial = (input.winnerName || (isHi ? 'व' : 'W')).charAt(0).toUpperCase();
+    ctx.fillText(fallbackInitial, cx, cy + 40);
   }
   ctx.restore();
 
   // Winner Name
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 66px Inter, Arial, sans-serif';
-  ctx.fillText((input.winnerName || 'Champion').toUpperCase().slice(0, 22), W / 2, 1215);
+  ctx.font = `900 64px ${fontStack}`;
+  const displayName = input.winnerName || (isHi ? 'चैंपियन' : 'Champion');
+  ctx.fillText(
+    (isHi ? displayName : displayName.toUpperCase()).slice(0, 24),
+    W / 2,
+    1215
+  );
 
   // Decorative divider
   ctx.fillStyle = '#fbbf24';
@@ -156,25 +182,31 @@ export async function generateWinnerStatusCardDataUrl(
     ctx.stroke();
 
     ctx.fillStyle = '#a7f3d0';
-    ctx.font = 'bold 26px Inter, Arial, sans-serif';
-    ctx.fillText('SPONSORED BY', W / 2, 1375);
+    ctx.font = `bold 26px ${fontStack}`;
+    ctx.fillText(isHi ? 'प्रायोजक' : 'SPONSORED BY', W / 2, 1375);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 44px Inter, Arial, sans-serif';
+    ctx.font = `900 44px ${fontStack}`;
     ctx.fillText(input.sponsorName.trim().slice(0, 30), W / 2, 1435);
   } else if (input.prizeText && input.prizeText.trim()) {
     ctx.fillStyle = 'rgba(255,255,255,0.1)';
     drawRoundedRect(ctx, 130, 1320, W - 260, 130, 32);
     ctx.fill();
     ctx.fillStyle = '#fde68a';
-    ctx.font = 'bold 34px Inter, Arial, sans-serif';
-    ctx.fillText(input.prizeText.trim().slice(0, 34), W / 2, 1398);
+    ctx.font = `bold 32px ${fontStack}`;
+    ctx.fillText(input.prizeText.trim().slice(0, 38), W / 2, 1398);
   }
 
   // Footer CTA & branding
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.font = 'bold 32px Inter, Arial, sans-serif';
-  ctx.fillText('Play Free Every Week & Win Exciting Prizes!', W / 2, 1605);
+  ctx.font = `bold 30px ${fontStack}`;
+  ctx.fillText(
+    isHi
+      ? 'हर सप्ताह निःशुल्क खेलें और शानदार इनाम जीतें!'
+      : 'Play Free Every Week & Win Exciting Prizes!',
+    W / 2,
+    1605
+  );
 
   ctx.fillStyle = '#ffffff';
   drawRoundedRect(ctx, 200, 1655, W - 400, 118, 59);
@@ -199,11 +231,17 @@ export function downloadDataUrlPng(dataUrl: string, filename: string): void {
 export async function shareStatusCardToWhatsApp(
   dataUrl: string,
   winnerName: string,
-  sponsorName?: string
+  sponsorName?: string,
+  language: 'en' | 'hi' = 'en'
 ): Promise<'shared' | 'downloaded'> {
-  const text = `🏆 I won the Scan Bhilai Weekly Contest!${
-    sponsorName ? ` Sponsored by ${sponsorName}.` : ''
-  } Play free at https://scan-bhilai.vercel.app/`;
+  const isHi = language === 'hi';
+  const text = isHi
+    ? `🏆 मैंने स्कैन भिलाई साप्ताहिक क्विज़ प्रतियोगिता जीती!${
+        sponsorName ? ` प्रायोजक: ${sponsorName}।` : ''
+      } अभी निःशुल्क खेलें: https://scan-bhilai.vercel.app/#weekly-quiz`
+    : `🏆 I won the Scan Bhilai Weekly Contest!${
+        sponsorName ? ` Sponsored by ${sponsorName}.` : ''
+      } Play free at https://scan-bhilai.vercel.app/#weekly-quiz`;
 
   // Use native Web Share API with PNG file on mobile browsers that support it
   if (typeof navigator !== 'undefined' && navigator.canShare) {
@@ -217,7 +255,9 @@ export async function shareStatusCardToWhatsApp(
       );
       if (navigator.canShare({ files: [file] })) {
         await navigator.share({
-          title: 'Scan Bhilai Winner Status Card',
+          title: isHi
+            ? 'स्कैन भिलाई विजेता स्टेटस कार्ड'
+            : 'Scan Bhilai Winner Status Card',
           text,
           files: [file],
         });
