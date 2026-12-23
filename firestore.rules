@@ -967,18 +967,40 @@ service cloud.firestore {
         ]) &&
         incoming().keys().hasOnly([
           'id', 'participantName', 'score', 'totalQuestions',
-          'weekTitle', 'winnerPhoto', 'winnerPhotoApproved', 'createdAt'
+          'completionTimeMs', 'weekTitle', 'weekKey',
+          'winnerPhoto', 'winnerPhotoApproved', 'createdAt'
         ]) &&
         incoming().id == entryId &&
         isSafeText(incoming().participantName, 80) && incoming().participantName.size() >= 2 &&
         incoming().score is number && incoming().score >= 0 && incoming().score <= 10 &&
         incoming().totalQuestions is number && incoming().totalQuestions >= 1 && incoming().totalQuestions <= 10 &&
         incoming().score <= incoming().totalQuestions &&
+        (!('completionTimeMs' in incoming()) || (
+          incoming().completionTimeMs is number &&
+          incoming().completionTimeMs >= 100 &&
+          incoming().completionTimeMs <= 45000
+        )) &&
         isSafeText(incoming().weekTitle, 120) && incoming().weekTitle.size() >= 2 &&
+        (!('weekKey' in incoming()) || (incoming().weekKey is string && isValidId(incoming().weekKey))) &&
         (!('winnerPhoto' in incoming()) || incoming().winnerPhoto == '' || isValidImageValue(incoming().winnerPhoto)) &&
         incoming().winnerPhotoApproved == false &&
         incoming().createdAt == request.time;
       allow update, delete: if isValidId(entryId) && isAdmin();
+    }
+
+    // Hashed Single-Attempt Weekly Quiz Locks (exact-key get only; zero raw PII; immutable create-only)
+    match /quizAttemptLocks/{lockId} {
+      allow get: if isValidId(lockId);
+      allow list: if isAdmin();
+      allow create: if isValidId(lockId) &&
+        lockId.matches('^qa-[a-f0-9]{64}$') &&
+        incoming().keys().hasAll(['id', 'weekKey', 'createdAt']) &&
+        incoming().keys().hasOnly(['id', 'weekKey', 'createdAt']) &&
+        incoming().id == lockId &&
+        incoming().weekKey is string && incoming().weekKey.size() <= 64 && isValidId(incoming().weekKey) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(lockId) && isAdmin();
     }
 
     // Private Quiz Entry Contact Numbers (Admin read only)

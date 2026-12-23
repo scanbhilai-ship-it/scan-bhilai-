@@ -655,6 +655,16 @@ export async function fetchMerchantEnquiries(businessOwnerId: string): Promise<B
   return snap.docs.map((d) => ({ ...(d.data() as BusinessEnquiry), id: d.id }));
 }
 
+export async function fetchMyEnquiries(senderId: string): Promise<BusinessEnquiry[]> {
+  const q = query(
+    collection(db, 'enquiries'),
+    where('senderId', '==', senderId),
+    limit(100)
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({ ...(d.data() as BusinessEnquiry), id: d.id }));
+}
+
 export async function updateEnquiryStatus(
   id: string,
   status: BusinessEnquiry['status']

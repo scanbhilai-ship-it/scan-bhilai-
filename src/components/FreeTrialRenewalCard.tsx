@@ -70,8 +70,8 @@ const FreeTrialRenewalCard: React.FC<FreeTrialRenewalCardProps> = ({
   const adminWaHref = buildWhatsAppLink(
     masterSettings.paymentPhone || '7047100343',
     isHi
-      ? `नमस्ते Scan Bhilai टीम! 90 दिन कूलडाउन पूरा होने के बाद मैंने 10 WhatsApp शेयर पूरे करके "${business.name}" (ID: ${business.id}) का 30-दिन का Free Trial Renewal सबमिट किया है। कृपया इसे चालू कर दें।`
-      : `Hello Scan Bhilai Team! After completing the 90-day cooldown and 10 WhatsApp shares, I submitted a 30-Day Free Trial Renewal for "${business.name}" (ID: ${business.id}). Please activate my listing.`
+      ? `नमस्ते Scan Bhilai टीम! 90 दिन कूलडाउन पूरा होने के बाद मैंने ${FREE_TRIAL_SHARE_TARGET} WhatsApp शेयर पूरे करके "${business.name}" (ID: ${business.id}) का 30-दिन का Free Trial Renewal सबमिट किया है। कृपया इसे चालू कर दें।`
+      : `Hello Scan Bhilai Team! After completing the 90-day cooldown and ${FREE_TRIAL_SHARE_TARGET} WhatsApp shares, I submitted a 30-Day Free Trial Renewal for "${business.name}" (ID: ${business.id}). Please activate my listing.`
   );
 
   const handleShareClick = () => {
@@ -184,8 +184,8 @@ const FreeTrialRenewalCard: React.FC<FreeTrialRenewalCardProps> = ({
           <p className="text-xs font-bold text-slate-800 leading-relaxed">
             {unlocked
               ? isHi
-                ? 'आपके 90 दिन (3 महीने) पूरे हो चुके हैं! अब नीचे 10 WhatsApp शेयर पूरे करके अपनी लिस्टिंग को फिर से 30 दिनों के लिए बिल्कुल मुफ्त रिन्यू करें।'
-                : 'Your 90-day cooldown is complete! Share Scan Bhilai 10 times on WhatsApp below to renew your listing free for another 30 days.'
+                ? `आपके 90 दिन (3 महीने) पूरे हो चुके हैं! अब नीचे ${FREE_TRIAL_SHARE_TARGET} WhatsApp शेयर पूरे करके अपनी लिस्टिंग को फिर से 30 दिनों के लिए बिल्कुल मुफ्त रिन्यू करें।`
+                : `Your 90-day cooldown is complete! Share Scan Bhilai ${FREE_TRIAL_SHARE_TARGET} times on WhatsApp below to renew your listing free for another 30 days.`
               : getFreeTrialExpiredCooldownMessage(unlockDate, language)}
           </p>
         </div>
@@ -209,19 +209,7 @@ const FreeTrialRenewalCard: React.FC<FreeTrialRenewalCardProps> = ({
           <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
             <div
               className={`h-full bg-gradient-to-r from-emerald-400 to-green-600 rounded-full transition-all duration-300 ${
-                [
-                  'w-0',
-                  'w-[10%]',
-                  'w-[20%]',
-                  'w-[30%]',
-                  'w-[40%]',
-                  'w-[50%]',
-                  'w-[60%]',
-                  'w-[70%]',
-                  'w-[80%]',
-                  'w-[90%]',
-                  'w-full',
-                ][shareCount] || 'w-0'
+                ['w-0', 'w-1/2', 'w-full'][shareCount] || 'w-0'
               }`}
             />
           </div>
@@ -236,8 +224,8 @@ const FreeTrialRenewalCard: React.FC<FreeTrialRenewalCardProps> = ({
               <Share2 className="h-3.5 w-3.5" />
               {shareCount >= FREE_TRIAL_SHARE_TARGET
                 ? isHi
-                  ? '10/10 पूरे • फिर शेयर करें'
-                  : '10/10 Done • Share More'
+                  ? `${FREE_TRIAL_SHARE_TARGET}/${FREE_TRIAL_SHARE_TARGET} पूरे • फिर शेयर करें`
+                  : `${FREE_TRIAL_SHARE_TARGET}/${FREE_TRIAL_SHARE_TARGET} Done • Share More`
                 : isHi
                   ? `WhatsApp पर शेयर करें (${shareCount}/${FREE_TRIAL_SHARE_TARGET})`
                   : `Share on WhatsApp (${shareCount}/${FREE_TRIAL_SHARE_TARGET})`}

@@ -170,12 +170,17 @@ export interface QuizWaitlistEntry {
   createdAt?: unknown;
 }
 
+export const QUIZ_MAX_TIME_SECONDS = 45;
+export const QUIZ_MAX_TIME_MS = QUIZ_MAX_TIME_SECONDS * 1000;
+
 export interface QuizEntry {
   id: string;
   participantName: string;
   score: number;
   totalQuestions: number;
+  completionTimeMs?: number;
   weekTitle: string;
+  weekKey?: string;
   winnerPhoto?: string;
   winnerPhotoApproved: boolean;
   createdAt?: unknown;

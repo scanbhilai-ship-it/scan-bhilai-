@@ -29,6 +29,8 @@ import Properties from './pages/Properties';
 import Opportunities from './pages/Opportunities';
 import MerchantDashboard from './pages/MerchantDashboard';
 import CustomerAccount from './pages/CustomerAccount';
+import { RoleSelectionContent } from './components/RoleSelectionModal';
+import Footer from './components/Footer';
 import { AnimatePresence } from 'motion/react';
 import { useEffect } from 'react';
 import { trackSiteVisit } from './utils/siteAnalytics';
@@ -72,6 +74,19 @@ export default function App() {
                     <Route path="/opportunities" element={<Opportunities />} />
                     <Route path="/merchant" element={<MerchantDashboard />} />
                     <Route path="/account" element={<CustomerAccount />} />
+                    <Route
+                      path="/login"
+                      element={
+                        <div className="flex flex-col min-h-screen bg-slate-50">
+                          <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+                            <div className="bg-white rounded-3xl border border-slate-200 shadow-lg p-6 sm:p-10 max-w-2xl w-full">
+                              <RoleSelectionContent />
+                            </div>
+                          </main>
+                          <Footer />
+                        </div>
+                      }
+                    />
                     <Route path="/about" element={<About />} />
                     <Route path="/pricing" element={<PricingPage />} />
                     <Route path="/contact" element={<Contact />} />

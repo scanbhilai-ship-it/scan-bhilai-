@@ -1179,7 +1179,7 @@ const AdminDashboard: React.FC = () => {
                         {biz.paymentStatus === 'pending' &&
                           biz.paymentRef === FREE_TRIAL_RENEW_REF && (
                             <span className="px-2 py-0.5 bg-sky-600 text-white rounded text-[10px] font-black uppercase">
-                              Trial Renewal (10/10 Shares)
+                              Trial Renewal (2/2 Shares)
                             </span>
                           )}
                         {bizExpired ? (

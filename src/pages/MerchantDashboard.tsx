@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Store,
   Tag,
@@ -18,10 +18,16 @@ import {
 import Footer from '../components/Footer';
 import QrShareModal from '../components/QrShareModal';
 import FreeTrialRenewalCard from '../components/FreeTrialRenewalCard';
+import { RoleSelectionContent } from '../components/RoleSelectionModal';
 import { isBusinessExpired } from '../utils/planFeatures';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import { fetchBusinessStats } from '../utils/leadTracker';
+import {
+  clearActiveAccountRole,
+  readAccountRole,
+  saveAccountRole,
+} from '../utils/customerStorage';
 import {
   createLocalOffer,
   deleteLocalOffer,
@@ -45,8 +51,25 @@ type Tab = 'overview' | 'businesses' | 'offers' | 'enquiries' | 'leads' | 'subsc
 
 const MerchantDashboard: React.FC = () => {
   const { language } = useLanguage();
-  const { user, myBusinesses, masterSettings, signInWithGoogle, updateBusiness } = useBusinesses();
+  const navigate = useNavigate();
+  const { user, isAdmin, myBusinesses, masterSettings, logout, updateBusiness } = useBusinesses();
   const [tab, setTab] = useState<Tab>('overview');
+
+  useEffect(() => {
+    if (user?.uid && !isAdmin && readAccountRole(user.uid) === 'customer') {
+      navigate('/account', { replace: true });
+    }
+  }, [user?.uid, isAdmin, navigate]);
+
+  const handleLogout = async () => {
+    clearActiveAccountRole();
+    await logout();
+  };
+
+  const handleSwitchToCustomer = () => {
+    saveAccountRole('customer', user?.uid);
+    navigate('/account');
+  };
   const [statsMap, setStatsMap] = useState<Record<string, BusinessStats>>({});
   const [offers, setOffers] = useState<LocalOffer[]>([]);
   const [enquiries, setEnquiries] = useState<BusinessEnquiry[]>([]);
@@ -112,24 +135,9 @@ const MerchantDashboard: React.FC = () => {
   if (!user) {
     return (
       <div className="flex flex-col min-h-screen bg-slate-50">
-        <main className="flex-1 flex items-center justify-center p-6">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-lg p-8 max-w-md w-full text-center space-y-4">
-            <Store className="h-12 w-12 text-brand-green mx-auto" />
-            <h1 className="text-2xl font-black text-brand-navy uppercase">
-              {language === 'hi' ? 'मर्चेंट डैशबोर्ड' : 'Merchant Dashboard'}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600">
-              {language === 'hi'
-                ? 'अपनी दुकान की प्रोफाइल, QR कोड, ऑफर्स, लीड्स और इन्क्वायरी मैनेज करने के लिए Google से साइन इन करें।'
-                : 'Sign in with Google to manage your business profiles, QR code, offers, customer enquiries and service request leads.'}
-            </p>
-            <button
-              onClick={() => void signInWithGoogle()}
-              className="w-full inline-flex items-center justify-center gap-2 bg-brand-navy text-white py-3 rounded-xl text-xs font-black uppercase tracking-widest"
-            >
-              <LogIn className="h-4 w-4" />
-              {language === 'hi' ? 'Google से लॉगिन करें' : 'Sign in with Google'}
-            </button>
+        <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-lg p-6 sm:p-10 max-w-2xl w-full">
+            <RoleSelectionContent />
           </div>
         </main>
         <Footer />
@@ -254,11 +262,11 @@ const MerchantDashboard: React.FC = () => {
 
   const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = [
     { key: 'overview', label: language === 'hi' ? 'ओवरव्यू' : 'Overview', icon: <BarChart3 className="h-3.5 w-3.5" /> },
-    { key: 'businesses', label: language === 'hi' ? 'मेरे बिजनेस' : 'Businesses', icon: <Store className="h-3.5 w-3.5" /> },
+    { key: 'businesses', label: language === 'hi' ? 'मेरी दुकानें व QR' : 'My Business & QR', icon: <Store className="h-3.5 w-3.5" /> },
+    { key: 'enquiries', label: language === 'hi' ? `पूछताछ (${enquiries.length})` : `Enquiries (${enquiries.length})`, icon: <Inbox className="h-3.5 w-3.5" /> },
+    { key: 'leads', label: language === 'hi' ? 'ग्राहक लीड्स' : 'Customer Leads', icon: <MessageSquarePlus className="h-3.5 w-3.5" /> },
     { key: 'offers', label: language === 'hi' ? 'ऑफर्स' : 'Offers', icon: <Tag className="h-3.5 w-3.5" /> },
-    { key: 'enquiries', label: language === 'hi' ? 'इन्क्वायरी' : 'Enquiries', icon: <Inbox className="h-3.5 w-3.5" /> },
-    { key: 'leads', label: language === 'hi' ? 'कस्टमर लीड्स' : 'Service Leads', icon: <MessageSquarePlus className="h-3.5 w-3.5" /> },
-    { key: 'subscription', label: language === 'hi' ? 'प्लान / हेल्प' : 'Plan & Help', icon: <CreditCard className="h-3.5 w-3.5" /> },
+    { key: 'subscription', label: language === 'hi' ? 'प्लान व सहायता' : 'Plan & Help', icon: <CreditCard className="h-3.5 w-3.5" /> },
   ];
 
   return (
@@ -268,19 +276,29 @@ const MerchantDashboard: React.FC = () => {
           <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-[10px] font-black uppercase tracking-widest text-emerald-300">
-                {language === 'hi' ? 'मर्चेंट सेल्फ-सर्विस पोर्टल' : 'Merchant Self-Service'}
+                {language === 'hi' ? 'व्यापारी पैनल • Merchant Panel' : 'Merchant Panel • व्यापारी पैनल'}
               </p>
-              <h1 className="text-2xl sm:text-3xl font-black uppercase mt-1">
+              <h1 className="text-2xl sm:text-3xl font-black mt-1">
                 {user.displayName || user.email}
               </h1>
             </div>
-            <Link
-              to="/register"
-              className="inline-flex items-center gap-1.5 bg-brand-green text-white px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider"
-            >
-              <Plus className="h-4 w-4" />
-              {language === 'hi' ? 'नया बिजनेस जोड़ें' : 'Add Business'}
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white px-3.5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider"
+              >
+                <LogIn className="h-4 w-4 rotate-180" />
+                {language === 'hi' ? 'लॉगआउट' : 'Logout'}
+              </button>
+              <Link
+                to="/register"
+                className="inline-flex items-center gap-1.5 bg-brand-green hover:bg-emerald-600 text-white px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider"
+              >
+                <Plus className="h-4 w-4" />
+                {language === 'hi' ? 'अपना बिजनेस रजिस्टर करें' : 'Apna Business Register Karein'}
+              </Link>
+            </div>
           </div>
         </section>
 
@@ -304,6 +322,34 @@ const MerchantDashboard: React.FC = () => {
             <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-2.5 text-xs font-bold flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
               <span>{statusMsg}</span>
+            </div>
+          )}
+
+          {myBusinesses.length === 0 && (
+            <div className="bg-gradient-to-br from-emerald-50 to-white rounded-3xl border-2 border-emerald-200 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black uppercase">
+                  <Store className="h-3 w-3" />
+                  {language === 'hi' ? 'शुरू करें' : 'Get Started'}
+                </span>
+                <h2 className="text-xl font-black text-brand-navy">
+                  {language === 'hi'
+                    ? 'अभी आपका कोई बिजनेस रजिस्टर्ड नहीं है'
+                    : 'No Business Registered Yet'}
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600 max-w-xl">
+                  {language === 'hi'
+                    ? 'अपना बिजनेस रजिस्टर करें और तुरंत परमानेंट QR कोड, एक्टिव प्लान ट्रैकिंग और ग्राहकों की सीधी पूछताछ (Leads) पाएं।'
+                    : 'Register your shop or service to get your permanent QR code, active plan & expiry tracking, and direct customer enquiries.'}
+                </p>
+              </div>
+              <Link
+                to="/register"
+                className="inline-flex items-center gap-2 bg-brand-green hover:bg-emerald-600 text-white px-6 py-3.5 rounded-2xl text-xs font-black uppercase tracking-wider shadow-lg whitespace-nowrap"
+              >
+                <Plus className="h-4 w-4" />
+                {language === 'hi' ? 'अपना बिजनेस रजिस्टर करें' : 'Apna Business Register Karein'}
+              </Link>
             </div>
           )}
 
@@ -364,9 +410,10 @@ const MerchantDashboard: React.FC = () => {
                   </p>
                   <Link
                     to="/register"
-                    className="inline-flex bg-brand-green text-white px-5 py-2.5 rounded-xl text-xs font-black uppercase"
+                    className="inline-flex items-center gap-2 bg-brand-green text-white px-5 py-2.5 rounded-xl text-xs font-black uppercase"
                   >
-                    {language === 'hi' ? 'बिजनेस रजिस्टर करें' : 'Register Your Business'}
+                    <Plus className="h-4 w-4" />
+                    {language === 'hi' ? 'अपना बिजनेस रजिस्टर करें' : 'Apna Business Register Karein'}
                   </Link>
                 </div>
               ) : (
@@ -707,6 +754,17 @@ const MerchantDashboard: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* Subtle role switch link at the bottom only */}
+          <div className="pt-6 text-center">
+            <button
+              type="button"
+              onClick={handleSwitchToCustomer}
+              className="text-xs font-bold text-slate-400 hover:text-brand-navy underline underline-offset-4 transition-colors"
+            >
+              {language === 'hi' ? 'ग्राहक के रूप में स्विच करें' : 'Switch to Customer Panel'}
+            </button>
+          </div>
         </div>
       </main>
 

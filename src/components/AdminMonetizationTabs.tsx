@@ -30,6 +30,7 @@ import {
   fetchQuizEntryContacts,
   fetchQuizSettings,
   fetchQuizWaitlist,
+  formatQuizTimeSec,
   saveQuizSettings,
   toggleQuizWinnerApproval,
   updateLeadStatus,
@@ -551,12 +552,36 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
           </p>
         ) : (
           <div className="space-y-3">
-            {entries.map((entry) => {
-              const privatePhone = contacts[entry.id]?.phone || '—';
-              return (
+            {(() => {
+              const sortedEntries = [...entries].sort((a, b) => {
+                const aPerfect = a.score === a.totalQuestions ? 1 : 0;
+                const bPerfect = b.score === b.totalQuestions ? 1 : 0;
+                if (aPerfect !== bPerfect) return bPerfect - aPerfect;
+                if (a.score !== b.score) return b.score - a.score;
+                const aTime =
+                  typeof a.completionTimeMs === 'number'
+                    ? a.completionTimeMs
+                    : Number.MAX_SAFE_INTEGER;
+                const bTime =
+                  typeof b.completionTimeMs === 'number'
+                    ? b.completionTimeMs
+                    : Number.MAX_SAFE_INTEGER;
+                return aTime - bTime;
+              });
+              let perfectRank = 0;
+              return sortedEntries.map((entry) => {
+                const privatePhone = contacts[entry.id]?.phone || '—';
+                const isPerfect = entry.score === entry.totalQuestions;
+                const top3Rank = isPerfect ? ++perfectRank : 0;
+                const isTop3Prize = isPerfect && top3Rank <= 3;
+                return (
                 <div
                   key={entry.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-slate-200 bg-slate-50/70"
+                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border ${
+                    isTop3Prize
+                      ? 'border-amber-300 bg-amber-50/60'
+                      : 'border-slate-200 bg-slate-50/70'
+                  }`}
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
                     {entry.winnerPhoto ? (
@@ -571,11 +596,21 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
                       </div>
                     )}
                     <div className="min-w-0">
-                      <p className="font-black text-brand-navy text-sm truncate">
-                        {entry.participantName}{' '}
-                        <span className="ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                      <p className="font-black text-brand-navy text-sm flex flex-wrap items-center gap-1.5">
+                        <span className="truncate">{entry.participantName}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
                           {entry.score}/{entry.totalQuestions}
                         </span>
+                        {typeof entry.completionTimeMs === 'number' && (
+                          <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-black font-mono">
+                            {formatQuizTimeSec(entry.completionTimeMs, 'sec')}
+                          </span>
+                        )}
+                        {isTop3Prize && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-400 text-brand-navy text-[9px] font-black uppercase tracking-wider">
+                            #{top3Rank} Prize Winner
+                          </span>
+                        )}
                       </p>
                       <p className="text-xs font-bold text-slate-600">
                         Private Mobile: <span className="text-brand-navy">{privatePhone}</span>
@@ -623,7 +658,8 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
                   </div>
                 </div>
               );
-            })}
+            });
+            })()}
           </div>
         )}
       </div>

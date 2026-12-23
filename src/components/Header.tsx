@@ -1,49 +1,81 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
-import { Languages, MapPin, Menu, X, ChevronRight, User } from 'lucide-react';
+import { Languages, MapPin, Menu, X, ChevronRight, User, Store, LogIn } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Link, useLocation } from 'react-router-dom';
+import RoleSelectionModal from './RoleSelectionModal';
+import {
+  ACCOUNT_ROLE_EVENT,
+  AccountRole,
+  readAccountRole,
+} from '../utils/customerStorage';
 
 const Header: React.FC = () => {
   const { language, setLanguage, t } = useLanguage();
-  const { user, myBusinesses, isAdmin } = useBusinesses();
+  const { user, isAdmin } = useBusinesses();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
+  const [accountRole, setAccountRole] = useState<AccountRole | null>(() =>
+    readAccountRole(user?.uid)
+  );
   const location = useLocation();
+  const isHi = language === 'hi';
+
+  useEffect(() => {
+    setAccountRole(readAccountRole(user?.uid));
+  }, [user?.uid]);
+
+  useEffect(() => {
+    const syncRole = () => setAccountRole(readAccountRole(user?.uid));
+    window.addEventListener(ACCOUNT_ROLE_EVENT, syncRole);
+    window.addEventListener('storage', syncRole);
+    return () => {
+      window.removeEventListener(ACCOUNT_ROLE_EVENT, syncRole);
+      window.removeEventListener('storage', syncRole);
+    };
+  }, [user?.uid]);
 
   const primaryDesktopLinks = [
     { to: '/', label: t.nav.home },
     { to: '/directory', label: t.nav.directory },
-    { to: '/offers', label: language === 'hi' ? 'ऑफर्स' : 'Offers' },
-    { to: '/services', label: language === 'hi' ? 'सर्विसेज' : 'Services' },
-    { to: '/opportunities', label: language === 'hi' ? 'बिजनेस अवसर' : 'Opportunities' },
+    { to: '/offers', label: isHi ? 'ऑफर्स' : 'Offers' },
+    { to: '/services', label: isHi ? 'सर्विसेज' : 'Services' },
     { to: '/pricing', label: t.nav.pricing },
-    { to: '/contact', label: t.nav.contact },
   ];
+
+  const roleNavLinks =
+    user && accountRole === 'customer'
+      ? [{ to: '/account', label: isHi ? 'ग्राहक पैनल' : 'Customer Panel' }]
+      : user && accountRole === 'merchant'
+        ? [{ to: '/merchant', label: isHi ? 'व्यापारी पैनल' : 'Merchant Panel' }]
+        : [];
 
   const mobileNavLinks = [
     { to: '/', label: t.nav.home },
     { to: '/directory', label: t.nav.directory },
-    { to: '/offers', label: language === 'hi' ? 'लोकल ऑफर्स' : 'Local Offers' },
-    { to: '/requests', label: language === 'hi' ? 'सर्विस चाहिए?' : 'Need a Service?' },
-    { to: '/services', label: language === 'hi' ? 'डिजिटल सर्विसेज' : 'Digital Services' },
-    { to: '/jobs', label: language === 'hi' ? 'लोकल जॉब्स' : 'Local Jobs' },
-    { to: '/properties', label: language === 'hi' ? 'प्रॉपर्टी फाइंडर' : 'Property Finder' },
-    { to: '/opportunities', label: language === 'hi' ? 'बिजनेस अवसर नेटवर्क' : 'Business Opportunities' },
+    { to: '/offers', label: isHi ? 'लोकल ऑफर्स' : 'Local Offers' },
+    { to: '/requests', label: isHi ? 'सर्विस चाहिए?' : 'Need a Service?' },
+    { to: '/services', label: isHi ? 'डिजिटल सर्विसेज' : 'Digital Services' },
+    { to: '/jobs', label: isHi ? 'लोकल जॉब्स' : 'Local Jobs' },
+    { to: '/properties', label: isHi ? 'प्रॉपर्टी फाइंडर' : 'Property Finder' },
+    { to: '/opportunities', label: isHi ? 'बिजनेस अवसर नेटवर्क' : 'Business Opportunities' },
     { to: '/pricing', label: t.nav.pricing },
-    { to: '/merchant', label: language === 'hi' ? 'मर्चेंट डैशबोर्ड' : 'Merchant Dashboard' },
-    { to: '/account', label: language === 'hi' ? 'मेरा अकाउंट' : 'My Account' },
+    ...roleNavLinks,
     { to: '/about', label: t.nav.about },
     { to: '/contact', label: t.nav.contact },
-    { to: '/terms', label: language === 'hi' ? 'नियम व शर्तें' : 'Terms & Conditions' },
-    { to: '/privacy', label: language === 'hi' ? 'प्राइवेसी नीति' : 'Privacy Policy' },
+    { to: '/terms', label: isHi ? 'नियम व शर्तें' : 'Terms & Conditions' },
+    { to: '/privacy', label: isHi ? 'प्राइवेसी नीति' : 'Privacy Policy' },
     ...(isAdmin
-      ? [{ to: '/admin', label: language === 'hi' ? 'एडमिन पैनल' : 'Admin Panel' }]
+      ? [{ to: '/admin', label: isHi ? 'एडमिन पैनल' : 'Admin Panel' }]
       : []),
   ];
 
   const closeMenu = () => setIsMenuOpen(false);
-  const dashboardRoute = myBusinesses.length > 0 || isAdmin ? '/merchant' : '/account';
+  const openRoleModal = () => {
+    closeMenu();
+    setIsRoleModalOpen(true);
+  };
 
   return (
     <>
@@ -99,51 +131,60 @@ const Header: React.FC = () => {
             {isAdmin && (
               <Link
                 to="/admin"
-                className="hidden sm:flex items-center gap-1.5 bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-amber-100 transition-all whitespace-nowrap"
+                className="hidden sm:flex items-center gap-1.5 bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-amber-100 transition-all whitespace-nowrap"
               >
-                {language === 'hi' ? 'एडमिन पैनल' : 'Admin Panel'}
+                {isHi ? 'एडमिन पैनल' : 'Admin Panel'}
               </Link>
             )}
 
-            {user ? (
-              <Link
-                to={dashboardRoute}
-                className="hidden sm:flex items-center gap-1.5 bg-emerald-50 text-brand-green border border-emerald-200 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-emerald-100 transition-all"
-              >
-                <User className="h-3.5 w-3.5" />
-                {myBusinesses.length > 0
-                  ? language === 'hi'
-                    ? 'डैशबोर्ड'
-                    : 'Dashboard'
-                  : language === 'hi'
-                    ? 'अकाउंट'
-                    : 'Account'}
-              </Link>
-            ) : (
+            {user && accountRole === 'customer' ? (
               <Link
                 to="/account"
-                className="hidden sm:flex items-center gap-1.5 border border-slate-200 text-brand-navy px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-slate-50 transition-all"
+                className="hidden sm:flex items-center gap-1.5 bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider hover:bg-emerald-700 transition-all whitespace-nowrap shadow-sm"
               >
-                <User className="h-3.5 w-3.5 text-brand-green" />
-                {language === 'hi' ? 'लॉगिन' : 'Login'}
+                <User className="h-3.5 w-3.5 flex-shrink-0" />
+                {isHi ? 'ग्राहक पैनल' : 'Customer Panel'}
               </Link>
+            ) : user && accountRole === 'merchant' ? (
+              <Link
+                to="/merchant"
+                className="hidden sm:flex items-center gap-1.5 bg-brand-navy text-white px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider hover:bg-slate-800 transition-all whitespace-nowrap shadow-sm"
+              >
+                <Store className="h-3.5 w-3.5 text-brand-green flex-shrink-0" />
+                {isHi ? 'व्यापारी पैनल' : 'Merchant Panel'}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={openRoleModal}
+                className="hidden sm:flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider hover:bg-emerald-100 transition-all whitespace-nowrap"
+              >
+                <LogIn className="h-3.5 w-3.5 flex-shrink-0" />
+                {user
+                  ? isHi
+                    ? 'डैशबोर्ड चुनें'
+                    : 'Dashboard'
+                  : isHi
+                    ? 'लॉगिन / अकाउंट'
+                    : 'Login / Account'}
+              </button>
             )}
 
             <Link
               to="/register"
-              className="hidden sm:flex items-center gap-1.5 bg-brand-navy text-white px-3.5 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-brand-navy/90 transition-all active:scale-95 shadow-md whitespace-nowrap"
+              className="hidden lg:flex items-center gap-1.5 bg-brand-navy text-white px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-brand-navy/90 transition-all active:scale-95 shadow-md whitespace-nowrap"
             >
               {t.nav.register}
             </Link>
 
             <button
               onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')}
-              className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 sm:px-3.5 py-1.5 shadow-sm transition-all hover:border-brand-green/30 hover:bg-emerald-50/50 active:scale-95"
+              className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 sm:px-3 py-1.5 shadow-sm transition-all hover:border-brand-green/30 hover:bg-emerald-50/50 active:scale-95"
               aria-label="Toggle language"
             >
               <Languages className="h-3.5 w-3.5 text-slate-400" />
               <span className="font-black text-[10px] uppercase tracking-wider text-brand-green">
-                {language === 'hi' ? 'EN' : 'हिंदी'}
+                {isHi ? 'EN' : 'हिंदी'}
               </span>
             </button>
 
@@ -202,6 +243,22 @@ const Header: React.FC = () => {
                 </div>
 
                 <div className="mt-5 pt-4 border-t border-slate-100 space-y-2">
+                  {(!user || !accountRole) && (
+                    <button
+                      type="button"
+                      onClick={openRoleModal}
+                      className="w-full flex items-center justify-center gap-2 bg-emerald-600 text-white p-3 rounded-xl font-black uppercase tracking-widest text-[10px] shadow-md active:scale-95 transition-all"
+                    >
+                      <LogIn className="h-3.5 w-3.5" />
+                      {user
+                        ? isHi
+                          ? 'डैशबोर्ड चुनें'
+                          : 'Choose Dashboard'
+                        : isHi
+                          ? 'लॉगिन / अकाउंट'
+                          : 'Login / Account'}
+                    </button>
+                  )}
                   <Link
                     to="/register"
                     onClick={closeMenu}
@@ -225,6 +282,11 @@ const Header: React.FC = () => {
           </div>
         )}
       </AnimatePresence>
+
+      <RoleSelectionModal
+        isOpen={isRoleModalOpen}
+        onClose={() => setIsRoleModalOpen(false)}
+      />
     </>
   );
 };

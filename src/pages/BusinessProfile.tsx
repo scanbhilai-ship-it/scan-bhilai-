@@ -35,6 +35,10 @@ import {
   fetchSavedItems,
   toggleSavedItem,
 } from '../utils/platformApi';
+import {
+  isLocalShopSaved,
+  toggleLocalSavedShop,
+} from '../utils/customerStorage';
 import { submitBusinessLead } from '../utils/monetizationApi';
 import { checkRateLimit, recordRateLimit } from '../utils/security';
 import {
@@ -215,36 +219,72 @@ const BusinessProfile: React.FC = () => {
   }, [business?.id, isAdmin, isOwner]);
 
   useEffect(() => {
-    if (!user?.uid || !business?.id) {
+    if (!business?.id) {
       setIsSaved(false);
+      return;
+    }
+    const locallySaved = isLocalShopSaved(business.id, 'business');
+    if (!user?.uid) {
+      setIsSaved(locallySaved);
       return;
     }
     let cancelled = false;
     fetchSavedItems(user.uid)
       .then((items) => {
         if (!cancelled) {
-          setIsSaved(items.some((i) => i.itemType === 'business' && i.itemId === business.id));
+          setIsSaved(
+            locallySaved ||
+              items.some((i) => i.itemType === 'business' && i.itemId === business.id)
+          );
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setIsSaved(locallySaved);
+      });
     return () => {
       cancelled = true;
     };
   }, [user?.uid, business?.id]);
 
   const handleToggleSave = async () => {
-    if (!user || !business) {
-      setSaveMessage(language === 'hi' ? 'सेव करने के लिए पहले अकाउंट में लॉगिन करें।' : 'Please sign in from My Account to save this business.');
-      return;
-    }
-    const saved = await toggleSavedItem(user.uid, {
-      itemType: 'business',
+    if (!business) return;
+    const payload = {
+      itemType: 'business' as const,
       itemId: business.id,
       title: business.name,
       subtitle: business.address || business.category,
       image: business.image,
-    });
+    };
+    if (!user) {
+      const savedLocal = toggleLocalSavedShop(payload);
+      setIsSaved(savedLocal);
+      setSaveMessage(
+        savedLocal
+          ? language === 'hi'
+            ? 'यह दुकान आपके ग्राहक पैनल में सेव हो गई।'
+            : 'Saved to your Customer Panel.'
+          : language === 'hi'
+            ? 'पसंदीदा दुकानों से हटाया गया।'
+            : 'Removed from Saved Shops.'
+      );
+      return;
+    }
+    const saved = await toggleSavedItem(user.uid, payload);
+    if (saved && !isLocalShopSaved(business.id, 'business')) {
+      toggleLocalSavedShop(payload);
+    } else if (!saved && isLocalShopSaved(business.id, 'business')) {
+      toggleLocalSavedShop(payload);
+    }
     setIsSaved(saved);
+    setSaveMessage(
+      saved
+        ? language === 'hi'
+          ? 'यह दुकान आपके ग्राहक पैनल में सेव हो गई।'
+          : 'Saved to your Customer Panel.'
+        : language === 'hi'
+          ? 'पसंदीदा दुकानों से हटाया गया।'
+          : 'Removed from Saved Shops.'
+    );
   };
 
   const handleSendEnquiry = async (e: React.FormEvent) => {

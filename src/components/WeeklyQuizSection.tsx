@@ -15,6 +15,9 @@ import {
   Lock,
   Bell,
   FileText,
+  Timer,
+  Play,
+  AlertCircle,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
@@ -23,6 +26,8 @@ import UpiPaymentModal from './UpiPaymentModal';
 import {
   DEFAULT_UPI_ID,
   DEFAULT_UPI_PAYEE_NAME,
+  QUIZ_MAX_TIME_MS,
+  QUIZ_MAX_TIME_SECONDS,
   QUIZ_SPONSOR_PRICE_AMOUNT,
   QUIZ_SPONSOR_PRICE_LABEL,
   QuizEntry,
@@ -30,11 +35,15 @@ import {
 } from '../types';
 import {
   DEFAULT_QUIZ_SETTINGS,
+  checkQuizAttemptAlreadyUsed,
   fetchQuizEntries,
   fetchQuizSettings,
+  formatQuizTimeSec,
+  getQuizWeekKey,
   submitQuizEntry,
   submitQuizWaitlistEntry,
 } from '../utils/monetizationApi';
+import { saveLocalQuizRecord } from '../utils/customerStorage';
 import { compressSquareImageToDataUrl } from '../utils/coverImageUpload';
 import {
   downloadDataUrlPng,
@@ -44,6 +53,7 @@ import {
 import { checkRateLimit, recordRateLimit } from '../utils/security';
 
 const QUIZ_SHARE_UNLOCK_KEY = 'scan_bhilai_quiz_share_unlocked';
+const QUIZ_ATTEMPT_LOCK_PREFIX = 'scan_bhilai_quiz_attempt_';
 const QUIZ_SHARE_URL = 'https://scan-bhilai.vercel.app/#weekly-quiz';
 
 // Pure Devanagari Hindi translations for default quiz questions & options
@@ -117,8 +127,63 @@ const WeeklyQuizSection: React.FC = () => {
     }
   });
 
+  // Precision 45-second stopwatch/countdown timer state
+  const [quizStarted, setQuizStarted] = useState(false);
+  const [startingQuiz, setStartingQuiz] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [timeExpired, setTimeExpired] = useState(false);
+  const timerStartRef = useRef<number | null>(null);
+  const timerIntervalRef = useRef<number | null>(null);
+  const [deviceLockedEntry, setDeviceLockedEntry] = useState<QuizEntry | null>(null);
+
   const camInputRef = useRef<HTMLInputElement | null>(null);
   const galInputRef = useRef<HTMLInputElement | null>(null);
+
+  const currentWeekKey = useMemo(
+    () => getQuizWeekKey(settings.weekTitle),
+    [settings.weekTitle]
+  );
+
+  const stopPrecisionTimer = (): number => {
+    if (timerIntervalRef.current !== null) {
+      window.clearInterval(timerIntervalRef.current);
+      timerIntervalRef.current = null;
+    }
+    if (timerStartRef.current === null) return elapsedMs;
+    const finalMs = Math.min(
+      QUIZ_MAX_TIME_MS,
+      Math.max(100, Math.round(performance.now() - timerStartRef.current))
+    );
+    setElapsedMs(finalMs);
+    return finalMs;
+  };
+
+  useEffect(() => {
+    return () => {
+      if (timerIntervalRef.current !== null) {
+        window.clearInterval(timerIntervalRef.current);
+      }
+    };
+  }, []);
+
+  // Load saved single-attempt lock for this device + week
+  useEffect(() => {
+    if (!settingsLoaded) return;
+    try {
+      const raw = localStorage.getItem(`${QUIZ_ATTEMPT_LOCK_PREFIX}${currentWeekKey}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as QuizEntry;
+        if (parsed && typeof parsed.score === 'number') {
+          setDeviceLockedEntry(parsed);
+          setSubmittedEntry(parsed);
+          return;
+        }
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+    setDeviceLockedEntry(null);
+  }, [settingsLoaded, currentWeekKey]);
 
   const loadQuizData = async () => {
     try {
@@ -126,7 +191,7 @@ const WeeklyQuizSection: React.FC = () => {
       setSettings(s);
       setSettingsLoaded(true);
       if ((s.mode || 'coming_soon') === 'live') {
-        const e = await fetchQuizEntries(40);
+        const e = await fetchQuizEntries(120);
         setEntries(e);
       }
     } catch {
@@ -189,11 +254,27 @@ const WeeklyQuizSection: React.FC = () => {
     [entries]
   );
 
+  // Public Live Top-10 Leaderboard: ONLY all-correct entries for current week, fastest time first
   const leaderboard = useMemo(() => {
-    return [...entries]
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 6);
-  }, [entries]);
+    return entries
+      .filter((e) => {
+        if (e.score !== e.totalQuestions) return false;
+        if (e.weekKey) return e.weekKey === currentWeekKey;
+        return e.weekTitle === settings.weekTitle;
+      })
+      .sort((a, b) => {
+        const aTime =
+          typeof a.completionTimeMs === 'number'
+            ? a.completionTimeMs
+            : Number.MAX_SAFE_INTEGER;
+        const bTime =
+          typeof b.completionTimeMs === 'number'
+            ? b.completionTimeMs
+            : Number.MAX_SAFE_INTEGER;
+        return aTime - bTime;
+      })
+      .slice(0, 10);
+  }, [entries, currentWeekKey, settings.weekTitle]);
 
   const adminPhoneDigits = (masterSettings.paymentPhone || '7047100343').replace(
     /\D/g,
@@ -326,6 +407,76 @@ const WeeklyQuizSection: React.FC = () => {
     displayPrizeText,
   ]);
 
+  const handleStartQuizTimer = async () => {
+    setSubmitError('');
+    if (!quizUnlocked) {
+      setSubmitError(
+        isHi
+          ? 'प्रतियोगिता शुरू करने से पहले ऊपर WhatsApp पर शेयर करके प्रवेश अनलॉक करें।'
+          : 'Please share on WhatsApp above to unlock your entry before starting.'
+      );
+      return;
+    }
+    if (deviceLockedEntry) {
+      setSubmitError(
+        isHi
+          ? 'आप इस सप्ताह का क्विज़ पहले ही खेल चुके हैं। प्रति सप्ताह केवल 1 प्रयास मान्य है।'
+          : 'You have already attempted this week’s quiz. Only 1 attempt per week is allowed.'
+      );
+      return;
+    }
+    if (participantName.trim().length < 2) {
+      setSubmitError(
+        isHi
+          ? 'टाइमर शुरू करने से पहले कृपया अपना पूरा नाम दर्ज करें।'
+          : 'Please enter your full name before starting the timer.'
+      );
+      return;
+    }
+    if (phone.replace(/\D/g, '').length < 7) {
+      setSubmitError(
+        isHi
+          ? 'टाइमर शुरू करने से पहले कृपया सही मोबाइल नंबर दर्ज करें।'
+          : 'Please enter a valid mobile number before starting the timer.'
+      );
+      return;
+    }
+
+    setStartingQuiz(true);
+    try {
+      const alreadyPlayed = await checkQuizAttemptAlreadyUsed(currentWeekKey, phone);
+      if (alreadyPlayed) {
+        setSubmitError(
+          isHi
+            ? 'इस मोबाइल नंबर से इस सप्ताह का क्विज़ पहले ही खेला जा चुका है। प्रति सप्ताह केवल 1 ही प्रयास की अनुमति है।'
+            : 'This mobile number has already completed this week’s quiz. Only 1 attempt per week is allowed.'
+        );
+        return;
+      }
+      setAnswers({});
+      setElapsedMs(0);
+      setTimeExpired(false);
+      setQuizStarted(true);
+      timerStartRef.current = performance.now();
+      timerIntervalRef.current = window.setInterval(() => {
+        if (timerStartRef.current === null) return;
+        const nextMs = Math.round(performance.now() - timerStartRef.current);
+        if (nextMs >= QUIZ_MAX_TIME_MS) {
+          setElapsedMs(QUIZ_MAX_TIME_MS);
+          setTimeExpired(true);
+          if (timerIntervalRef.current !== null) {
+            window.clearInterval(timerIntervalRef.current);
+            timerIntervalRef.current = null;
+          }
+        } else {
+          setElapsedMs(nextMs);
+        }
+      }, 30);
+    } finally {
+      setStartingQuiz(false);
+    }
+  };
+
   const handleSubmitQuiz = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError('');
@@ -337,7 +488,23 @@ const WeeklyQuizSection: React.FC = () => {
       );
       return;
     }
-    if (!allAnswered) {
+    if (deviceLockedEntry) {
+      setSubmitError(
+        isHi
+          ? 'आप इस सप्ताह का क्विज़ पहले ही खेल चुके हैं।'
+          : 'You have already attempted this week’s quiz.'
+      );
+      return;
+    }
+    if (!quizStarted) {
+      setSubmitError(
+        isHi
+          ? 'कृपया पहले "क्विज़ शुरू करें (45 सेकंड टाइमर)" बटन दबाएं।'
+          : 'Please click "Start 45s Quiz Timer" first.'
+      );
+      return;
+    }
+    if (!allAnswered && !timeExpired) {
       setSubmitError(
         isHi
           ? 'कृपया सभी 3 प्रश्नों के उत्तर चुनें।'
@@ -374,6 +541,7 @@ const WeeklyQuizSection: React.FC = () => {
       return;
     }
 
+    const finalTimeMs = timeExpired ? QUIZ_MAX_TIME_MS : stopPrecisionTimer();
     setSubmitting(true);
     try {
       const saved = await submitQuizEntry({
@@ -381,11 +549,45 @@ const WeeklyQuizSection: React.FC = () => {
         phone,
         score: calculatedScore,
         totalQuestions: settings.questions.length,
+        completionTimeMs: finalTimeMs,
         weekTitle: settings.weekTitle,
+        weekKey: currentWeekKey,
         winnerPhoto: calculatedScore >= 2 ? winnerPhoto : '',
       });
       recordRateLimit('quiz_submit');
+      setQuizStarted(false);
       setSubmittedEntry(saved);
+      setDeviceLockedEntry(saved);
+      try {
+        localStorage.setItem(
+          `${QUIZ_ATTEMPT_LOCK_PREFIX}${currentWeekKey}`,
+          JSON.stringify({
+            id: saved.id,
+            participantName: saved.participantName,
+            score: saved.score,
+            totalQuestions: saved.totalQuestions,
+            completionTimeMs: saved.completionTimeMs,
+            weekTitle: saved.weekTitle,
+            weekKey: saved.weekKey,
+            winnerPhotoApproved: false,
+          })
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+      saveLocalQuizRecord({
+        id: saved.id,
+        participantName: saved.participantName,
+        score: saved.score,
+        totalQuestions: saved.totalQuestions,
+        completionTimeMs: saved.completionTimeMs,
+        weekTitle: saved.weekTitle,
+        weekKey: saved.weekKey,
+        playedAt: new Date().toISOString(),
+        sponsorName: settings.sponsorName || undefined,
+        prizeText: displayPrizeText || undefined,
+        winnerPhotoApproved: false,
+      });
       setEntries((prev) => [saved, ...prev]);
 
       if (saved.winnerPhoto) {
@@ -401,13 +603,22 @@ const WeeklyQuizSection: React.FC = () => {
         setStatusCardUrl(url);
       }
     } catch (err) {
-      setSubmitError(
-        err instanceof Error
-          ? err.message
-          : isHi
-            ? 'क्विज़ एंट्री सहेजी नहीं जा सकी। कृपया पुनः प्रयास करें।'
-            : 'Could not save quiz entry. Please try again.'
-      );
+      if (err instanceof Error && err.message === 'QUIZ_ALREADY_ATTEMPTED') {
+        setQuizStarted(false);
+        setSubmitError(
+          isHi
+            ? 'इस मोबाइल नंबर से इस सप्ताह का क्विज़ पहले ही खेला जा चुका है। प्रति सप्ताह केवल 1 ही प्रयास की अनुमति है।'
+            : 'This mobile number has already completed this week’s quiz. Only 1 attempt per week is allowed.'
+        );
+      } else {
+        setSubmitError(
+          err instanceof Error
+            ? err.message
+            : isHi
+              ? 'क्विज़ एंट्री सहेजी नहीं जा सकी। कृपया पुनः प्रयास करें।'
+              : 'Could not save quiz entry. Please try again.'
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -437,13 +648,6 @@ const WeeklyQuizSection: React.FC = () => {
           : 'Status Card downloaded — open WhatsApp Status to post it!'
       );
     }
-  };
-
-  const handlePlayAgain = () => {
-    setAnswers({});
-    setSubmittedEntry(null);
-    setSubmitError('');
-    setShareNote('');
   };
 
   const handleWaitlistSubmit = async (e: React.FormEvent) => {
@@ -569,6 +773,14 @@ const WeeklyQuizSection: React.FC = () => {
                 </span>
               </a>
             </div>
+          </div>
+
+          {/* Clear Fixed Prize Count Rule Banner (Hindi + English) */}
+          <div className="bg-amber-400 text-brand-navy px-5 sm:px-8 py-3 border-b border-amber-500/40 text-center">
+            <p className="text-xs sm:text-sm font-black leading-snug">
+              <Trophy className="inline h-4 w-4 mr-1.5 -mt-0.5" />
+              इस सप्ताह केवल Top 3 सबसे तेज़ सही जवाब देने वालों को ही स्पॉन्सर की तरफ़ से इनाम मिलेगा (Only Top 3 Fastest All-Correct entries win).
+            </p>
           </div>
 
           <div className="p-6 sm:p-8 bg-gradient-to-br from-amber-50/60 via-white to-emerald-50/50">
@@ -711,20 +923,20 @@ const WeeklyQuizSection: React.FC = () => {
                 {isHi ? (
                   <>
                     <li><strong>100% निःशुल्क एंट्री:</strong> इस साप्ताहिक क्विज़ में भाग लेने का कोई शुल्क नहीं है। यह केवल स्थानीय ज्ञान पर आधारित प्रतियोगिता है।</li>
-                    <li><strong>पात्रता:</strong> भिलाई, दुर्ग और राजनांदगांव क्षेत्र के निवासी भाग ले सकते हैं। प्रति व्यक्ति/मोबाइल नंबर सप्ताह में 1 मान्य एंट्री स्वीकृत होगी।</li>
+                    <li><strong>केवल Top 3 विजेता:</strong> इस सप्ताह केवल Top 3 सबसे तेज़ सही जवाब देने वालों को ही स्पॉन्सर की तरफ़ से इनाम मिलेगा।</li>
+                    <li><strong>45 सेकंड स्पीड टाइमर:</strong> क्विज़ शुरू होते ही 45 सेकंड का सटीक टाइमर (सेकंड + मिलीसेकंड) चलता है। सभी सही उत्तरों के साथ सबसे कम समय लेने वाले टॉप में रैंक होंगे।</li>
+                    <li><strong>सिंगल अटेम्प्ट लॉक:</strong> एक डिवाइस / मोबाइल नंबर से एक सप्ताह के क्विज़ में केवल 1 बार भाग लेने की अनुमति है।</li>
                     <li><strong>एंट्री अनलॉक:</strong> प्रतियोगिता शुरू करने के लिए इसे अपने WhatsApp स्टेटस पर लगाना या किसी 1 दोस्त/ग्रुप को शेयर करना आवश्यक है।</li>
-                    <li><strong>विजेता चयन व फोटो:</strong> सर्वाधिक सही उत्तर देने वालों में से विजेता चुना जाएगा (बराबर स्कोर होने पर Admin द्वारा निष्पक्ष चयन)। विजेता की फोटो Admin approval के बाद ही विजेताओं की दीवार पर दिखेगी।</li>
-                    <li><strong>इनाम वितरण:</strong> घोषित गिफ्ट वाउचर/इनाम रजिस्टर्ड WhatsApp नंबर के माध्यम से दिए जाएंगे।</li>
-                    <li><strong>निष्पक्ष खेल:</strong> फर्जी/डुप्लीकेट एंट्री, स्पैम या अनुचित फोटो अपलोड करने पर एंट्री रद्द की जा सकती है। किसी भी विवाद में Admin का निर्णय अंतिम होगा।</li>
+                    <li><strong>निष्पक्ष खेल व फोटो:</strong> विजेता फोटो Admin approval के बाद दिखेगी। फर्जी/डुप्लीकेट एंट्री पर डिसक्वालिफिकेशन होगा; Admin का निर्णय अंतिम होगा।</li>
                   </>
                 ) : (
                   <>
                     <li><strong>100% Free Entry:</strong> There is no entry fee. This is a free, skill-based local knowledge contest.</li>
-                    <li><strong>Eligibility:</strong> Open to residents of the Bhilai-Durg-Rajnandgaon region. One valid entry per person/phone number per week.</li>
+                    <li><strong>Fixed Top 3 Winners:</strong> Only the Top 3 Fastest All-Correct entries each week win sponsor prizes.</li>
+                    <li><strong>45s Precision Timer:</strong> A live 45-second stopwatch records exact completion time (seconds + milliseconds) for transparent ranking.</li>
+                    <li><strong>Single Attempt Lock:</strong> Only 1 attempt per device and mobile number is permitted per week to prevent cheating.</li>
                     <li><strong>Entry Unlock:</strong> Sharing the contest once on WhatsApp Status or with a friend/group unlocks weekly participation.</li>
-                    <li><strong>Winner Selection &amp; Photos:</strong> Winners are selected based on highest score (ties resolved fairly by Admin). Winner photos appear on the Wall of Winners strictly after Admin approval.</li>
-                    <li><strong>Prizes:</strong> Sponsored gift vouchers/prizes are coordinated via the registered WhatsApp number and are non-transferable.</li>
-                    <li><strong>Fair Play:</strong> Fake/duplicate entries, spam, or inappropriate photos result in disqualification. Admin&apos;s decision is final in all matters.</li>
+                    <li><strong>Fair Play &amp; Photos:</strong> Winner photos appear strictly after Admin approval. Fake/duplicate entries are disqualified; Admin&apos;s decision is final.</li>
                   </>
                 )}
               </ul>
@@ -812,6 +1024,14 @@ const WeeklyQuizSection: React.FC = () => {
           </div>
         </div>
 
+        {/* Clear Fixed Prize Count Rule Banner (Hindi + English) */}
+        <div className="bg-amber-400 text-brand-navy px-5 sm:px-8 py-3 border-b border-amber-500/40 text-center">
+          <p className="text-xs sm:text-sm font-black leading-snug">
+            <Trophy className="inline h-4 w-4 mr-1.5 -mt-0.5" />
+            इस सप्ताह केवल Top 3 सबसे तेज़ सही जवाब देने वालों को ही स्पॉन्सर की तरफ़ से इनाम मिलेगा (Only Top 3 Fastest All-Correct entries win).
+          </p>
+        </div>
+
         {/* Optional Sponsor Image Banner */}
         {settings.sponsorBannerUrl && (
           <div className="bg-slate-900 border-b border-slate-200">
@@ -842,19 +1062,40 @@ const WeeklyQuizSection: React.FC = () => {
                         ? `${submittedEntry.participantName} ने ${submittedEntry.totalQuestions} में से ${submittedEntry.score} अंक प्राप्त किए!`
                         : `${submittedEntry.participantName} scored ${submittedEntry.score}/${submittedEntry.totalQuestions}!`}
                     </h4>
-                    <p className="text-xs font-bold text-slate-600 mt-1">
+                    <div className="flex flex-wrap items-center gap-2 mt-2">
+                      {typeof submittedEntry.completionTimeMs === 'number' && (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-navy text-white text-xs font-black font-mono">
+                          <Timer className="h-3.5 w-3.5 text-amber-300" />
+                          {formatQuizTimeSec(submittedEntry.completionTimeMs, 'sec')}
+                        </span>
+                      )}
+                      {submittedEntry.score === submittedEntry.totalQuestions ? (
+                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-black">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          {isHi
+                            ? 'सभी सही — लाइव टॉप 10 लीडरबोर्ड में शामिल!'
+                            : 'All Correct — Ranked on Live Top 10!'}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold">
+                          {isHi
+                            ? 'लीडरबोर्ड के लिए सभी उत्तर सही होना ज़रूरी है'
+                            : 'All answers must be correct to qualify for Top 10'}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-bold text-slate-600 mt-2">
                       {isHi
                         ? `इनाम: ${displayPrizeText}`
                         : `Prize Pool: ${displayPrizeText}`}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handlePlayAgain}
-                    className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-black text-brand-navy uppercase tracking-wider hover:bg-slate-50"
-                  >
-                    {isHi ? 'फिर से खेलें' : 'Play Again'}
-                  </button>
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-emerald-300 text-[11px] font-black text-emerald-800">
+                    <Lock className="h-3.5 w-3.5" />
+                    {isHi
+                      ? '1 प्रयास प्रति सप्ताह पूरा हुआ'
+                      : '1 Attempt Per Week Completed'}
+                  </span>
                 </div>
 
                 {statusCardUrl && (
@@ -975,9 +1216,132 @@ const WeeklyQuizSection: React.FC = () => {
                   </div>
                 )}
 
+                {/* Step 2: Participant Details + Start 45s Precision Timer */}
+                <div
+                  className={`rounded-2xl border p-4 space-y-3 ${
+                    !quizUnlocked
+                      ? 'bg-slate-50 border-slate-200 opacity-60'
+                      : quizStarted
+                        ? 'bg-brand-navy text-white border-brand-navy'
+                        : 'bg-sky-50 border-sky-200'
+                  }`}
+                >
+                  {!quizStarted ? (
+                    <>
+                      <p className="text-xs font-black uppercase tracking-wider text-brand-navy flex items-center gap-1.5">
+                        <Timer className="h-4 w-4 text-sky-600" />
+                        {isHi
+                          ? `चरण 2: नाम और नंबर भरें, फिर ${QUIZ_MAX_TIME_SECONDS} सेकंड का स्पीड टाइमर शुरू करें (प्रति सप्ताह 1 प्रयास)`
+                          : `Step 2: Enter details & Start ${QUIZ_MAX_TIME_SECONDS}s Speed Timer (1 Attempt / Week)`}
+                      </p>
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        <input
+                          required
+                          disabled={!quizUnlocked}
+                          type="text"
+                          value={participantName}
+                          onChange={(e) => setParticipantName(e.target.value)}
+                          placeholder={isHi ? 'आपका पूरा नाम *' : 'Your Full Name *'}
+                          className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl font-bold text-sm text-slate-800 focus:outline-none focus:border-brand-green disabled:cursor-not-allowed"
+                        />
+                        <input
+                          required
+                          disabled={!quizUnlocked}
+                          type="tel"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder={
+                            isHi ? 'मोबाइल नंबर (गोपनीय) *' : 'Mobile Number (Private) *'
+                          }
+                          className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl font-bold text-sm text-slate-800 focus:outline-none focus:border-brand-green disabled:cursor-not-allowed"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!quizUnlocked || startingQuiz}
+                        onClick={() => void handleStartQuizTimer()}
+                        className="w-full py-3.5 px-4 rounded-xl bg-brand-navy hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed transition-all"
+                      >
+                        {startingQuiz ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Play className="h-4 w-4 fill-amber-300 text-amber-300" />
+                        )}
+                        <span>
+                          {startingQuiz
+                            ? isHi
+                              ? 'जाँचा जा रहा है...'
+                              : 'Checking Attempt Lock...'
+                            : isHi
+                              ? `क्विज़ शुरू करें (${QUIZ_MAX_TIME_SECONDS} सेकंड टाइमर)`
+                              : `Start Quiz (${QUIZ_MAX_TIME_SECONDS}s Speed Timer)`}
+                        </span>
+                      </button>
+                    </>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-amber-300">
+                          <Timer className="h-4 w-4" />
+                          {timeExpired
+                            ? isHi
+                              ? 'समय समाप्त!'
+                              : "Time's Up!"
+                            : isHi
+                              ? 'स्पीड टाइमर चालू है'
+                              : 'Speed Timer Running'}
+                        </span>
+                        <div className="flex items-center gap-3 font-mono">
+                          <span className="px-2.5 py-1 rounded-lg bg-white/15 text-white text-sm font-black">
+                            {(elapsedMs / 1000).toFixed(2)}s
+                          </span>
+                          <span
+                            className={`text-xs font-black ${
+                              QUIZ_MAX_TIME_MS - elapsedMs <= 8000
+                                ? 'text-rose-400'
+                                : QUIZ_MAX_TIME_MS - elapsedMs <= 15000
+                                  ? 'text-amber-300'
+                                  : 'text-emerald-300'
+                            }`}
+                          >
+                            {((Math.max(0, QUIZ_MAX_TIME_MS - elapsedMs)) / 1000).toFixed(2)}s{' '}
+                            {isHi ? 'शेष' : 'left'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="w-full h-2.5 bg-white/20 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full transition-all duration-75 rounded-full ${
+                            QUIZ_MAX_TIME_MS - elapsedMs <= 8000
+                              ? 'bg-rose-500'
+                              : QUIZ_MAX_TIME_MS - elapsedMs <= 15000
+                                ? 'bg-amber-400'
+                                : 'bg-emerald-400'
+                          }`}
+                          style={{
+                            width: `${Math.max(
+                              0,
+                              Math.min(100, ((QUIZ_MAX_TIME_MS - elapsedMs) / QUIZ_MAX_TIME_MS) * 100)
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                      {timeExpired && (
+                        <p className="text-[11px] font-bold text-rose-300 flex items-center gap-1.5">
+                          <AlertCircle className="h-3.5 w-3.5 flex-shrink-0" />
+                          {isHi
+                            ? '45 सेकंड पूरे हो गए। अब नीचे "जमा करें" दबाकर अपना प्रयास सेव करें।'
+                            : '45 seconds reached. Click Submit below to record your attempt.'}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Questions (locked & dimmed until timer starts for 100% fair timing) */}
                 <div
                   className={`grid gap-4 transition-opacity ${
-                    !quizUnlocked ? 'opacity-60' : ''
+                    !quizStarted ? 'opacity-50 pointer-events-none select-none' : ''
                   }`}
                 >
                   {displayQuestions.map((q, qIdx) => (
@@ -986,7 +1350,7 @@ const WeeklyQuizSection: React.FC = () => {
                       className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3"
                     >
                       <p className="text-sm font-black text-brand-navy">
-                        {qIdx + 1}. {q.question}
+                        {qIdx + 1}. {quizStarted ? q.question : isHi ? 'टाइमर शुरू होने पर सवाल दिखेगा...' : 'Question unlocks when timer starts...'}
                       </p>
                       <div className="grid sm:grid-cols-2 gap-2">
                         {q.options.map((opt, optIdx) => {
@@ -995,7 +1359,7 @@ const WeeklyQuizSection: React.FC = () => {
                             <button
                               key={`${q.id}-${optIdx}`}
                               type="button"
-                              disabled={!quizUnlocked}
+                              disabled={!quizStarted || timeExpired}
                               onClick={() =>
                                 setAnswers((prev) => ({ ...prev, [q.id]: optIdx }))
                               }
@@ -1005,41 +1369,13 @@ const WeeklyQuizSection: React.FC = () => {
                                   : 'bg-white text-slate-700 border-slate-200 hover:border-brand-green disabled:hover:border-slate-200'
                               }`}
                             >
-                              {opt}
+                              {quizStarted ? opt : '••••••'}
                             </button>
                           );
                         })}
                       </div>
                     </div>
                   ))}
-                </div>
-
-                {/* Participant Details */}
-                <div
-                  className={`grid sm:grid-cols-2 gap-3 pt-1 ${
-                    !quizUnlocked ? 'opacity-60' : ''
-                  }`}
-                >
-                  <input
-                    required
-                    disabled={!quizUnlocked}
-                    type="text"
-                    value={participantName}
-                    onChange={(e) => setParticipantName(e.target.value)}
-                    placeholder={isHi ? 'आपका पूरा नाम *' : 'Your Full Name *'}
-                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm text-slate-800 focus:outline-none focus:border-brand-green focus:bg-white disabled:cursor-not-allowed"
-                  />
-                  <input
-                    required
-                    disabled={!quizUnlocked}
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder={
-                      isHi ? 'मोबाइल नंबर (गोपनीय) *' : 'Mobile Number (Private) *'
-                    }
-                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm text-slate-800 focus:outline-none focus:border-brand-green focus:bg-white disabled:cursor-not-allowed"
-                  />
                 </div>
 
                 {/* Winner Selfie / Photo Upload (shown when user answers all & scores 2+/3) */}
@@ -1195,62 +1531,31 @@ const WeeklyQuizSection: React.FC = () => {
 
                 <button
                   type="submit"
-                  disabled={!quizUnlocked || submitting || photoBusy}
+                  disabled={!quizUnlocked || !quizStarted || submitting || photoBusy || (!allAnswered && !timeExpired)}
                   className="w-full py-4 rounded-2xl bg-brand-green hover:bg-emerald-600 text-white font-black uppercase tracking-widest text-xs shadow-lg disabled:opacity-60 disabled:cursor-not-allowed transition-all"
                 >
                   {!quizUnlocked
                     ? isHi
                       ? 'प्रवेश खोलने के लिए ऊपर WhatsApp पर शेयर करें'
                       : 'Share on WhatsApp Above to Unlock Entry'
-                    : submitting
+                    : !quizStarted
                       ? isHi
-                        ? 'एंट्री भेजी जा रही है...'
-                        : 'Submitting Entry...'
-                      : isHi
-                        ? 'निःशुल्क क्विज़ एंट्री जमा करें'
-                        : 'Submit Free Quiz Entry'}
+                        ? `ऊपर "${QUIZ_MAX_TIME_SECONDS} सेकंड टाइमर" से क्विज़ शुरू करें`
+                        : `Start the ${QUIZ_MAX_TIME_SECONDS}s Timer Above to Play`
+                      : submitting
+                        ? isHi
+                          ? 'एंट्री भेजी जा रही है...'
+                          : 'Submitting Entry...'
+                        : isHi
+                          ? `निःशुल्क क्विज़ एंट्री जमा करें (${(elapsedMs / 1000).toFixed(2)}s)`
+                          : `Submit Free Quiz Entry (${(elapsedMs / 1000).toFixed(2)}s)`}
                 </button>
               </form>
             )}
           </div>
 
-          {/* Leaderboard & Wall of Winners Column */}
+          {/* Right Column: Wall of Winners */}
           <div className="space-y-5">
-            <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
-              <h4 className="text-xs font-black uppercase tracking-wider text-brand-navy flex items-center gap-2">
-                <Award className="h-4 w-4 text-amber-500" />{' '}
-                {isHi ? 'साप्ताहिक लीडरबोर्ड' : 'Weekly Leaderboard'}
-              </h4>
-              {leaderboard.length > 0 ? (
-                <div className="space-y-2">
-                  {leaderboard.map((item, idx) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-100"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-6 h-6 rounded-full bg-brand-navy text-white text-[10px] font-black flex items-center justify-center flex-shrink-0">
-                          {idx + 1}
-                        </span>
-                        <span className="text-xs font-bold text-slate-800 truncate">
-                          {item.participantName}
-                        </span>
-                      </div>
-                      <span className="text-[11px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                        {item.score}/{item.totalQuestions}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-slate-500 font-medium">
-                  {isHi
-                    ? 'इस सप्ताह की क्विज़ खेलने वाले पहले प्रतिभागी बनें!'
-                    : "Be the first to play this week's quiz!"}
-                </p>
-              )}
-            </div>
-
             {/* Wall of Winners (Admin-Approved Winner Photos) */}
             <div className="bg-amber-50/60 rounded-2xl p-4 border border-amber-200 space-y-3">
               <h4 className="text-xs font-black uppercase tracking-wider text-amber-900 flex items-center gap-2">
@@ -1286,6 +1591,104 @@ const WeeklyQuizSection: React.FC = () => {
                 </p>
               )}
             </div>
+
+            <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2 text-xs text-slate-600 font-medium">
+              <p className="font-black text-brand-navy uppercase tracking-wider flex items-center gap-1.5">
+                <Timer className="h-4 w-4 text-emerald-600" />
+                {isHi ? 'पारदर्शी नियम' : 'Fair Play & Timing'}
+              </p>
+              <p>
+                {isHi
+                  ? 'अधिकतम समय सीमा 45 सेकंड है। सभी सही उत्तरों के साथ सबसे कम समय लेने वाले Top 3 प्रतिभागियों को इनाम मिलता है।'
+                  : '45-second max limit. Only all-correct entries rank below — fastest 3 times win sponsor prizes.'}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Public Live Top 10 Leaderboard Table (All-Correct Fastest Entries Only) */}
+        <div className="px-5 sm:px-8 pb-6 sm:pb-8">
+          <div className="bg-slate-50 rounded-2xl border border-slate-200 overflow-hidden">
+            <div className="px-5 py-4 bg-brand-navy text-white flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-sm sm:text-base font-black uppercase tracking-wider flex items-center gap-2">
+                <Award className="h-5 w-5 text-amber-300" />
+                {isHi ? 'लाइव टॉप 10 लीडरबोर्ड' : 'Live Top 10 Leaderboard'}
+              </h4>
+              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300 bg-white/10 px-3 py-1 rounded-full">
+                {isHi
+                  ? 'केवल सभी सही उत्तर • सबसे तेज़ समय ऊपर'
+                  : 'All-Correct Only • Fastest Time First'}
+              </span>
+            </div>
+
+            {leaderboard.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-white border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                      <th className="py-3 px-4 w-20">{isHi ? 'रैंक' : 'Rank'}</th>
+                      <th className="py-3 px-4">{isHi ? 'प्रतिभागी का नाम' : 'Participant Name'}</th>
+                      <th className="py-3 px-4">{isHi ? 'स्कोर' : 'Score'}</th>
+                      <th className="py-3 px-4 text-right">{isHi ? 'समय' : 'Exact Time'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/70">
+                    {leaderboard.map((item, idx) => {
+                      const rank = idx + 1;
+                      const isTop3 = rank <= 3;
+                      return (
+                        <tr
+                          key={item.id}
+                          className={isTop3 ? 'bg-amber-50/70' : 'bg-white'}
+                        >
+                          <td className="py-3 px-4">
+                            <span
+                              className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-black ${
+                                rank === 1
+                                  ? 'bg-amber-400 text-brand-navy shadow-sm'
+                                  : rank === 2
+                                    ? 'bg-slate-300 text-brand-navy'
+                                    : rank === 3
+                                      ? 'bg-orange-300 text-brand-navy'
+                                      : 'bg-slate-100 text-slate-600'
+                              }`}
+                            >
+                              {rank}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs sm:text-sm font-black text-brand-navy">
+                                {item.participantName}
+                              </span>
+                              {isTop3 && (
+                                <span className="px-2 py-0.5 rounded-full bg-amber-400/90 text-brand-navy text-[9px] font-black uppercase tracking-wider">
+                                  {isHi ? 'इनाम विजेता' : 'Prize Winner'}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="text-[11px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                              {item.score}/{item.totalQuestions} ✓
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono text-xs sm:text-sm font-black text-brand-navy whitespace-nowrap">
+                            {formatQuizTimeSec(item.completionTimeMs, 'sec')}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="text-xs sm:text-sm text-slate-500 font-semibold py-8 px-4 text-center">
+                {isHi
+                  ? 'अभी तक कोई 100% सही एंट्री नहीं हुई है — सबसे तेज़ सभी सही जवाब देकर #1 रैंक पाएं!'
+                  : 'No all-correct entries yet this week — be the fastest to answer all questions correctly and take #1!'}
+              </p>
+            )}
           </div>
         </div>
 
@@ -1348,20 +1751,20 @@ const WeeklyQuizSection: React.FC = () => {
               {isHi ? (
                 <>
                   <li><strong>100% निःशुल्क एंट्री:</strong> इस साप्ताहिक क्विज़ में भाग लेने का कोई शुल्क नहीं है। यह केवल स्थानीय ज्ञान पर आधारित प्रतियोगिता है।</li>
-                  <li><strong>पात्रता:</strong> भिलाई, दुर्ग और राजनांदगांव क्षेत्र के निवासी भाग ले सकते हैं। प्रति व्यक्ति/मोबाइल नंबर सप्ताह में 1 मान्य एंट्री स्वीकृत होगी।</li>
+                  <li><strong>केवल Top 3 विजेता:</strong> इस सप्ताह केवल Top 3 सबसे तेज़ सही जवाब देने वालों को ही स्पॉन्सर की तरफ़ से इनाम मिलेगा।</li>
+                  <li><strong>45 सेकंड स्पीड टाइमर:</strong> क्विज़ शुरू होते ही 45 सेकंड का सटीक टाइमर (सेकंड + मिलीसेकंड) चलता है। सभी सही उत्तरों के साथ सबसे कम समय लेने वाले टॉप में रैंक होंगे।</li>
+                  <li><strong>सिंगल अटेम्प्ट लॉक:</strong> एक डिवाइस / मोबाइल नंबर से एक सप्ताह के क्विज़ में केवल 1 बार भाग लेने की अनुमति है।</li>
                   <li><strong>एंट्री अनलॉक:</strong> प्रतियोगिता शुरू करने के लिए इसे अपने WhatsApp स्टेटस पर लगाना या किसी 1 दोस्त/ग्रुप को शेयर करना आवश्यक है।</li>
-                  <li><strong>विजेता चयन व फोटो:</strong> सर्वाधिक सही उत्तर देने वालों में से विजेता चुना जाएगा (बराबर स्कोर होने पर Admin द्वारा निष्पक्ष चयन)। विजेता की फोटो Admin approval के बाद ही विजेताओं की दीवार पर दिखेगी।</li>
-                  <li><strong>इनाम वितरण:</strong> घोषित गिफ्ट वाउचर/इनाम रजिस्टर्ड WhatsApp नंबर के माध्यम से दिए जाएंगे।</li>
-                  <li><strong>निष्पक्ष खेल:</strong> फर्जी/डुप्लीकेट एंट्री, स्पैम या अनुचित फोटो अपलोड करने पर एंट्री रद्द की जा सकती है। किसी भी विवाद में Admin का निर्णय अंतिम होगा।</li>
+                  <li><strong>निष्पक्ष खेल व फोटो:</strong> विजेता फोटो Admin approval के बाद दिखेगी। फर्जी/डुप्लीकेट एंट्री पर डिसक्वालिफिकेशन होगा; Admin का निर्णय अंतिम होगा।</li>
                 </>
               ) : (
                 <>
                   <li><strong>100% Free Entry:</strong> There is no entry fee. This is a free, skill-based local knowledge contest.</li>
-                  <li><strong>Eligibility:</strong> Open to residents of the Bhilai-Durg-Rajnandgaon region. One valid entry per person/phone number per week.</li>
+                  <li><strong>Fixed Top 3 Winners:</strong> Only the Top 3 Fastest All-Correct entries each week win sponsor prizes.</li>
+                  <li><strong>45s Precision Timer:</strong> A live 45-second stopwatch records exact completion time (seconds + milliseconds) for transparent ranking.</li>
+                  <li><strong>Single Attempt Lock:</strong> Only 1 attempt per device and mobile number is permitted per week to prevent cheating.</li>
                   <li><strong>Entry Unlock:</strong> Sharing the contest once on WhatsApp Status or with a friend/group unlocks weekly participation.</li>
-                  <li><strong>Winner Selection &amp; Photos:</strong> Winners are selected based on highest score (ties resolved fairly by Admin). Winner photos appear on the Wall of Winners strictly after Admin approval.</li>
-                  <li><strong>Prizes:</strong> Sponsored gift vouchers/prizes are coordinated via the registered WhatsApp number and are non-transferable.</li>
-                  <li><strong>Fair Play:</strong> Fake/duplicate entries, spam, or inappropriate photos result in disqualification. Admin&apos;s decision is final in all matters.</li>
+                  <li><strong>Fair Play &amp; Photos:</strong> Winner photos appear strictly after Admin approval. Fake/duplicate entries are disqualified; Admin&apos;s decision is final.</li>
                 </>
               )}
             </ul>

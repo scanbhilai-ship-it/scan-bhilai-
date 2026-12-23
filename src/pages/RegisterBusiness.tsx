@@ -190,8 +190,8 @@ const RegisterBusiness: React.FC = () => {
   const extractedVideoId = extractYouTubeVideoId(form.videoUrl);
   const previewVideoEmbed = getYouTubeEmbedUrl(form.videoUrl);
 
-  // Free Trial 10 WhatsApp Share Unlock (stored in localStorage; paid plans exempt)
-  const FREE_TRIAL_SHARE_TARGET = 10;
+  // Free Trial 2 WhatsApp Share Unlock (stored in localStorage; paid plans exempt)
+  const FREE_TRIAL_SHARE_TARGET = 2;
   const SHARE_STORAGE_KEY = 'sb_free_trial_wa_shares';
   const [freeTrialShares, setFreeTrialShares] = useState<number>(() => {
     if (typeof window === 'undefined') return 0;
@@ -455,8 +455,8 @@ const RegisterBusiness: React.FC = () => {
     if (isFreePlan && !isAdmin && freeTrialShares < FREE_TRIAL_SHARE_TARGET) {
       setErrorMsg(
         language === 'hi'
-          ? `Free Trial unlock karne ke liye Scan Bhilai ko kam se kam ${FREE_TRIAL_SHARE_TARGET} logon ya groups mein WhatsApp par share karein (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET}).`
-          : `Please share Scan Bhilai on WhatsApp with at least ${FREE_TRIAL_SHARE_TARGET} people or groups to unlock the Free Trial (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET}).`
+          ? `फ्री ट्रायल अनलॉक करने के लिए Scan Bhilai को कम से कम ${FREE_TRIAL_SHARE_TARGET} लोगों या ग्रुप्स में WhatsApp पर शेयर करें (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET})`
+          : `Free Trial unlock karne ke liye Scan Bhilai ko kam se kam ${FREE_TRIAL_SHARE_TARGET} logon ya groups mein WhatsApp par share karein (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET})`
       );
       return;
     }
@@ -1707,7 +1707,7 @@ const RegisterBusiness: React.FC = () => {
                       : 'No UPI payment or UTR is needed today. Your permanent QR activates after quick Admin verification. After 30 days, upgrade to 3 Months (10% off), 6 Months (15% off), or 1 Year (25% off) without changing your QR.'}
                   </p>
 
-                  {/* 90-Day Cooldown Block OR 10 WhatsApp Share Unlock Progress System */}
+                  {/* 90-Day Cooldown Block OR 2 WhatsApp Share Unlock Progress System */}
                   {isFreeTrialBlockedByCooldown && freeTrialCooldown.unlockDate ? (
                     <div className="bg-amber-500/20 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 space-y-3 text-white">
                       <p className="text-xs font-black uppercase tracking-wider text-amber-200 flex items-center gap-2">
@@ -1748,7 +1748,9 @@ const RegisterBusiness: React.FC = () => {
                           ? language === 'hi'
                             ? `बधाई हो! आपका 30-Day Free Trial अनलॉक हो गया (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET})`
                             : `Unlocked! Your 30-Day Free Trial is ready to submit (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET})`
-                          : `Free Trial unlock karne ke liye Scan Bhilai ko kam se kam ${FREE_TRIAL_SHARE_TARGET} logon ya groups mein WhatsApp par share karein (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET})`}
+                          : language === 'hi'
+                            ? `फ्री ट्रायल अनलॉक करने के लिए Scan Bhilai को कम से कम ${FREE_TRIAL_SHARE_TARGET} लोगों या ग्रुप्स में WhatsApp पर शेयर करें (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET})`
+                            : `Free Trial unlock karne ke liye Scan Bhilai ko kam se kam ${FREE_TRIAL_SHARE_TARGET} logon ya groups mein WhatsApp par share karein (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET})`}
                       </p>
                       <span
                         className={`px-2.5 py-1 rounded-full text-[10px] font-black whitespace-nowrap ${
@@ -1764,19 +1766,7 @@ const RegisterBusiness: React.FC = () => {
                     <div className="w-full h-3 bg-white/20 rounded-full overflow-hidden">
                       <div
                         className={`h-full bg-gradient-to-r from-emerald-400 to-green-500 rounded-full transition-all duration-300 ${
-                          [
-                            'w-0',
-                            'w-[10%]',
-                            'w-[20%]',
-                            'w-[30%]',
-                            'w-[40%]',
-                            'w-[50%]',
-                            'w-[60%]',
-                            'w-[70%]',
-                            'w-[80%]',
-                            'w-[90%]',
-                            'w-full',
-                          ][freeTrialShares] || 'w-0'
+                          ['w-0', 'w-1/2', 'w-full'][freeTrialShares] || 'w-0'
                         }`}
                       />
                     </div>
@@ -1791,8 +1781,8 @@ const RegisterBusiness: React.FC = () => {
                       <Share2 className="h-4 w-4" />
                       {freeTrialShares >= FREE_TRIAL_SHARE_TARGET
                         ? language === 'hi'
-                          ? 'WhatsApp पर और शेयर करें (10/10 पूरा)'
-                          : 'Share Again on WhatsApp (10/10 Completed)'
+                          ? `WhatsApp पर और शेयर करें (${FREE_TRIAL_SHARE_TARGET}/${FREE_TRIAL_SHARE_TARGET} पूरा)`
+                          : `Share Again on WhatsApp (${FREE_TRIAL_SHARE_TARGET}/${FREE_TRIAL_SHARE_TARGET} Completed)`
                         : `Share on WhatsApp (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET})`}
                     </a>
 

@@ -11,7 +11,7 @@ import { daysRemaining } from './planFeatures';
 
 export const FREE_TRIAL_DAYS = 30;
 export const FREE_TRIAL_COOLDOWN_DAYS = 90;
-export const FREE_TRIAL_SHARE_TARGET = 10;
+export const FREE_TRIAL_SHARE_TARGET = 2;
 export const FREE_TRIAL_INITIAL_REF = 'FREE-TRIAL-30D';
 export const FREE_TRIAL_RENEW_REF = 'FREE-TRIAL-RENEW-30D';
 

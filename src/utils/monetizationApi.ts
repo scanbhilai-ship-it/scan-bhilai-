@@ -10,10 +10,12 @@ import {
   orderBy,
   limit,
   serverTimestamp,
+  writeBatch,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import {
   BusinessLead,
+  QUIZ_MAX_TIME_MS,
   QuizEntry,
   QuizEntryContact,
   QuizMode,
@@ -145,12 +147,87 @@ export async function fetchQuizEntryContacts(): Promise<Record<string, QuizEntry
   }
 }
 
+/**
+ * Computes a stable ISO week identifier (YYYY-Www) combined with the quiz week title
+ * so each participant gets exactly 1 attempt per week (resets automatically next week
+ * or when Admin launches a new week title).
+ */
+export function getQuizWeekKey(weekTitle: string): string {
+  const now = new Date();
+  const utc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const dayNum = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((utc.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  const isoWeek = `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+  const slug = (weekTitle || 'weekly')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40) || 'weekly';
+  return `${isoWeek}-${slug}`;
+}
+
+export function formatQuizTimeSec(ms?: number, suffix = 'sec'): string {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '—';
+  const clamped = Math.min(QUIZ_MAX_TIME_MS, ms);
+  return `${(clamped / 1000).toFixed(2)} ${suffix}`;
+}
+
+function normalizeQuizPhoneDigits(phone: string): string {
+  const digits = (phone || '').replace(/\D/g, '');
+  if (digits.length > 10 && digits.startsWith('91')) return digits.slice(-10);
+  return digits.slice(-12);
+}
+
+export async function hashQuizAttemptLockId(
+  weekKey: string,
+  phone: string
+): Promise<string> {
+  const phoneDigits = normalizeQuizPhoneDigits(phone);
+  if (!phoneDigits || phoneDigits.length < 7) return '';
+  const raw = `scanbhilai:quizlock:${weekKey}:${phoneDigits}`;
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+    const hex = Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    return `qa-${hex}`;
+  }
+  let h1 = 0xdeadbeef ^ raw.length;
+  let h2 = 0x41c6ce57 ^ raw.length;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  const part = (n: number) => (n >>> 0).toString(16).padStart(8, '0');
+  return `qa-${(part(h1) + part(h2)).repeat(4).slice(0, 64)}`;
+}
+
+export async function checkQuizAttemptAlreadyUsed(
+  weekKey: string,
+  phone: string
+): Promise<boolean> {
+  const lockId = await hashQuizAttemptLockId(weekKey, phone);
+  if (!lockId) return false;
+  try {
+    const snap = await getDoc(doc(db, 'quizAttemptLocks', lockId));
+    return snap.exists();
+  } catch {
+    return false;
+  }
+}
+
 export async function submitQuizEntry(input: {
   participantName: string;
   phone: string;
   score: number;
   totalQuestions: number;
+  completionTimeMs: number;
   weekTitle: string;
+  weekKey?: string;
   winnerPhoto?: string;
 }): Promise<QuizEntry> {
   const id = `quiz-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -158,15 +235,32 @@ export async function submitQuizEntry(input: {
   const cleanPhone = input.phone.replace(/[^0-9+\-\s()]/g, '').trim().slice(0, 20);
   const safeTotal = Math.min(10, Math.max(1, Math.round(Number(input.totalQuestions) || 3)));
   const safeScore = Math.min(safeTotal, Math.max(0, Math.round(Number(input.score) || 0)));
+  const safeTimeMs = Math.min(
+    QUIZ_MAX_TIME_MS,
+    Math.max(100, Math.round(Number(input.completionTimeMs) || QUIZ_MAX_TIME_MS))
+  );
   const cleanWeek = sanitizeText(input.weekTitle, 120) || 'Bhilai-Durg Weekly Quiz';
+  const cleanWeekKey = (input.weekKey || getQuizWeekKey(cleanWeek))
+    .replace(/[^a-zA-Z0-9_\-]/g, '')
+    .slice(0, 64);
   const cleanPhoto = sanitizeImageValue(input.winnerPhoto, '');
+
+  const lockId = await hashQuizAttemptLockId(cleanWeekKey, cleanPhone);
+  if (lockId) {
+    const alreadyUsed = await checkQuizAttemptAlreadyUsed(cleanWeekKey, cleanPhone);
+    if (alreadyUsed) {
+      throw new Error('QUIZ_ALREADY_ATTEMPTED');
+    }
+  }
 
   const entryPayload: Record<string, unknown> = {
     id,
     participantName: cleanName,
     score: safeScore,
     totalQuestions: safeTotal,
+    completionTimeMs: safeTimeMs,
     weekTitle: cleanWeek,
+    weekKey: cleanWeekKey,
     winnerPhotoApproved: false,
     createdAt: serverTimestamp(),
   };
@@ -174,20 +268,41 @@ export async function submitQuizEntry(input: {
     entryPayload.winnerPhoto = cleanPhoto;
   }
 
-  await setDoc(doc(db, 'quizEntries', id), entryPayload);
-  await setDoc(doc(db, 'quizEntryContacts', id), {
-    entryId: id,
-    phone: cleanPhone,
-    participantName: cleanName,
-    createdAt: serverTimestamp(),
-  });
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'quizEntries', id), entryPayload);
+    batch.set(doc(db, 'quizEntryContacts', id), {
+      entryId: id,
+      phone: cleanPhone,
+      participantName: cleanName,
+      createdAt: serverTimestamp(),
+    });
+    if (lockId) {
+      batch.set(doc(db, 'quizAttemptLocks', lockId), {
+        id: lockId,
+        weekKey: cleanWeekKey,
+        createdAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  } catch (err) {
+    if (lockId) {
+      const postCheck = await checkQuizAttemptAlreadyUsed(cleanWeekKey, cleanPhone);
+      if (postCheck) {
+        throw new Error('QUIZ_ALREADY_ATTEMPTED');
+      }
+    }
+    throw err;
+  }
 
   return {
     id,
     participantName: cleanName,
     score: safeScore,
     totalQuestions: safeTotal,
+    completionTimeMs: safeTimeMs,
     weekTitle: cleanWeek,
+    weekKey: cleanWeekKey,
     winnerPhoto: cleanPhoto || undefined,
     winnerPhotoApproved: false,
   };

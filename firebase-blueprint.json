@@ -380,6 +380,17 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "amount", "purpose", "businessId", "createdAt"]
+    },
+    "QuizAttemptLock": {
+      "title": "QuizAttemptLock",
+      "description": "SHA-256 hashed weekly phone lock enforcing one quiz attempt per mobile number per week (zero raw PII).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^qa-[a-f0-9]{64}$" },
+        "weekKey": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "weekKey", "createdAt"]
     }
   },
   "firestore": {
@@ -405,6 +416,7 @@
     "/quizSettings/{docId}": { "schema": { "$ref": "#/entities/QuizSettings" }, "description": "Weekly quiz mode, sponsor settings & questions." },
     "/quizWaitlist/{waitlistId}": { "schema": { "$ref": "#/entities/QuizWaitlist" }, "description": "Private quiz launch notification waitlist (Admin read only)." },
     "/freeTrialCooldowns/{cooldownId}": { "schema": { "$ref": "#/entities/FreeTrialCooldown" }, "description": "Hashed 90-day Free Trial cooldown tracker (exact-key get only)." },
-    "/usedUtrs/{utrHash}": { "schema": { "$ref": "#/entities/UsedUtr" }, "description": "Immutable SHA-256 hashed UPI UTR registry preventing duplicate submission." }
+    "/usedUtrs/{utrHash}": { "schema": { "$ref": "#/entities/UsedUtr" }, "description": "Immutable SHA-256 hashed UPI UTR registry preventing duplicate submission." },
+    "/quizAttemptLocks/{lockId}": { "schema": { "$ref": "#/entities/QuizAttemptLock" }, "description": "Immutable SHA-256 hashed weekly phone lock enforcing 1 quiz attempt per week." }
   }
 }
