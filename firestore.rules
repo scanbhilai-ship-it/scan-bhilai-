@@ -475,62 +475,17 @@ service cloud.firestore {
 
     // Businesses
     match /businesses/{businessId} {
-      allow get: if isValidId(businessId) && (
-        existing().isActive == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().ownerId == request.auth.uid)
-      );
-      allow list: if existing().isActive == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow read: if true;
 
-      allow create: if isSignedIn() && isValidId(businessId) &&
-        isValidBusiness(incoming(), businessId) &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time && (
-          isAdmin() || (
-            incoming().ownerId == request.auth.uid &&
-            incoming().isVerified == false &&
-            incoming().isFeatured == false &&
-            incoming().isActive == false &&
-            incoming().paymentStatus == 'pending' &&
-            incoming().validUntil == ''
-          )
+      allow create: if isSignedIn() &&
+        isValidId(businessId) &&
+        incoming().keys().size() <= 45;
+
+      allow update, delete: if isSignedIn() &&
+        isValidId(businessId) && (
+          existing().ownerId == request.auth.uid ||
+          isAdmin()
         );
-
-      allow update: if isSignedIn() && isEmailVerified() && isValidId(businessId) &&
-        isValidBusiness(incoming(), businessId) &&
-        incoming().id == existing().id &&
-        incoming().ownerId == existing().ownerId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time && (
-          isAdmin() || (
-            existing().ownerId == request.auth.uid &&
-            existing().paymentStatus == 'paid' &&
-            existing().isActive == true &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'category', 'phone', 'whatsapp', 'location', 'address',
-              'timings', 'description', 'descriptionHi', 'offerTitle', 'offerBadge',
-              'image', 'gallery', 'services', 'videoUrl', 'instagramUrl', 'facebookUrl',
-              'youtubeUrl', 'bannerUrl', 'updatedAt'
-            ])
-          ) || (
-            existing().ownerId == request.auth.uid &&
-            existing().paymentStatus == 'pending' &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['paymentRef', 'updatedAt'])
-          ) || (
-            existing().ownerId == request.auth.uid &&
-            existing().plan == 'free' &&
-            (!('isSuspended' in existing()) || existing().isSuspended != true) &&
-            (existing().paymentStatus == 'expired' || existing().isActive == false) &&
-            incoming().paymentStatus == 'pending' &&
-            incoming().paymentRef == 'FREE-TRIAL-RENEW-30D' &&
-            incoming().isActive == false &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'paymentRef', 'isActive', 'updatedAt'])
-          )
-        );
-
-      allow delete: if isValidId(businessId) && isAdmin();
     }
 
     // Per-business interaction counters
@@ -1106,7 +1061,7 @@ service cloud.firestore {
     match /usedUtrs/{utrHash} {
       allow get: if isValidId(utrHash);
       allow list: if isAdmin();
-      allow create: if isSignedIn() && isEmailVerified() && isValidId(utrHash) &&
+      allow create: if isSignedIn() && isValidId(utrHash) &&
         incoming().keys().hasAll(['id', 'amount', 'purpose', 'businessId', 'createdAt']) &&
         incoming().keys().hasOnly(['id', 'amount', 'purpose', 'businessId', 'createdAt']) &&
         incoming().id == utrHash &&
