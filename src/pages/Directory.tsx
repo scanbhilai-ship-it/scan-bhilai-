@@ -34,10 +34,11 @@ const Directory: React.FC = () => {
   const navigate = useNavigate();
   const initialSearch = searchParams.get('search') || '';
   const initialCategory = searchParams.get('category') || 'all';
+  const initialArea = searchParams.get('area') || 'all';
 
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
-  const [selectedLocation, setSelectedLocation] = useState<string>('all');
+  const [selectedLocation, setSelectedLocation] = useState<string>(initialArea);
   const [onlyWithOffers, setOnlyWithOffers] = useState<boolean>(false);
   const [selectedQrBiz, setSelectedQrBiz] = useState<Business | null>(null);
   const [reportBiz, setReportBiz] = useState<Business | null>(null);

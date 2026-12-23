@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { User, Store, X, ArrowRight, Loader2 } from 'lucide-react';
+import { User, Store, X, ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import { AccountRole, saveAccountRole } from '../utils/customerStorage';
@@ -19,7 +19,7 @@ export const RoleSelectionContent: React.FC<RoleSelectionContentProps> = ({
 }) => {
   const { language } = useLanguage();
   const isHi = language === 'hi';
-  const { user, signInWithGoogle } = useBusinesses();
+  const { user, isAdmin, signInWithGoogle } = useBusinesses();
   const navigate = useNavigate();
   const [busyRole, setBusyRole] = useState<AccountRole | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -165,6 +165,23 @@ export const RoleSelectionContent: React.FC<RoleSelectionContentProps> = ({
           </div>
         </button>
       </div>
+
+      {isAdmin && (
+        <div className="pt-2 border-t border-slate-100">
+          <button
+            type="button"
+            onClick={() => {
+              onClose?.();
+              navigate('/admin');
+            }}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 py-3 px-4 text-xs font-black uppercase tracking-wider transition-all"
+          >
+            <ShieldCheck className="h-4 w-4 text-amber-600" />
+            {isHi ? 'एडमिन पैनल खोलें (Admin)' : 'Open Admin Panel'}
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
+      )}
     </div>
   );
 };

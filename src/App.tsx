@@ -8,11 +8,13 @@ import { LanguageProvider } from './context/LanguageContext';
 import { BusinessProvider } from './context/BusinessContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import Header from './components/Header';
+import BottomNav from './components/BottomNav';
 import QrBackGuard from './components/QrBackGuard';
 import Home from './pages/Home';
 import BusinessProfile from './pages/BusinessProfile';
 import RegisterBusiness from './pages/RegisterBusiness';
 import CategoryView from './pages/CategoryView';
+import Categories from './pages/Categories';
 import Directory from './pages/Directory';
 import About from './pages/About';
 import PricingPage from './pages/Pricing';
@@ -35,12 +37,22 @@ import { AnimatePresence } from 'motion/react';
 import { useEffect } from 'react';
 import { trackSiteVisit } from './utils/siteAnalytics';
 
-// Scroll to top on route change
+// Scroll to top (or hash target) on route change
 const ScrollToTop = () => {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   useEffect(() => {
+    if (hash) {
+      const id = hash.replace('#', '');
+      window.setTimeout(() => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 150);
+      return;
+    }
     window.scrollTo(0, 0);
-  }, [pathname]);
+  }, [pathname, hash]);
   return null;
 };
 
@@ -54,7 +66,7 @@ export default function App() {
       <LanguageProvider>
         <BusinessProvider>
           <Router>
-            <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex flex-col overflow-x-hidden">
+            <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex flex-col overflow-x-hidden pb-20 lg:pb-0">
               <Header />
               <QrBackGuard />
               <ScrollToTop />
@@ -65,6 +77,7 @@ export default function App() {
                     <Route path="/business/:id" element={<BusinessProfile />} />
                     <Route path="/register" element={<RegisterBusiness />} />
                     <Route path="/category/:id" element={<CategoryView />} />
+                    <Route path="/categories" element={<Categories />} />
                     <Route path="/directory" element={<Directory />} />
                     <Route path="/offers" element={<Offers />} />
                     <Route path="/services" element={<Services />} />
@@ -97,6 +110,7 @@ export default function App() {
                   </Routes>
                 </AnimatePresence>
               </div>
+              <BottomNav />
             </div>
           </Router>
         </BusinessProvider>

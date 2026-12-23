@@ -40,24 +40,25 @@ const VipBannerCarousel: React.FC<VipBannerCarouselProps> = ({ businesses }) => 
   };
 
   return (
-    <section className="max-w-7xl mx-auto px-4 mt-10">
-      <div className="flex items-center justify-between mb-3 px-1">
-        <div className="flex items-center gap-2">
+    <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4">
+      <div className="flex items-center justify-between mb-2 px-1">
+        <div className="flex items-center gap-1.5">
           <Crown className="h-4 w-4 text-amber-500" />
-          <h3 className="text-xs sm:text-sm font-black text-brand-navy uppercase tracking-wider">
+          <h3 className="text-[11px] sm:text-xs font-black text-brand-navy uppercase tracking-wider">
             {language === 'hi' ? 'VIP स्पॉटलाइट बैनर' : 'VIP Spotlight Banner'}
           </h3>
         </div>
         {count > 1 && (
-          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+          <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full uppercase tracking-widest">
             {currentIdx + 1} / {count}
           </span>
         )}
       </div>
 
+      <div className="p-[2px] rounded-3xl bg-gradient-to-r from-amber-400 via-emerald-500 to-amber-400 shadow-lg shadow-emerald-900/10">
       <div
         onClick={() => navigate(`/business/${current.id}`)}
-        className="relative h-52 sm:h-64 md:h-72 rounded-3xl overflow-hidden shadow-xl cursor-pointer group border border-amber-200/60"
+        className="relative h-44 sm:h-60 md:h-68 rounded-[22px] overflow-hidden cursor-pointer group bg-brand-navy"
       >
         <img
           key={current.id}
@@ -144,6 +145,7 @@ const VipBannerCarousel: React.FC<VipBannerCarouselProps> = ({ businesses }) => 
             </div>
           </>
         )}
+      </div>
       </div>
     </section>
   );

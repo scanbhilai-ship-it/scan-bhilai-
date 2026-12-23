@@ -19,10 +19,10 @@ import { LocalOffer, JobListing } from '../types';
 import {
   Briefcase,
   Building2,
+  Crown,
   Megaphone,
   MessageSquarePlus,
   Tag,
-  AlertTriangle,
   Handshake,
   Search,
   Home as HomeIcon,
@@ -71,7 +71,7 @@ import { getPublicSiteOrigin } from '../utils/siteUrl';
 
 const Home: React.FC = () => {
   const { t, language } = useLanguage();
-  const { businesses, masterSettings, isUsingDemoData, realBusinessCount } = useBusinesses();
+  const { businesses, masterSettings, realBusinessCount } = useBusinesses();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [masterFilterCategory, setMasterFilterCategory] = useState<string>('all');
@@ -219,19 +219,206 @@ const Home: React.FC = () => {
           </div>
         )}
 
-        {isUsingDemoData && (
-          <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-center text-[11px] font-bold text-amber-900 flex items-center justify-center gap-2">
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-600 flex-shrink-0" />
-            <span>
-              {language === 'hi'
-                ? 'प्रीव्यू नोटिस: नीचे दिखाए गए प्रोफाइल डेमो डेटा हैं (असली रजिस्ट्रेशन आने पर यहाँ लाइव दिखेंगे)।'
-                : 'Preview Notice: Sample profiles shown below are demo data only, not verified customer registrations.'}
-            </span>
+        {/* 2. Top VIP Spotlight Banner (right below Header Search Bar) */}
+        <VipBannerCarousel businesses={vipBannerBusinesses} />
+
+        {/* 3. Single Compact 2-Row Horizontal Scrollable Category Bar */}
+        <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-5">
+          <div className="flex items-center justify-between mb-2.5 px-0.5">
+            <h2 className="text-xs sm:text-sm font-black text-brand-navy uppercase tracking-wider flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              {language === 'hi' ? 'कैटेगरी चुनें' : 'Browse Categories'}
+            </h2>
+            <Link
+              to="/categories"
+              className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-700 hover:text-brand-navy transition-colors"
+            >
+              {language === 'hi' ? 'सभी देखें →' : 'See All →'}
+            </Link>
           </div>
-        )}
+
+          <div className="overflow-x-auto pb-2 -mx-3 px-3 sm:mx-0 sm:px-0">
+            <div className="grid grid-rows-2 grid-flow-col auto-cols-[80px] sm:auto-cols-[96px] gap-2 sm:gap-2.5 w-max">
+              {[
+                {
+                  to: '/directory',
+                  label: language === 'hi' ? 'सभी खोजें' : 'Explore All',
+                  icon: <Store className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-brand-navy text-white',
+                },
+                {
+                  to: '/offers',
+                  label: language === 'hi' ? 'लोकल ऑफर्स' : 'Local Offers',
+                  icon: <Tag className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-emerald-600 text-white',
+                },
+                {
+                  to: '/category/education',
+                  label: language === 'hi' ? 'शिक्षा' : 'Education',
+                  icon: <GraduationCap className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-indigo-600 text-white',
+                },
+                {
+                  to: '/category/food',
+                  label: language === 'hi' ? 'फूड व कैफे' : 'Food & Cafe',
+                  icon: <Utensils className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-orange-500 text-white',
+                },
+                {
+                  to: '/category/health',
+                  label: language === 'hi' ? 'मेडिकल' : 'Medical',
+                  icon: <Stethoscope className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-rose-600 text-white',
+                },
+                {
+                  to: '/services',
+                  label: language === 'hi' ? 'सर्विसेज' : 'Services',
+                  icon: <Wrench className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-teal-600 text-white',
+                },
+                {
+                  to: '/properties',
+                  label: language === 'hi' ? 'रियल एस्टेट' : 'Real Estate',
+                  icon: <Building2 className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-slate-700 text-white',
+                },
+                {
+                  to: '/opportunities',
+                  label: language === 'hi' ? 'बिजनेस अवसर' : 'Business Opps',
+                  icon: <Handshake className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-amber-500 text-brand-navy',
+                },
+                {
+                  to: '/category/property',
+                  label: t.categories.property,
+                  icon: <HomeIcon className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-indigo-900 text-white',
+                },
+                {
+                  to: '/category/hotels',
+                  label: t.categories.hotels,
+                  icon: <Hotel className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-blue-800 text-white',
+                },
+                {
+                  to: '/category/industrial',
+                  label: t.categories.industrial,
+                  icon: <Settings className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-slate-700 text-white',
+                },
+                {
+                  to: '/category/shops',
+                  label: t.categories.shops,
+                  icon: <ShoppingBag className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-pink-600 text-white',
+                },
+                {
+                  to: '/category/repair',
+                  label: t.categories.repair,
+                  icon: <Wrench className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-emerald-600 text-white',
+                },
+                {
+                  to: '/category/electronics',
+                  label: t.categories.electronics,
+                  icon: <Smartphone className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-indigo-800 text-white',
+                },
+                {
+                  to: '/category/transport',
+                  label: t.categories.transport,
+                  icon: <Truck className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-amber-600 text-white',
+                },
+                {
+                  to: '/category/wedding',
+                  label: t.categories.wedding,
+                  icon: <Camera className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-fuchsia-600 text-white',
+                },
+                {
+                  to: '/category/gym',
+                  label: t.categories.gym,
+                  icon: <Dumbbell className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-emerald-700 text-white',
+                },
+                {
+                  to: '/category/auto',
+                  label: t.categories.auto,
+                  icon: <Car className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-slate-800 text-white',
+                },
+                {
+                  to: '/category/beauty',
+                  label: t.categories.beauty,
+                  icon: <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  badge: 'bg-purple-600 text-white',
+                },
+              ].map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="group bg-white rounded-2xl border border-slate-200/80 hover:border-emerald-400 p-2 sm:p-2.5 flex flex-col items-center justify-center gap-1.5 text-center shadow-sm hover:shadow-md transition-all active:scale-95"
+                >
+                  <div
+                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform ${item.badge}`}
+                  >
+                    {item.icon}
+                  </div>
+                  <span className="text-[10px] font-black text-brand-navy leading-tight line-clamp-2">
+                    {item.label}
+                  </span>
+                </Link>
+              ))}
+
+              {/* Final 'See All ->' tile spanning both rows */}
+              <Link
+                to="/categories"
+                className="row-span-2 group bg-gradient-to-br from-brand-navy via-emerald-900 to-emerald-700 border border-amber-400/70 rounded-2xl p-2 flex flex-col items-center justify-center gap-2 text-center shadow-md hover:shadow-lg transition-all active:scale-95"
+              >
+                <div className="w-10 h-10 rounded-xl bg-amber-400 text-brand-navy flex items-center justify-center shadow group-hover:translate-x-0.5 transition-transform">
+                  <ArrowRight className="h-5 w-5 stroke-[2.5]" />
+                </div>
+                <span className="text-[10px] sm:text-[11px] font-black text-white leading-tight">
+                  {language === 'hi' ? 'सभी देखें →' : 'See All →'}
+                </span>
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. Sleek Emerald-Gold Merchant Upgrade Banner Strip */}
+        <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-4">
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-navy via-emerald-900 to-emerald-700 border border-amber-400/60 p-3.5 sm:px-6 sm:py-4 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-amber-400 text-brand-navy flex items-center justify-center flex-shrink-0 shadow">
+                <Crown className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-black text-white leading-snug">
+                  {language === 'hi'
+                    ? 'अपना बिज़नेस सबसे ऊपर दिखाएं (Become a VIP Merchant)'
+                    : 'Showcase Your Business on Top (Become a VIP Merchant)'}
+                </p>
+                <p className="text-[10px] sm:text-xs font-semibold text-emerald-200 mt-0.5">
+                  {language === 'hi'
+                    ? 'गोल्ड VIP बैज, टॉप स्पॉटलाइट बैनर और ज़्यादा ग्राहक कॉल्स पाएं।'
+                    : 'Get Gold VIP badge, top spotlight banner & more local calls.'}
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/pricing"
+              className="inline-flex items-center justify-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-brand-navy px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider shadow whitespace-nowrap flex-shrink-0 w-full sm:w-auto transition-all active:scale-95"
+            >
+              {language === 'hi' ? 'प्लान देखें' : 'View Plans'}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </section>
 
         {/* Banner Section */}
-        <section className="relative bg-white pt-8 pb-12 overflow-hidden">
+        <section className="relative bg-white pt-7 pb-10 mt-5 overflow-hidden border-y border-slate-100">
           <div className="absolute top-0 right-0 w-1/4 h-48 bg-brand-navy rounded-bl-[80px] hidden lg:flex items-center justify-center -mr-16">
             <div className="text-white text-right pr-20 max-w-xs">
               <h3 className="text-lg font-bold leading-tight">
@@ -358,9 +545,6 @@ const Home: React.FC = () => {
             </div>
           </div>
         </section>
-
-        {/* Auto-Rotating VIP Spotlight Banner */}
-        <VipBannerCarousel businesses={vipBannerBusinesses} />
 
         {/* Today's Local Offers (real approved non-expired offers only) */}
         <section className="max-w-7xl mx-auto mt-8 px-4 sm:px-6 lg:px-8">
@@ -571,46 +755,6 @@ const Home: React.FC = () => {
           </div>
         </section>
 
-        {/* Categories Section */}
-        <section className="max-w-7xl mx-auto mt-6 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-lg font-black flex items-center gap-2">
-              <div className="w-7 h-7 pamphlet-green rounded flex items-center justify-center text-white text-[10px]">
-                QR
-              </div>
-              {t.topCategories}
-            </h3>
-          </div>
-
-          <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7 xl:grid-cols-8 gap-3">
-            {categories.map((cat, idx) => (
-              <motion.div
-                key={cat.id}
-                whileHover={{ y: -4, scale: 1.02 }}
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: idx * 0.03 }}
-              >
-                <Link
-                  to={cat.id === 'more' ? '/directory' : `/category/${cat.id}`}
-                  className="flex flex-col items-center bg-white p-3 rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg transition-all group h-full justify-center"
-                >
-                  <div
-                    className={`w-10 h-10 ${cat.color} rounded-xl flex items-center justify-center text-white shadow-md group-hover:rotate-6 transition-transform mb-2`}
-                  >
-                    {React.cloneElement(cat.icon as React.ReactElement, {
-                      className: 'h-5 w-5',
-                    })}
-                  </div>
-                  <span className="text-[10px] font-black text-brand-navy text-center uppercase tracking-wider leading-tight">
-                    {cat.label}
-                  </span>
-                </Link>
-              </motion.div>
-            ))}
-          </div>
-        </section>
-
         {/* Master QR Business Profiles Directory (Live on Master QR Page) */}
         <section
           id="master-qr-profiles"
@@ -680,7 +824,7 @@ const Home: React.FC = () => {
             </div>
 
             {allMasterBusinesses.length > 0 ? (
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
                 {allMasterBusinesses.map((bus) => (
                   <div
                     key={bus.id}
@@ -688,10 +832,10 @@ const Home: React.FC = () => {
                     className="group cursor-pointer"
                   >
                     <motion.div
-                      whileHover={{ y: -6 }}
-                      className="bg-white rounded-[2rem] overflow-hidden shadow-sm border border-slate-100 hover:shadow-xl transition-all h-full flex flex-col"
+                      whileHover={{ y: -4 }}
+                      className="bg-white rounded-2xl sm:rounded-[2rem] overflow-hidden shadow-sm border border-slate-200/80 hover:border-emerald-300 hover:shadow-xl transition-all h-full flex flex-col"
                     >
-                      <div className="relative h-48 overflow-hidden">
+                      <div className="relative h-32 sm:h-48 overflow-hidden">
                         <img
                           src={bus.image}
                           alt={bus.name}
@@ -700,26 +844,26 @@ const Home: React.FC = () => {
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
 
-                        <div className="absolute top-4 left-4 flex flex-col gap-2">
+                        <div className="absolute top-2 left-2 sm:top-4 sm:left-4 flex flex-col gap-1 sm:gap-2">
                           {bus.isDemo ? (
-                            <div className="bg-amber-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-wider">
-                              {language === 'hi' ? 'DEMO – सैंपल प्रोफाइल' : 'DEMO – SAMPLE PROFILE'}
+                            <div className="bg-amber-500 text-white text-[8px] sm:text-[9px] font-black px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-wider">
+                              {language === 'hi' ? 'DEMO' : 'DEMO'}
                             </div>
                           ) : (
                             bus.isVerified && (
-                              <div className="bg-brand-green text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-widest">
-                                <ShieldCheck className="h-3 w-3" /> {t.verified}
+                              <div className="bg-brand-green text-white text-[8px] sm:text-[10px] font-black px-2 py-0.5 sm:px-3 sm:py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-wider">
+                                <ShieldCheck className="h-2.5 w-2.5 sm:h-3 sm:w-3" /> {t.verified}
                               </div>
                             )
                           )}
                           {bus.plan === 'vip' && (
-                            <div className="vip-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
+                            <div className="vip-plan text-white text-[8px] sm:text-[10px] font-black px-2 py-0.5 sm:px-3 sm:py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-wider italic">
                               VIP
                             </div>
                           )}
                           {bus.plan === 'premium' && (
-                            <div className="premium-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
-                              PREMIUM
+                            <div className="premium-plan text-white text-[8px] sm:text-[10px] font-black px-2 py-0.5 sm:px-3 sm:py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-wider italic">
+                              PRO
                             </div>
                           )}
                         </div>
@@ -730,66 +874,68 @@ const Home: React.FC = () => {
                             e.stopPropagation();
                             setPreviewQrBusiness(bus);
                           }}
-                          className="absolute top-4 right-4 bg-white/95 hover:bg-white text-brand-navy p-2.5 rounded-xl shadow-lg flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest transition-transform hover:scale-105"
+                          className="absolute top-2 right-2 sm:top-4 sm:right-4 bg-white/95 hover:bg-white text-brand-navy p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl shadow-lg flex items-center gap-1 text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-transform hover:scale-105"
                           title="View Permanent QR Code"
                         >
-                          <QrCode className="h-4 w-4 text-brand-green" />
-                          <span>QR</span>
+                          <QrCode className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-brand-green" />
+                          <span className="hidden sm:inline">QR</span>
                         </button>
 
-                        <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-2">
-                          <span className="bg-white/90 backdrop-blur-md text-brand-navy text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest">
+                        <div className="absolute bottom-2 left-2 right-2 sm:bottom-4 sm:left-4 sm:right-4 flex items-center justify-between gap-1">
+                          <span className="bg-white/90 backdrop-blur-md text-brand-navy text-[8px] sm:text-[10px] font-black px-2 py-0.5 sm:px-3 sm:py-1 rounded-full uppercase tracking-wider truncate">
                             {t.categories[bus.category as keyof typeof t.categories] ||
                               bus.category}
                           </span>
                           {(Boolean((bus.offerTitle || '').trim()) ||
                             Boolean((bus.offerBadge || '').trim())) && (
-                            <span className="bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest shadow-lg shadow-amber-500/40 animate-pulse">
-                              OFFER{bus.offerBadge ? ` • ${bus.offerBadge}` : ''}
+                            <span className="bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white text-[8px] sm:text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-lg whitespace-nowrap">
+                              OFFER
                             </span>
                           )}
                         </div>
                       </div>
 
-                      <div className="p-6 flex-1 flex flex-col">
-                        <div className="flex justify-between items-start mb-2 gap-2">
-                          <h4 className="font-black text-xl text-brand-navy uppercase tracking-tighter leading-tight">
+                      <div className="p-3 sm:p-6 flex-1 flex flex-col">
+                        <div className="flex justify-between items-start mb-1 sm:mb-2 gap-1.5">
+                          <h4 className="font-black text-xs sm:text-xl text-brand-navy uppercase tracking-tight leading-snug line-clamp-2">
                             {bus.name}
                           </h4>
-                          <div className="flex items-center gap-1 bg-brand-gold/10 text-brand-gold px-2 py-1 rounded-lg text-xs font-black flex-shrink-0">
+                          <div className="hidden sm:flex items-center gap-1 bg-brand-gold/10 text-brand-gold px-2 py-1 rounded-lg text-xs font-black flex-shrink-0">
                             <Star className="h-3 w-3 fill-brand-gold" />{' '}
                             {bus.rating}
                           </div>
                         </div>
                         {bus.address && (
-                          <p className="text-[11px] font-bold text-slate-400 flex items-center gap-1 mb-2">
-                            <MapPin className="h-3 w-3 text-brand-green" />{' '}
-                            {bus.address}
+                          <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 flex items-center gap-1 mb-1.5 sm:mb-2 truncate">
+                            <MapPin className="h-3 w-3 text-brand-green flex-shrink-0" />{' '}
+                            <span className="truncate">{bus.address}</span>
                           </p>
                         )}
-                        <p className="text-sm text-slate-500 font-medium line-clamp-2 mb-3">
+                        <p className="hidden sm:block text-sm text-slate-500 font-medium line-clamp-2 mb-3">
                           {language === 'hi'
                             ? bus.descriptionHi || bus.description
                             : bus.description}
                         </p>
                         {bus.isDemo && (
-                          <p className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mb-4">
+                          <p className="hidden sm:block text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mb-4">
                             {language === 'hi'
                               ? 'यह एक सैंपल प्रोफाइल है, असली रजिस्टर्ड बिजनेस नहीं।'
                               : 'This is a sample profile, not a real registered business.'}
                           </p>
                         )}
 
-                        <div className="mt-auto flex items-center gap-3 pt-4 border-t border-slate-50">
+                        <div className="mt-auto flex items-center gap-1.5 sm:gap-3 pt-2.5 sm:pt-4 border-t border-slate-100">
                           <a
                             href={`tel:${bus.phone}`}
                             onClick={(e) => {
                               e.stopPropagation();
                               trackBusinessEvent(bus.id, 'calls');
                             }}
-                            className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-navy text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-navy/90 active:scale-95"
+                            aria-label={t.call}
+                            className="flex-1 flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-3 bg-brand-navy text-white rounded-xl sm:rounded-2xl text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all hover:bg-brand-navy/90 active:scale-95"
                           >
-                            <Phone className="h-3.5 w-3.5" /> {t.call}
+                            <Phone className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">{t.call}</span>
                           </a>
                           {getPlanCapabilities(bus.plan).whatsapp ? (
                             <a
@@ -800,9 +946,11 @@ const Home: React.FC = () => {
                                 e.stopPropagation();
                                 trackBusinessEvent(bus.id, 'whatsapp');
                               }}
-                              className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 active:scale-95 shadow-lg shadow-emerald-900/10"
+                              aria-label={t.whatsapp}
+                              className="flex-1 flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-3 bg-brand-green text-white rounded-xl sm:rounded-2xl text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all hover:bg-brand-green/90 active:scale-95 shadow-sm"
                             >
-                              <Zap className="h-3.5 w-3.5" /> {t.whatsapp}
+                              <Zap className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">{t.whatsapp}</span>
                             </a>
                           ) : (
                             <button
@@ -811,20 +959,23 @@ const Home: React.FC = () => {
                                 e.stopPropagation();
                                 navigate(`/business/${bus.id}`);
                               }}
-                              className="flex-1 flex items-center justify-center gap-2 py-3 bg-slate-100 text-brand-navy rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-slate-200"
+                              className="flex-1 flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-3 bg-slate-100 text-brand-navy rounded-xl sm:rounded-2xl text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all hover:bg-slate-200"
                             >
-                              <QrCode className="h-3.5 w-3.5" /> {language === 'hi' ? 'कार्ड देखें' : 'View Card'}
+                              <QrCode className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">{language === 'hi' ? 'कार्ड देखें' : 'View Card'}</span>
                             </button>
                           )}
                         </div>
-                        <ShareCopyButtons
-                          compact
-                          className="mt-2.5"
-                          title={bus.name}
-                          text={`Check out ${bus.name} on Scan Bhilai!`}
-                          url={`${getPublicSiteOrigin()}/business/${bus.id}`}
-                          onShare={() => trackBusinessEvent(bus.id, 'shares')}
-                        />
+                        <div className="hidden sm:block">
+                          <ShareCopyButtons
+                            compact
+                            className="mt-2.5"
+                            title={bus.name}
+                            text={`Check out ${bus.name} on Scan Bhilai!`}
+                            url={`${getPublicSiteOrigin()}/business/${bus.id}`}
+                            onShare={() => trackBusinessEvent(bus.id, 'shares')}
+                          />
+                        </div>
                       </div>
                     </motion.div>
                   </div>

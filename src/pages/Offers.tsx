@@ -12,6 +12,8 @@ import {
   Phone,
   Sparkles,
   Plus,
+  Trophy,
+  ArrowRight,
 } from 'lucide-react';
 import Footer from '../components/Footer';
 import ReportModal from '../components/ReportModal';
@@ -335,6 +337,33 @@ const Offers: React.FC = () => {
                   : 'Paid membership cards and digital coupon redemption are not yet active pending payment gateway and legal review. All listed offers are free to browse.'}
               </p>
             </div>
+          </div>
+          {/* Weekly Quiz Quick Access Card */}
+          <div className="bg-gradient-to-r from-brand-navy via-emerald-900 to-emerald-700 rounded-2xl border border-amber-400/70 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-amber-400 text-brand-navy flex items-center justify-center flex-shrink-0 shadow">
+                <Trophy className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-black text-white leading-snug">
+                  {language === 'hi'
+                    ? 'भिलाई-दुर्ग वीकली क्विज़'
+                    : 'Bhilai-Durg Weekly Quiz'}
+                </h3>
+                <p className="text-xs text-emerald-200 font-semibold mt-0.5">
+                  {language === 'hi'
+                    ? 'सप्ताह के लोकल क्विज़ में भाग लें और विजेता लिस्ट व अपडेट देखें।'
+                    : 'Join the weekly local quiz and check live rules, timer & winners.'}
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/#weekly-quiz"
+              className="inline-flex items-center justify-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-brand-navy px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider whitespace-nowrap flex-shrink-0 shadow transition-colors"
+            >
+              {language === 'hi' ? 'क्विज़ देखें' : 'Open Quiz'}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
         </div>
       </main>
