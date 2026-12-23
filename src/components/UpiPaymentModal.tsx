@@ -161,7 +161,7 @@ const UpiPaymentModal: React.FC<UpiPaymentModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-[2rem] max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 relative my-6 max-h-[92vh] overflow-y-auto"
+        className="bg-white rounded-[2rem] max-w-md w-full p-5 sm:p-7 shadow-2xl border border-slate-100 relative my-6 max-h-[92vh] overflow-y-auto overflow-x-hidden break-words"
         onClick={(e) => e.stopPropagation()}
       >
         <button

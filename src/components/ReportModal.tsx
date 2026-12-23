@@ -59,7 +59,7 @@ const ReportModal: React.FC<ReportModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-brand-navy/60 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-100 p-6 relative">
+      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-100 p-5 sm:p-6 relative overflow-hidden break-words">
         <button
           onClick={() => {
             setDone(false);

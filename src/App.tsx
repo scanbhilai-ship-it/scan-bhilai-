@@ -66,7 +66,7 @@ export default function App() {
       <LanguageProvider>
         <BusinessProvider>
           <Router>
-            <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex flex-col overflow-x-hidden pb-20 lg:pb-0">
+            <div className="min-h-screen w-full max-w-full bg-slate-50 font-sans text-slate-900 flex flex-col overflow-x-hidden pb-24 lg:pb-0">
               <Header />
               <QrBackGuard />
               <ScrollToTop />

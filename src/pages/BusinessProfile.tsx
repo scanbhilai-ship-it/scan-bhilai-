@@ -688,9 +688,9 @@ const BusinessProfile: React.FC = () => {
       initial={{ opacity: 0, x: 20 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -20 }}
-      className="flex flex-col min-h-screen"
+      className="flex flex-col min-h-screen w-full max-w-full overflow-x-hidden pb-24 lg:pb-0"
     >
-      <main className="flex-1 bg-[#f8fafc]">
+      <main className="flex-1 bg-[#f8fafc] w-full max-w-full overflow-x-hidden">
         {/* Gallery/Hero */}
         <div className="relative h-64 md:h-[400px] w-full">
           <img
@@ -739,66 +739,66 @@ const BusinessProfile: React.FC = () => {
             </div>
           </div>
 
-          <div className="absolute bottom-8 left-6 right-6 text-white max-w-7xl mx-auto px-2 lg:px-8">
-            <div className="flex flex-wrap items-center gap-2.5 mb-3">
-              <span className="pamphlet-green text-white text-[11px] font-black px-4 py-1 rounded-full uppercase tracking-widest shadow-lg">
+          <div className="absolute bottom-6 left-4 right-4 sm:bottom-8 sm:left-6 sm:right-6 text-white max-w-7xl mx-auto sm:px-2 lg:px-8 overflow-hidden">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 mb-3">
+              <span className="pamphlet-green text-white text-[11px] font-black px-3.5 sm:px-4 py-1 rounded-full uppercase tracking-widest shadow-lg">
                 {t.categories[business.category as keyof typeof t.categories] ||
                   business.category}
               </span>
               {business.isDemo ? (
-                <span className="bg-amber-500 text-white text-[11px] font-black px-4 py-1 rounded-full uppercase tracking-widest shadow-lg">
+                <span className="bg-amber-500 text-white text-[11px] font-black px-3.5 sm:px-4 py-1 rounded-full uppercase tracking-widest shadow-lg">
                   {language === 'hi' ? 'DEMO – सैंपल प्रोफाइल' : 'DEMO – SAMPLE PROFILE'}
                 </span>
               ) : (
                 business.isVerified && (
-                  <span className="bg-white/15 backdrop-blur-md text-white text-[11px] font-black px-4 py-1 rounded-full flex items-center gap-1.5 border border-white/20 shadow-lg">
+                  <span className="bg-white/15 backdrop-blur-md text-white text-[11px] font-black px-3.5 sm:px-4 py-1 rounded-full flex items-center gap-1.5 border border-white/20 shadow-lg">
                     <ShieldCheck className="h-3.5 w-3.5 text-brand-green" />{' '}
                     {t.verified}
                   </span>
                 )
               )}
               {!business.isActive && (
-                <span className="bg-amber-500 text-white text-[11px] font-black px-4 py-1 rounded-full uppercase tracking-widest shadow-lg">
+                <span className="bg-amber-500 text-white text-[11px] font-black px-3.5 sm:px-4 py-1 rounded-full uppercase tracking-widest shadow-lg">
                   {language === 'hi' ? 'पेंडिंग / छुपा हुआ' : 'Pending / Hidden'}
                 </span>
               )}
               {business.plan === 'free' && (
-                <span className="bg-sky-600 text-white text-[11px] font-black px-4 py-1 rounded-full flex items-center gap-1.5 shadow-xl ring-2 ring-white/30 uppercase tracking-widest italic">
+                <span className="bg-sky-600 text-white text-[11px] font-black px-3.5 sm:px-4 py-1 rounded-full flex items-center gap-1.5 shadow-xl ring-2 ring-white/30 uppercase tracking-widest italic">
                   {language === 'hi' ? 'फ्री ट्रायल' : 'Free Trial'}
                 </span>
               )}
               {business.plan === 'vip' && (
-                <span className="vip-plan text-white text-[11px] font-black px-4 py-1 rounded-full flex items-center gap-1.5 shadow-xl ring-2 ring-white/30 uppercase tracking-widest italic">
+                <span className="vip-plan text-white text-[11px] font-black px-3.5 sm:px-4 py-1 rounded-full flex items-center gap-1.5 shadow-xl ring-2 ring-white/30 uppercase tracking-widest italic">
                   VIP Member
                 </span>
               )}
               {business.plan === 'premium' && (
-                <span className="premium-plan text-white text-[11px] font-black px-4 py-1 rounded-full flex items-center gap-1.5 shadow-xl ring-2 ring-white/30 uppercase tracking-widest italic">
+                <span className="premium-plan text-white text-[11px] font-black px-3.5 sm:px-4 py-1 rounded-full flex items-center gap-1.5 shadow-xl ring-2 ring-white/30 uppercase tracking-widest italic">
                   Premium Member
                 </span>
               )}
             </div>
-            <h1 className="text-3xl sm:text-5xl md:text-6xl font-black tracking-tighter uppercase leading-none">
+            <h1 className="text-2xl sm:text-5xl md:text-6xl font-black tracking-tighter uppercase leading-tight break-words whitespace-normal">
               {business.name}
             </h1>
-            <div className="flex flex-wrap items-center gap-4 mt-3 text-sm">
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-3 text-sm">
               <div className="flex items-center gap-1.5 text-brand-gold">
-                <Star className="h-5 w-5 fill-brand-gold" />
+                <Star className="h-5 w-5 fill-brand-gold flex-shrink-0" />
                 <span className="font-black text-base">{business.rating}</span>
                 <span className="text-white/70 text-xs font-bold italic">
                   ({business.reviews} {t.reviewsLabel})
                 </span>
               </div>
               {business.address && (
-                <div className="flex items-center gap-1.5 text-white/85 font-bold text-xs">
-                  <MapPin className="h-4 w-4 text-brand-green" />
-                  <span>{business.address}</span>
+                <div className="flex items-start gap-1.5 text-white/85 font-bold text-xs min-w-0 max-w-full">
+                  <MapPin className="h-4 w-4 text-brand-green flex-shrink-0 mt-0.5" />
+                  <span className="break-words whitespace-normal min-w-0">{business.address}</span>
                 </div>
               )}
               {business.timings && (
-                <div className="flex items-center gap-1.5 text-white/85 font-bold text-xs">
-                  <Clock className="h-4 w-4 text-brand-gold" />
-                  <span>{business.timings}</span>
+                <div className="flex items-center gap-1.5 text-white/85 font-bold text-xs min-w-0 max-w-full">
+                  <Clock className="h-4 w-4 text-brand-gold flex-shrink-0" />
+                  <span className="break-words whitespace-normal min-w-0">{business.timings}</span>
                 </div>
               )}
             </div>
@@ -875,42 +875,42 @@ const BusinessProfile: React.FC = () => {
           </div>
         )}
 
-        <div className="max-w-7xl mx-auto px-4 lg:px-8 py-10 grid gap-10 lg:grid-cols-3">
+        <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 lg:px-8 py-6 sm:py-10 grid gap-6 sm:gap-10 lg:grid-cols-3 overflow-hidden">
           {/* Main Content */}
-          <div className="lg:col-span-2 space-y-8">
-            <section className="bg-white rounded-[2.5rem] p-8 md:p-10 shadow-xl border border-slate-100 relative overflow-hidden">
+          <div className="lg:col-span-2 space-y-6 sm:space-y-8 min-w-0 w-full max-w-full">
+            <section className="bg-white w-full max-w-full rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 md:p-10 shadow-xl border border-slate-100 relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-50 rounded-bl-[100px] -mr-16 -mt-16 -z-0" />
-              <div className="relative z-10">
-                <h3 className="text-xl font-black text-brand-navy flex items-center gap-3 mb-5 uppercase tracking-tighter italic">
-                  <Info className="h-6 w-6 text-brand-green" /> {t.description}
+              <div className="relative z-10 w-full max-w-full min-w-0">
+                <h3 className="text-lg sm:text-xl font-black text-brand-navy flex items-center gap-2.5 sm:gap-3 mb-4 sm:mb-5 uppercase tracking-tighter italic break-words whitespace-normal">
+                  <Info className="h-5 w-5 sm:h-6 sm:w-6 text-brand-green flex-shrink-0" /> {t.description}
                 </h3>
-                <p className="text-slate-600 text-base md:text-lg leading-relaxed font-medium">
+                <p className="text-slate-600 text-sm sm:text-base md:text-lg leading-relaxed font-medium break-words whitespace-normal max-w-full">
                   {language === 'hi'
                     ? business.descriptionHi || business.description
                     : business.description}
                 </p>
-                <div className="mt-6 pt-6 border-t border-slate-100 grid sm:grid-cols-2 gap-4 text-xs font-bold text-slate-600">
-                  <div className="flex items-center gap-3 bg-slate-50 p-3.5 rounded-2xl">
-                    <MapPin className="h-4 w-4 text-brand-green flex-shrink-0" />
-                    <span>{business.address || 'Bhilai - Durg, CG'}</span>
+                <div className="mt-6 pt-6 border-t border-slate-100 grid sm:grid-cols-2 gap-3 sm:gap-4 text-xs font-bold text-slate-600 w-full max-w-full">
+                  <div className="flex items-start gap-2.5 sm:gap-3 bg-slate-50 p-3.5 rounded-2xl min-w-0 w-full max-w-full overflow-hidden">
+                    <MapPin className="h-4 w-4 text-brand-green flex-shrink-0 mt-0.5" />
+                    <span className="break-words whitespace-normal min-w-0 flex-1">{business.address || 'Bhilai - Durg, CG'}</span>
                   </div>
-                  <div className="flex items-center gap-3 bg-slate-50 p-3.5 rounded-2xl">
-                    <Clock className="h-4 w-4 text-brand-navy flex-shrink-0" />
-                    <span>{business.timings || '10:00 AM - 9:00 PM'}</span>
+                  <div className="flex items-start gap-2.5 sm:gap-3 bg-slate-50 p-3.5 rounded-2xl min-w-0 w-full max-w-full overflow-hidden">
+                    <Clock className="h-4 w-4 text-brand-navy flex-shrink-0 mt-0.5" />
+                    <span className="break-words whitespace-normal min-w-0 flex-1">{business.timings || '10:00 AM - 9:00 PM'}</span>
                   </div>
                 </div>
 
                 {Array.isArray(business.services) && business.services.length > 0 && (
-                  <div className="mt-6 pt-5 border-t border-slate-100">
+                  <div className="mt-6 pt-5 border-t border-slate-100 w-full max-w-full overflow-hidden">
                     <h4 className="text-xs font-black uppercase tracking-wider text-brand-navy flex items-center gap-1.5 mb-3">
-                      <Wrench className="h-3.5 w-3.5 text-brand-green" />
+                      <Wrench className="h-3.5 w-3.5 text-brand-green flex-shrink-0" />
                       {language === 'hi' ? 'उपलब्ध सेवाएं / प्रोडक्ट्स' : 'Services Offered'}
                     </h4>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2 w-full max-w-full">
                       {business.services.map((srv, idx) => (
                         <span
                           key={idx}
-                          className="px-3 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-100 text-xs font-bold"
+                          className="px-3 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-100 text-xs font-bold break-words whitespace-normal max-w-full"
                         >
                           {srv}
                         </span>
@@ -967,7 +967,7 @@ const BusinessProfile: React.FC = () => {
 
             {showEnquiry && (
               <div className="fixed inset-0 z-[2000] bg-brand-navy/60 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+                <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl relative overflow-hidden break-words">
                   <button
                     onClick={() => setShowEnquiry(false)}
                     className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
@@ -1034,25 +1034,25 @@ const BusinessProfile: React.FC = () => {
 
             {(Boolean((business.offerTitle || '').trim()) ||
               Boolean((business.offerBadge || '').trim())) && (
-              <section className="bg-brand-green rounded-[2.5rem] p-8 md:p-10 text-white shadow-2xl shadow-emerald-200 relative overflow-hidden">
+              <section className="w-full max-w-full bg-brand-green rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 md:p-10 text-white shadow-2xl shadow-emerald-200 relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-32 -mt-32" />
-                <div className="relative z-10">
-                  <h3 className="text-xl font-black flex items-center gap-3 mb-5 uppercase tracking-tighter italic">
-                    <Zap className="h-6 w-6 text-brand-gold" />{' '}
+                <div className="relative z-10 w-full max-w-full min-w-0">
+                  <h3 className="text-lg sm:text-xl font-black flex items-center gap-2.5 sm:gap-3 mb-4 sm:mb-5 uppercase tracking-tighter italic break-words whitespace-normal">
+                    <Zap className="h-5 w-5 sm:h-6 sm:w-6 text-brand-gold flex-shrink-0" />{' '}
                     {t.specialOffers}
                   </h3>
-                  <div className="space-y-4">
-                    <div className="bg-white p-6 rounded-3xl shadow-lg flex items-center justify-between gap-4 group">
-                      <div>
-                        <h4 className="font-black text-brand-navy text-lg md:text-xl uppercase tracking-tighter leading-none mb-2">
+                  <div className="space-y-4 w-full max-w-full">
+                    <div className="w-full max-w-full overflow-hidden bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 group">
+                      <div className="min-w-0 flex-1">
+                        <h4 className="font-black text-brand-navy text-base sm:text-lg md:text-xl uppercase tracking-tighter leading-snug mb-1.5 sm:mb-2 break-words whitespace-normal">
                           {business.offerTitle || business.offerBadge}
                         </h4>
-                        <p className="text-xs md:text-sm text-slate-400 font-bold">
+                        <p className="text-xs md:text-sm text-slate-400 font-bold break-words whitespace-normal">
                           {t.showProfileOffer}
                         </p>
                       </div>
                       {business.offerBadge && (
-                        <div className="starter-plan text-white px-5 py-3 rounded-2xl text-lg md:text-xl font-black shadow-lg whitespace-nowrap">
+                        <div className="starter-plan text-white px-4 py-2.5 sm:px-5 sm:py-3 rounded-2xl text-base sm:text-lg md:text-xl font-black shadow-lg break-words whitespace-normal w-fit max-w-full flex-shrink-0">
                           {business.offerBadge}
                         </div>
                       )}
@@ -1380,8 +1380,8 @@ const BusinessProfile: React.FC = () => {
           </div>
 
           {/* Sidebar / Permanent Dynamic QR */}
-          <div className="space-y-8">
-            <div className="bg-white rounded-[3rem] p-8 md:p-10 shadow-2xl border border-slate-100 text-center relative overflow-hidden group">
+          <div className="space-y-6 sm:space-y-8 min-w-0 w-full max-w-full">
+            <div className="w-full max-w-full bg-white rounded-3xl sm:rounded-[3rem] p-5 sm:p-8 md:p-10 shadow-2xl border border-slate-100 text-center relative overflow-hidden group">
               <div className="absolute top-0 right-0 w-24 h-24 bg-brand-navy rounded-bl-full -mr-12 -mt-12 group-hover:w-32 group-hover:h-32 transition-all" />
 
               <div className="inline-flex items-center gap-1.5 bg-emerald-50 text-brand-green px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-4 border border-emerald-100">
@@ -1391,13 +1391,14 @@ const BusinessProfile: React.FC = () => {
 
               <div
                 ref={qrWrapperRef}
-                className="qr-container relative inline-block p-6 bg-slate-50 rounded-[2.5rem] mb-5 shadow-inner ring-4 ring-slate-100"
+                className="qr-container relative inline-block max-w-full overflow-hidden p-4 sm:p-6 bg-slate-50 rounded-3xl sm:rounded-[2.5rem] mb-5 shadow-inner ring-4 ring-slate-100"
               >
                 <QRCodeSVG
                   value={permanentUrl}
-                  size={200}
+                  size={180}
                   level="H"
                   includeMargin={false}
+                  className="max-w-full h-auto"
                 />
               </div>
 
@@ -1451,7 +1452,7 @@ const BusinessProfile: React.FC = () => {
               </div>
             </div>
 
-            <div className="bg-brand-navy rounded-[2.5rem] p-8 text-white relative overflow-hidden">
+            <div className="w-full max-w-full bg-brand-navy rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 text-white relative overflow-hidden break-words whitespace-normal">
               <div className="absolute bottom-0 right-0 w-32 h-32 bg-brand-green/20 rounded-full blur-3xl -mr-16 -mb-16" />
               <div className="bg-white/10 backdrop-blur-md inline-block px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.2em] mb-4 border border-white/10">
                 {language === 'hi' ? 'मास्टर QR से जुड़ा है' : 'Linked to Master QR'}
@@ -1566,8 +1567,8 @@ const BusinessProfile: React.FC = () => {
 
       {/* Live Profile Edit Modal */}
       {isEditing && (
-        <div className="fixed inset-0 z-[2000] bg-brand-navy/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 md:p-8 shadow-2xl my-8 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[2000] bg-brand-navy/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto overflow-x-hidden">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 md:p-8 shadow-2xl my-8 max-h-[90vh] overflow-y-auto overflow-x-hidden break-words">
             <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
               <div>
                 <h3 className="text-xl font-black text-brand-navy uppercase italic">

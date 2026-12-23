@@ -112,7 +112,7 @@ const QrShareModal: React.FC<QrShareModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-3xl max-w-sm w-full p-7 text-center shadow-2xl relative"
+        className="bg-white rounded-3xl max-w-sm w-full p-5 sm:p-7 text-center shadow-2xl relative overflow-hidden break-words"
         onClick={(e) => e.stopPropagation()}
       >
         <button

@@ -205,9 +205,9 @@ const Home: React.FC = () => {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="flex flex-col min-h-screen"
+      className="flex flex-col min-h-screen w-full max-w-full overflow-x-hidden"
     >
-      <main className="flex-1 pb-16">
+      <main className="flex-1 pb-24 lg:pb-16 w-full max-w-full overflow-x-hidden">
         {(masterSettings.announcement || masterSettings.announcementHi) && (
           <div className="bg-brand-navy text-white px-4 py-2.5 text-center text-xs font-bold flex items-center justify-center gap-2 border-b border-emerald-500/30">
             <Megaphone className="h-3.5 w-3.5 text-brand-gold flex-shrink-0" />
@@ -237,7 +237,7 @@ const Home: React.FC = () => {
             </Link>
           </div>
 
-          <div className="overflow-x-auto pb-2 -mx-3 px-3 sm:mx-0 sm:px-0">
+          <div className="w-full max-w-full overflow-x-auto pb-2 px-0.5 scrollbar-hide">
             <div className="grid grid-rows-2 grid-flow-col auto-cols-[80px] sm:auto-cols-[96px] gap-2 sm:gap-2.5 w-max">
               {[
                 {
@@ -479,9 +479,9 @@ const Home: React.FC = () => {
                 initial={{ y: 20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ delay: 0.3 }}
-                className="mt-6 max-w-xl relative"
+                className="mt-6 w-full max-w-xl relative overflow-hidden"
               >
-                <div className="flex items-center bg-white rounded-2xl p-1.5 shadow-xl shadow-slate-200/70 border border-slate-200">
+                <div className="flex items-center w-full max-w-full overflow-hidden bg-white rounded-2xl p-1.5 shadow-xl shadow-slate-200/70 border border-slate-200">
                   <div className="pl-3 text-slate-400">
                     <Search className="h-5 w-5" />
                   </div>
@@ -833,7 +833,7 @@ const Home: React.FC = () => {
                   >
                     <motion.div
                       whileHover={{ y: -4 }}
-                      className="bg-white rounded-2xl sm:rounded-[2rem] overflow-hidden shadow-sm border border-slate-200/80 hover:border-emerald-300 hover:shadow-xl transition-all h-full flex flex-col"
+                      className="w-full max-w-full min-w-0 bg-white rounded-2xl sm:rounded-[2rem] overflow-hidden shadow-sm border border-slate-200/80 hover:border-emerald-300 hover:shadow-xl transition-all h-full flex flex-col"
                     >
                       <div className="relative h-32 sm:h-48 overflow-hidden">
                         <img
@@ -897,7 +897,7 @@ const Home: React.FC = () => {
 
                       <div className="p-3 sm:p-6 flex-1 flex flex-col">
                         <div className="flex justify-between items-start mb-1 sm:mb-2 gap-1.5">
-                          <h4 className="font-black text-xs sm:text-xl text-brand-navy uppercase tracking-tight leading-snug line-clamp-2">
+                          <h4 className="font-black text-xs sm:text-xl text-brand-navy uppercase tracking-tight leading-snug line-clamp-2 break-words whitespace-normal min-w-0">
                             {bus.name}
                           </h4>
                           <div className="hidden sm:flex items-center gap-1 bg-brand-gold/10 text-brand-gold px-2 py-1 rounded-lg text-xs font-black flex-shrink-0">

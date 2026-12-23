@@ -140,14 +140,14 @@ const Header: React.FC = () => {
 
   return (
     <>
-      <header className="sticky top-0 z-[1000] bg-white/95 backdrop-blur-md shadow-sm border-b border-slate-200/80">
+      <header className="sticky top-0 z-[1000] w-full max-w-full overflow-x-clip bg-white/95 backdrop-blur-md shadow-sm border-b border-slate-200/80">
         {/* Subtle brand accent top hairline */}
         <div className="h-[2px] w-full bg-gradient-to-r from-brand-navy via-brand-green to-brand-gold" />
 
         {/* Row 1: Brand + Right Controls */}
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-3 sm:px-6 lg:px-8 gap-2">
+        <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between px-3 sm:px-6 lg:px-8 gap-2 min-w-0">
           {/* Left: Scan Bhilai Logo + Tagline */}
-          <Link to="/" className="flex items-center gap-2 sm:gap-2.5 group flex-shrink-0" onClick={closeMenu}>
+          <Link to="/" className="flex items-center gap-2 sm:gap-2.5 group min-w-0 flex-shrink" onClick={closeMenu}>
             <div className="relative">
               <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-brand-navy shadow-md shadow-slate-900/20 transition-all group-hover:scale-105 overflow-hidden border border-emerald-500/30">
                 <MapPin className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-brand-green fill-brand-green/15" />
@@ -161,7 +161,7 @@ const Header: React.FC = () => {
                 <div className="w-1 h-1 bg-brand-navy rounded-full" />
               </div>
             </div>
-            <div className="flex flex-col leading-none">
+            <div className="flex flex-col leading-none min-w-0">
               <div className="flex items-center gap-1">
                 <span className="text-base sm:text-lg font-black text-brand-navy tracking-tight">
                   Scan
@@ -170,7 +170,7 @@ const Header: React.FC = () => {
                   Bhilai
                 </span>
               </div>
-              <span className="text-[7px] sm:text-[8px] font-black text-slate-500 uppercase tracking-[0.14em] mt-0.5 whitespace-nowrap">
+              <span className="text-[7px] sm:text-[8px] font-black text-slate-500 uppercase tracking-[0.1em] sm:tracking-[0.14em] mt-0.5 truncate max-w-[140px] sm:max-w-none">
                 LOCAL TRUST • DIGITAL GROWTH
               </span>
             </div>
@@ -285,10 +285,10 @@ const Header: React.FC = () => {
         </div>
 
         {/* Row 2: Sleek Rounded Search Bar right below Header (+ mobile compact role buttons) */}
-        <div className="border-t border-slate-100 bg-white/95">
-          <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <form onSubmit={handleHeaderSearch} className="relative flex-1">
-              <div className="flex items-center bg-slate-50 rounded-full border border-slate-200/90 focus-within:bg-white focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-100 pl-3.5 pr-1 py-1 transition-all shadow-inner shadow-slate-100">
+        <div className="border-t border-slate-100 bg-white/95 w-full max-w-full overflow-hidden">
+          <div className="mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8 py-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
+            <form onSubmit={handleHeaderSearch} className="relative flex-1 w-full max-w-full min-w-0">
+              <div className="flex items-center w-full max-w-full overflow-hidden bg-slate-50 rounded-full border border-slate-200/90 focus-within:bg-white focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-100 pl-3.5 pr-1 py-1 transition-all shadow-inner shadow-slate-100">
                 <Search className="h-4 w-4 text-emerald-600 flex-shrink-0" />
                 <input
                   type="text"
