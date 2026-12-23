@@ -105,7 +105,7 @@ export function sanitizeImageValue(val: unknown, fallback = ''): string {
   const candidate = val.trim();
   if (!candidate) return fallback;
   if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(candidate)) {
-    return candidate.length <= 200000 ? candidate : fallback;
+    return candidate.length <= 500000 ? candidate : fallback;
   }
   if (/^\/assets\/[^\s<>"]+$/.test(candidate) && candidate.length <= 1000) {
     return candidate;

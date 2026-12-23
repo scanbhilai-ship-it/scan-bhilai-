@@ -16,7 +16,7 @@ function createFirestoreInstance(): Firestore {
     return initializeFirestore(
       app,
       {
-        experimentalAutoDetectLongPolling: true,
+        experimentalForceLongPolling: true,
         ignoreUndefinedProperties: true,
       },
       firebaseConfig.firestoreDatabaseId
@@ -115,22 +115,28 @@ async function testConnection() {
     } catch (error) {
       const code = (error as { code?: string })?.code;
       const msg = error instanceof Error ? error.message : String(error);
-      const isTransientOffline =
-        code === 'unavailable' ||
-        msg.toLowerCase().includes('the client is offline');
+      const isClientOffline = msg.toLowerCase().includes('the client is offline');
+      const isUnavailable = code === 'unavailable';
 
-      if (!isTransientOffline) {
+      if (!isClientOffline && !isUnavailable) {
         // e.g. permission-denied confirms Cloud Firestore backend is reachable.
         return;
       }
 
       if (attempt < delays.length) {
         await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
-      } else if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      } else if (
+        isClientOffline &&
+        (typeof navigator === 'undefined' || navigator.onLine !== false)
+      ) {
         console.error('Please check your Firebase configuration.');
+      } else if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+        console.warn(
+          'Cloud Firestore backend is temporarily unreachable; continuing with cached/offline state.'
+        );
       }
     }
   }
 }
 
-testConnection();
+void testConnection();

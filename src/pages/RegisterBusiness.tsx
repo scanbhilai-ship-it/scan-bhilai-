@@ -42,8 +42,9 @@ import {
   isRealUtrRef,
 } from '../utils/utrProtection';
 import {
-  compressCoverImageToDataUrl,
   compressSquareImageToDataUrl,
+  generateAdBannerDataUrl,
+  processCoverImageWithFallback,
 } from '../utils/coverImageUpload';
 import {
   buildGoogleMapsLink,
@@ -177,6 +178,15 @@ const RegisterBusiness: React.FC = () => {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [uploadedInfo, setUploadedInfo] = useState<{ approxKb: number; width: number; height: number } | null>(null);
+  const [bannerFallback, setBannerFallback] = useState<{
+    reason: 'portrait' | 'too_small' | 'invalid' | 'manual';
+    originalDataUrl?: string;
+    originalWidth?: number;
+    originalHeight?: number;
+    originalApproxKb?: number;
+  } | null>(null);
+  const [bannerNotice, setBannerNotice] = useState('');
+  const errorBoxRef = useRef<HTMLDivElement | null>(null);
   const [locatingGps, setLocatingGps] = useState(false);
   const [locationStatus, setLocationStatus] = useState('');
   const [locationError, setLocationError] = useState('');
@@ -320,23 +330,68 @@ const RegisterBusiness: React.FC = () => {
     }
   };
 
+  const getBannerDetails = () => ({
+    name: form.name.trim() || (language === 'hi' ? 'आपका बिज़नेस' : 'Your Business'),
+    categoryLabel:
+      t.categories[form.category as keyof typeof t.categories] || form.category,
+    offerTitle: form.offerTitle.trim(),
+    offerBadge: form.offerBadge.trim(),
+    address: form.address.trim() || 'Bhilai - Durg, CG',
+    phone: form.phone.trim(),
+  });
+
   const handleCoverFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
 
     setUploadError('');
+    setBannerNotice('');
+    setBannerFallback(null);
     setUploadedInfo(null);
     setUploadingImage(true);
 
     try {
-      const result = await compressCoverImageToDataUrl(file, language);
+      const result = await processCoverImageWithFallback(
+        file,
+        getBannerDetails(),
+        language
+      );
       setForm((prev) => ({ ...prev, image: result.dataUrl }));
       setUploadedInfo({
         approxKb: result.approxKb,
         width: result.width,
         height: result.height,
       });
+
+      if (result.mode === 'auto_banner') {
+        setBannerFallback({
+          reason: result.reason || 'invalid',
+          originalDataUrl: result.originalDataUrl,
+          originalWidth: result.originalWidth,
+          originalHeight: result.originalHeight,
+          originalApproxKb: result.originalApproxKb,
+        });
+        if (result.reason === 'portrait') {
+          setBannerNotice(
+            language === 'hi'
+              ? 'यह फोटो खड़ी (Vertical/Portrait) है जिससे टेक्स्ट कट सकता है, इसलिए हमने अपने आप एक 16:9 प्रोफेशनल ऐड बैनर (800×450) बना दिया है।'
+              : 'Uploaded photo is Vertical/Portrait (which can crop text), so we automatically generated a crisp 16:9 Landscape Ad Banner (800×450px).'
+          );
+        } else if (result.reason === 'too_small') {
+          setBannerNotice(
+            language === 'hi'
+              ? 'फोटो बहुत छोटी थी, इसलिए हमने अपने आप 800×450px का प्रोफेशनल ऐड बैनर बना दिया है।'
+              : 'Uploaded photo was too small, so we automatically generated a sharp 800×450px Ad Banner.'
+          );
+        } else {
+          setBannerNotice(
+            language === 'hi'
+              ? 'चुनी गई फाइल सही इमेज नहीं थी, इसलिए हमने अपने आप एक 16:9 प्रोफेशनल ऐड बैनर बना दिया है।'
+              : 'Selected file could not be read cleanly, so we automatically generated a 16:9 Ad Banner.'
+          );
+        }
+      }
     } catch (err) {
       setUploadError(
         err instanceof Error
@@ -350,8 +405,49 @@ const RegisterBusiness: React.FC = () => {
     }
   };
 
+  const handleManualGenerateBanner = () => {
+    setUploadError('');
+    try {
+      const banner = generateAdBannerDataUrl(getBannerDetails());
+      setForm((prev) => ({ ...prev, image: banner.dataUrl }));
+      setUploadedInfo({
+        approxKb: banner.approxKb,
+        width: banner.width,
+        height: banner.height,
+      });
+      setBannerFallback({ reason: 'manual' });
+      setBannerNotice(
+        language === 'hi'
+          ? '16:9 ऐड बैनर तैयार है! नाम, ऑफर या नंबर बदलने पर फिर से क्लिक करके अपडेट कर सकते हैं।'
+          : '16:9 Ad Banner generated! Click again anytime after editing your name, offer, or phone.'
+      );
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : 'Could not generate ad banner.'
+      );
+    }
+  };
+
+  const handleUseOriginalAnyway = () => {
+    if (!bannerFallback?.originalDataUrl) return;
+    setForm((prev) => ({ ...prev, image: bannerFallback.originalDataUrl! }));
+    setUploadedInfo({
+      approxKb: bannerFallback.originalApproxKb || 0,
+      width: bannerFallback.originalWidth || 0,
+      height: bannerFallback.originalHeight || 0,
+    });
+    setBannerFallback(null);
+    setBannerNotice(
+      language === 'hi'
+        ? 'आपकी ओरिजिनल फोटो सेट कर दी गई है।'
+        : 'Your original uploaded photo has been applied.'
+    );
+  };
+
   const handleClearUploadedCover = () => {
     setUploadedInfo(null);
+    setBannerFallback(null);
+    setBannerNotice('');
     setUploadError('');
     setForm((prev) => ({ ...prev, image: defaultCoverImage }));
   };
@@ -517,9 +613,20 @@ const RegisterBusiness: React.FC = () => {
       }
       setCreatedBusiness(created);
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Could not save listing.'
-      );
+      let friendly =
+        err instanceof Error ? err.message : 'Could not save listing.';
+      if (friendly.startsWith('{') && friendly.includes('"error"')) {
+        try {
+          const parsed = JSON.parse(friendly) as { error?: string; path?: string };
+          friendly = parsed.error || friendly;
+        } catch {
+          // Keep original message
+        }
+      }
+      setErrorMsg(friendly);
+      window.setTimeout(() => {
+        errorBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
     } finally {
       setSubmitting(false);
     }
@@ -583,10 +690,12 @@ const RegisterBusiness: React.FC = () => {
 
             <h2 className="text-2xl font-black text-slate-900 mb-3">
               {createdBusiness.isActive
-                ? t.registration.successTitle
+                ? language === 'hi'
+                  ? 'बिज़नेस सफलतापूर्वक सबमिट हो गया!'
+                  : 'Business Successfully Submitted!'
                 : language === 'hi'
-                  ? 'बिजनेस सबमिट हो गया!'
-                  : 'Application Submitted!'}
+                  ? 'बिज़नेस सफलतापूर्वक सबमिट हो गया!'
+                  : 'Business Successfully Submitted!'}
             </h2>
             <p className="text-slate-500 mb-6 text-sm leading-relaxed">
               {createdBusiness.isActive
@@ -647,16 +756,16 @@ const RegisterBusiness: React.FC = () => {
               )}
               <div className="flex flex-col sm:flex-row gap-3">
                 <button
-                  onClick={() => navigate(`/business/${createdBusiness.id}`)}
+                  onClick={() => navigate('/merchant')}
                   className="flex-1 py-4 bg-brand-navy text-white rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg"
                 >
-                  {language === 'hi' ? 'स्टेटस / प्रोफाइल देखें' : 'View Profile Status'}
+                  {language === 'hi' ? 'मर्चेंट पैनल खोलें' : 'Go to Merchant Panel'}
                 </button>
                 <button
                   onClick={() => navigate('/')}
-                  className="flex-1 py-4 bg-emerald-500 text-white rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg shadow-emerald-100"
+                  className="flex-1 py-4 bg-emerald-600 text-white rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg shadow-emerald-100"
                 >
-                  {t.registration.backBtn}
+                  {language === 'hi' ? 'होमपेज पर जाएं' : 'Go to Homepage'}
                 </button>
               </div>
             </div>
@@ -796,7 +905,11 @@ const RegisterBusiness: React.FC = () => {
             )}
 
             {errorMsg && (
-              <div className="mx-6 mt-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-2xl text-xs font-bold">
+              <div
+                ref={errorBoxRef}
+                role="alert"
+                className="mx-4 sm:mx-6 mt-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-2xl text-xs font-bold break-words whitespace-normal"
+              >
                 {errorMsg}
               </div>
             )}
@@ -1243,8 +1356,23 @@ const RegisterBusiness: React.FC = () => {
                     </button>
                   </div>
 
+                  {/* Manual 1-Click Ad Banner Generator */}
+                  <button
+                    type="button"
+                    disabled={uploadingImage}
+                    onClick={handleManualGenerateBanner}
+                    className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 bg-gradient-to-r from-brand-navy via-emerald-900 to-emerald-700 text-white border border-amber-400/70 rounded-xl font-black text-[10px] sm:text-[11px] uppercase tracking-wider shadow-sm hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-60"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-amber-400 flex-shrink-0" />
+                    <span>
+                      {language === 'hi'
+                        ? '✨ Auto-Generate Ad Banner (16:9)'
+                        : '✨ Auto-Generate Ad Banner'}
+                    </span>
+                  </button>
+
                   {form.image && (
-                    <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 h-28">
+                    <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 aspect-video w-full">
                       <img
                         src={form.image}
                         alt={language === 'hi' ? 'कवर फोटो प्रीव्यू' : 'Cover preview'}
@@ -1255,20 +1383,24 @@ const RegisterBusiness: React.FC = () => {
                         <div className="absolute inset-0 bg-brand-navy/70 backdrop-blur-[2px] flex flex-col items-center justify-center gap-1.5 text-white">
                           <Loader2 className="h-5 w-5 animate-spin" />
                           <span className="text-[10px] font-black uppercase tracking-wider">
-                            {language === 'hi' ? 'फोटो छोटी हो रही है...' : 'Compressing photo...'}
+                            {language === 'hi' ? 'फोटो चेक व सेट हो रही है...' : 'Checking & optimizing photo...'}
                           </span>
                         </div>
                       )}
                       {isDataImage && !uploadingImage && (
                         <span className="absolute bottom-2 left-2 px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[9px] font-black uppercase tracking-wider flex items-center gap-1 shadow">
                           <CheckCircle2 className="h-3 w-3" />
-                          {uploadedInfo
+                          {bannerFallback
                             ? language === 'hi'
-                              ? `तैयार • ~${uploadedInfo.approxKb} KB`
-                              : `Ready • ~${uploadedInfo.approxKb} KB`
-                            : language === 'hi'
-                              ? 'फोटो तैयार'
-                              : 'Photo Ready'}
+                              ? `ऐड बैनर तैयार • 800×450 (~${uploadedInfo?.approxKb || 0} KB)`
+                              : `Ad Banner • 800×450 (~${uploadedInfo?.approxKb || 0} KB)`
+                            : uploadedInfo
+                              ? language === 'hi'
+                                ? `तैयार • ${uploadedInfo.width}×${uploadedInfo.height} (~${uploadedInfo.approxKb} KB)`
+                                : `Ready • ${uploadedInfo.width}×${uploadedInfo.height} (~${uploadedInfo.approxKb} KB)`
+                              : language === 'hi'
+                                ? 'फोटो तैयार'
+                                : 'Photo Ready'}
                         </span>
                       )}
                       {isDataImage && !uploadingImage && (
@@ -1284,8 +1416,25 @@ const RegisterBusiness: React.FC = () => {
                     </div>
                   )}
 
+                  {bannerNotice && (
+                    <div className="text-[11px] font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5 leading-snug space-y-2">
+                      <p className="break-words whitespace-normal">{bannerNotice}</p>
+                      {bannerFallback?.originalDataUrl && (
+                        <button
+                          type="button"
+                          onClick={handleUseOriginalAnyway}
+                          className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-brand-navy underline decoration-emerald-600 hover:text-emerald-700"
+                        >
+                          {language === 'hi'
+                            ? 'Use Original Image Anyway (अपनी ओरिजिनल फोटो रखें)'
+                            : 'Use Original Image Anyway'}
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   {uploadError && (
-                    <p className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-snug">
+                    <p className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-snug break-words whitespace-normal">
                       {uploadError}
                     </p>
                   )}
@@ -1928,6 +2077,7 @@ const RegisterBusiness: React.FC = () => {
                     : 'bg-brand-green shadow-emerald-900/20'
                 }`}
               >
+                {submitting && <Loader2 className="h-5 w-5 animate-spin flex-shrink-0" />}
                 {submitting
                   ? language === 'hi'
                     ? 'सेव हो रहा है...'
@@ -1949,7 +2099,7 @@ const RegisterBusiness: React.FC = () => {
                       : language === 'hi'
                         ? 'Google से लॉगिन करके सबमिट करें'
                         : 'Sign In & Continue'}{' '}
-                <ArrowRight className="h-5 w-5" />
+                {!submitting && <ArrowRight className="h-5 w-5 flex-shrink-0" />}
               </button>
             </form>
           </div>

@@ -91,7 +91,7 @@ service cloud.firestore {
       return val is string && (
         val == '' ||
         (val.size() <= 1000 && (val.matches('^https?://[^\\s<>"]+$') || val.matches('^/assets/[^\\s<>"]+$'))) ||
-        (val.size() <= 200000 && val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+        (val.size() <= 500000 && val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$'))
       );
     }
 
@@ -108,7 +108,7 @@ service cloud.firestore {
         'timings', 'description', 'descriptionHi', 'offerTitle', 'offerBadge',
         'image', 'rating', 'reviews', 'isVerified', 'isFeatured', 'isActive',
         'plan', 'billingCycle', 'planAmount', 'paymentStatus', 'paymentRef', 'validUntil',
-        'ownerId', 'gallery', 'services', 'videoUrl', 'instagramUrl', 'facebookUrl',
+        'ownerId', 'gallery', 'galleryImages', 'coverImage', 'services', 'videoUrl', 'instagramUrl', 'facebookUrl',
         'youtubeUrl', 'bannerUrl', 'isDemo', 'isSuspended', 'trustedOffers',
         'verifiedBadgeRequested', 'verificationDocNumber', 'verificationDocImage',
         'createdAt', 'updatedAt'
@@ -139,13 +139,15 @@ service cloud.firestore {
       isSafeText(data.paymentRef, 120) &&
       isSafeText(data.validUntil, 40) &&
       data.ownerId is string && isValidId(data.ownerId) &&
-      (!('gallery' in data) || (data.gallery is list && data.gallery.size() <= 14 && (data.gallery.size() == 0 || isSafeOptionalHttpUrl(data.gallery[0], 1000)))) &&
+      (!('coverImage' in data) || isValidImageValue(data.coverImage)) &&
+      (!('gallery' in data) || (data.gallery is list && data.gallery.size() <= 14 && (data.gallery.size() == 0 || isValidImageValue(data.gallery[0])))) &&
+      (!('galleryImages' in data) || (data.galleryImages is list && data.galleryImages.size() <= 14 && (data.galleryImages.size() == 0 || isValidImageValue(data.galleryImages[0])))) &&
       (!('services' in data) || (data.services is list && data.services.size() <= 25 && (data.services.size() == 0 || isSafeText(data.services[0], 100)))) &&
       (!('videoUrl' in data) || isSafeOptionalHttpUrl(data.videoUrl, 300)) &&
       (!('instagramUrl' in data) || isSafeOptionalHttpUrl(data.instagramUrl, 300)) &&
       (!('facebookUrl' in data) || isSafeOptionalHttpUrl(data.facebookUrl, 300)) &&
       (!('youtubeUrl' in data) || isSafeOptionalHttpUrl(data.youtubeUrl, 300)) &&
-      (!('bannerUrl' in data) || isSafeOptionalHttpUrl(data.bannerUrl, 1000)) &&
+      (!('bannerUrl' in data) || isValidImageValue(data.bannerUrl)) &&
       (!('isDemo' in data) || data.isDemo is bool) &&
       (!('isSuspended' in data) || data.isSuspended is bool) &&
       (!('trustedOffers' in data) || data.trustedOffers is bool) &&
@@ -482,7 +484,7 @@ service cloud.firestore {
         isAdmin() ||
         (isSignedIn() && existing().ownerId == request.auth.uid);
 
-      allow create: if isSignedIn() && isEmailVerified() && isValidId(businessId) &&
+      allow create: if isSignedIn() && isValidId(businessId) &&
         isValidBusiness(incoming(), businessId) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time && (
