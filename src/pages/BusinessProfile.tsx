@@ -29,6 +29,7 @@ import { downloadPromoPoster } from '../utils/promoPoster';
 import ReportModal from '../components/ReportModal';
 import ShareCopyButtons from '../components/ShareCopyButtons';
 import FreeTrialRenewalCard from '../components/FreeTrialRenewalCard';
+import StartChatButton from '../components/StartChatButton';
 import { hasExternalQrEntryState } from '../components/QrBackGuard';
 import {
   createBusinessEnquiry,
@@ -124,6 +125,7 @@ const BusinessProfile: React.FC = () => {
   const [enqForm, setEnqForm] = useState({ customerName: '', customerPhone: '', message: '' });
   const [enqSending, setEnqSending] = useState(false);
   const [enqStatus, setEnqStatus] = useState('');
+  const [chatNotice, setChatNotice] = useState('');
 
   // Public VIP / Premium Lead Generation Form (no login required)
   const [leadForm, setLeadForm] = useState({
@@ -402,6 +404,7 @@ const BusinessProfile: React.FC = () => {
       facebookUrl: business.facebookUrl || '',
       youtubeUrl: business.youtubeUrl || '',
       bannerUrl: business.bannerUrl || '',
+      hidePhone: Boolean(business.hidePhone),
     });
     setGalleryText((business.gallery || []).join('\n'));
     setSaveMessage('');
@@ -960,6 +963,21 @@ const BusinessProfile: React.FC = () => {
                         ? 'सेव करें'
                         : 'Save'}
                   </button>
+                  <StartChatButton
+                    listingType="business"
+                    listingId={business.id}
+                    listingTitle={business.name}
+                    listingImage={business.image}
+                    sellerId={business.ownerId}
+                    sellerName={business.name}
+                    isDemo={business.isDemo}
+                    label={language === 'hi' ? 'चैट करें' : 'Chat Now'}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-brand-green text-white hover:bg-emerald-600 shadow-sm disabled:opacity-60"
+                    onError={(msg) => {
+                      setChatNotice(msg);
+                      window.setTimeout(() => setChatNotice(''), 4000);
+                    }}
+                  />
                   {!business.isDemo && (
                     <>
                       <button
@@ -984,6 +1002,11 @@ const BusinessProfile: React.FC = () => {
                     </>
                   )}
                 </div>
+                {chatNotice && (
+                  <p className="mt-3 text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                    {chatNotice}
+                  </p>
+                )}
               </div>
             </section>
 
@@ -1048,18 +1071,36 @@ const BusinessProfile: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex items-start gap-2 min-w-0">
-                    <Phone className="h-4 w-4 text-brand-navy flex-shrink-0 mt-0.5" />
+                    {business.hidePhone ? (
+                      <Lock className="h-4 w-4 text-emerald-700 flex-shrink-0 mt-0.5" />
+                    ) : (
+                      <Phone className="h-4 w-4 text-brand-navy flex-shrink-0 mt-0.5" />
+                    )}
                     <div className="min-w-0">
                       <span className="block text-[9px] font-black uppercase tracking-wider text-slate-500">
-                        {language === 'hi' ? 'कॉल / हेल्पलाइन' : 'Phone / Helpline'}
+                        {business.hidePhone
+                          ? language === 'hi'
+                            ? 'संपर्क (नंबर सुरक्षित)'
+                            : 'Contact (Phone Private)'
+                          : language === 'hi'
+                            ? 'कॉल / हेल्पलाइन'
+                            : 'Phone / Helpline'}
                       </span>
-                      <a
-                        href={`tel:${business.phone}`}
-                        onClick={() => trackBusinessEvent(business.id, 'calls')}
-                        className="text-brand-navy hover:text-brand-green font-black break-words"
-                      >
-                        {business.phone}
-                      </a>
+                      {business.hidePhone ? (
+                        <span className="text-emerald-800 font-black text-xs">
+                          {language === 'hi'
+                            ? 'इन-ऐप चैट द्वारा संपर्क करें'
+                            : 'Hidden for privacy — Use Chat'}
+                        </span>
+                      ) : (
+                        <a
+                          href={`tel:${business.phone}`}
+                          onClick={() => trackBusinessEvent(business.id, 'calls')}
+                          className="text-brand-navy hover:text-brand-green font-black break-words"
+                        >
+                          {business.phone}
+                        </a>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1207,51 +1248,74 @@ const BusinessProfile: React.FC = () => {
               </section>
             )}
 
-            {/* Contact Actions (Plan-wise Locks) */}
+            {/* Contact Actions (Plan-wise Locks + OLX-Style Chat Privacy Mode) */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <a
-                href={`tel:${business.phone}`}
-                onClick={() => trackBusinessEvent(business.id, 'calls')}
-                className="flex flex-col items-center justify-center p-6 bg-white border border-slate-100 rounded-[2rem] shadow-xl hover:-translate-y-2 hover:shadow-2xl transition-all group"
-              >
-                <div className="h-14 w-14 pamphlet-green text-white rounded-full flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
-                  <Phone className="h-7 w-7" />
-                </div>
-                <span className="text-xs font-black text-brand-navy uppercase tracking-widest">
-                  {t.call}
-                </span>
-              </a>
-
-              {caps.whatsapp ? (
-                <a
-                  href={`https://wa.me/91${business.whatsapp.replace(/\D/g, '')}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => trackBusinessEvent(business.id, 'whatsapp')}
-                  className="flex flex-col items-center justify-center p-6 bg-white border border-slate-100 rounded-[2rem] shadow-xl hover:-translate-y-2 hover:shadow-2xl transition-all group"
-                >
-                  <div className="h-14 w-14 bg-green-500 text-white rounded-full flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
-                    <MessageCircle className="h-7 w-7" />
-                  </div>
-                  <span className="text-xs font-black text-brand-navy uppercase tracking-widest">
-                    {t.whatsapp}
-                  </span>
-                </a>
+              {business.hidePhone ? (
+                <StartChatButton
+                  listingType="business"
+                  listingId={business.id}
+                  listingTitle={business.name}
+                  listingImage={business.image}
+                  sellerId={business.ownerId}
+                  sellerName={business.name}
+                  isDemo={business.isDemo}
+                  label={language === 'hi' ? 'ऑनलाइन चैट' : 'Chat Now'}
+                  iconClassName="h-7 w-7 text-white"
+                  className="col-span-2 flex flex-col items-center justify-center p-6 bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-500 rounded-[2rem] shadow-xl hover:-translate-y-1 transition-all group gap-2 font-black text-xs uppercase tracking-widest disabled:opacity-60"
+                  onError={(msg) => {
+                    setChatNotice(msg);
+                    window.setTimeout(() => setChatNotice(''), 4000);
+                  }}
+                />
               ) : (
-                <Link
-                  to="/pricing"
-                  className="flex flex-col items-center justify-center p-6 bg-slate-100/80 border border-dashed border-slate-300 rounded-[2rem] text-center opacity-80 hover:opacity-100 transition-opacity"
-                >
-                  <div className="h-14 w-14 bg-slate-300 text-slate-600 rounded-full flex items-center justify-center mb-4">
-                    <Lock className="h-6 w-6" />
-                  </div>
-                  <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider">
-                    WhatsApp
-                  </span>
-                  <span className="text-[9px] font-bold text-slate-400 mt-0.5">
-                    {language === 'hi' ? 'पेड प्लान में' : 'Starter+'}
-                  </span>
-                </Link>
+                <>
+                  <a
+                    href={`tel:${business.phone}`}
+                    onClick={() => trackBusinessEvent(business.id, 'calls')}
+                    className="flex flex-col items-center justify-center p-6 bg-white border border-slate-100 rounded-[2rem] shadow-xl hover:-translate-y-2 hover:shadow-2xl transition-all group"
+                  >
+                    <div className="h-14 w-14 pamphlet-green text-white rounded-full flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
+                      <Phone className="h-7 w-7" />
+                    </div>
+                    <span className="text-xs font-black text-brand-navy uppercase tracking-widest">
+                      {t.call}
+                    </span>
+                  </a>
+
+                  {caps.whatsapp ? (
+                    <a
+                      href={`https://wa.me/91${business.whatsapp.replace(/\D/g, '')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => trackBusinessEvent(business.id, 'whatsapp')}
+                      className="flex flex-col items-center justify-center p-6 bg-white border border-slate-100 rounded-[2rem] shadow-xl hover:-translate-y-2 hover:shadow-2xl transition-all group"
+                    >
+                      <div className="h-14 w-14 bg-green-500 text-white rounded-full flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
+                        <MessageCircle className="h-7 w-7" />
+                      </div>
+                      <span className="text-xs font-black text-brand-navy uppercase tracking-widest">
+                        {t.whatsapp}
+                      </span>
+                    </a>
+                  ) : (
+                    <StartChatButton
+                      listingType="business"
+                      listingId={business.id}
+                      listingTitle={business.name}
+                      listingImage={business.image}
+                      sellerId={business.ownerId}
+                      sellerName={business.name}
+                      isDemo={business.isDemo}
+                      label={language === 'hi' ? 'चैट करें' : 'Chat'}
+                      iconClassName="h-7 w-7 text-brand-green"
+                      className="flex flex-col items-center justify-center gap-2 p-6 bg-emerald-50 border border-emerald-200 rounded-[2rem] shadow-lg hover:-translate-y-1 transition-all text-xs font-black text-emerald-900 uppercase tracking-widest disabled:opacity-60"
+                      onError={(msg) => {
+                        setChatNotice(msg);
+                        window.setTimeout(() => setChatNotice(''), 4000);
+                      }}
+                    />
+                  )}
+                </>
               )}
 
               {caps.map ? (
@@ -1345,16 +1409,31 @@ const BusinessProfile: React.FC = () => {
                       For an instant reply, you can also send this enquiry straight to {business.name} on WhatsApp:
                     </p>
                     <div className="flex flex-wrap gap-2.5">
-                      <a
-                        href={`https://wa.me/91${(business.whatsapp || business.phone).replace(/\D/g, '')}?text=${encodeURIComponent(
-                          `Hello ${business.name}! New Scan Bhilai Enquiry:\nName: ${leadSubmitted.name}\nMobile: ${leadSubmitted.phone}\nRequirement: ${leadSubmitted.requirement}`
-                        )}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-black uppercase tracking-wider"
-                      >
-                        <MessageCircle className="h-4 w-4" /> Send on WhatsApp Now
-                      </a>
+                      {business.hidePhone ? (
+                        <StartChatButton
+                          listingType="business"
+                          listingId={business.id}
+                          listingTitle={business.name}
+                          listingImage={business.image}
+                          sellerId={business.ownerId}
+                          sellerName={business.name}
+                          isDemo={business.isDemo}
+                          label={language === 'hi' ? 'सीधे चैट करें' : 'Open Live Chat'}
+                          iconClassName="h-4 w-4"
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-green hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider"
+                        />
+                      ) : (
+                        <a
+                          href={`https://wa.me/91${(business.whatsapp || business.phone).replace(/\D/g, '')}?text=${encodeURIComponent(
+                            `Hello ${business.name}! New Scan Bhilai Enquiry:\nName: ${leadSubmitted.name}\nMobile: ${leadSubmitted.phone}\nRequirement: ${leadSubmitted.requirement}`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-black uppercase tracking-wider"
+                        >
+                          <MessageCircle className="h-4 w-4" /> Send on WhatsApp Now
+                        </a>
+                      )}
                       <button
                         type="button"
                         onClick={() => setLeadSubmitted(null)}
@@ -1796,6 +1875,29 @@ const BusinessProfile: React.FC = () => {
                   />
                 </div>
               </div>
+
+              <label className="flex items-start gap-3 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(editForm.hidePhone)}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, hidePhone: e.target.checked })
+                  }
+                  className="mt-0.5 h-4 w-4 rounded accent-emerald-600"
+                />
+                <span className="text-xs font-bold text-emerald-950 leading-snug">
+                  <span className="block font-black">
+                    {language === 'hi'
+                      ? 'मेरा मोबाइल नंबर छुपाएं — सिर्फ चैट ऑप्शन रखें (OLX Style)'
+                      : 'Hide my phone number — Chat Only (OLX Style)'}
+                  </span>
+                  <span className="text-[11px] font-medium text-emerald-800">
+                    {language === 'hi'
+                      ? 'ग्राहकों को आपका फोन नंबर नहीं दिखेगा, वे सीधे Scan Bhilai चैट से बात करेंगे।'
+                      : 'Customers will not see your phone/WhatsApp publicly and will contact you via private in-app Chat.'}
+                  </span>
+                </span>
+              </label>
 
               <div className="space-y-4">
                 <div>

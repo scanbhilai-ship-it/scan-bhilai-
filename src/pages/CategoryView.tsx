@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import Footer from '../components/Footer';
 import QrShareModal from '../components/QrShareModal';
 import ShareCopyButtons from '../components/ShareCopyButtons';
+import StartChatButton from '../components/StartChatButton';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import { Business } from '../types';
@@ -185,28 +186,44 @@ const CategoryView: React.FC = () => {
                             </p>
 
                             <div className="mt-auto flex items-center gap-3 pt-6 border-t border-slate-50">
-                              <a
-                                href={`tel:${bus.phone}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  trackBusinessEvent(bus.id, 'calls');
-                                }}
-                                className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-navy text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-navy/90 hover:scale-105 active:scale-95"
-                              >
-                                <Phone className="h-3 w-3" /> {t.call}
-                              </a>
-                              <a
-                                href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  trackBusinessEvent(bus.id, 'whatsapp');
-                                }}
-                                className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 hover:scale-105 active:scale-95 shadow-lg shadow-emerald-900/10"
-                              >
-                                <MessageCircle className="h-3.5 w-3.5" /> {t.whatsapp}
-                              </a>
+                              {bus.hidePhone ? (
+                                <StartChatButton
+                                  listingType="business"
+                                  listingId={bus.id}
+                                  listingTitle={bus.name}
+                                  listingImage={bus.image}
+                                  sellerId={bus.ownerId}
+                                  sellerName={bus.name}
+                                  isDemo={bus.isDemo}
+                                  label={language === 'hi' ? 'चैट करें' : 'Chat Now'}
+                                  className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 shadow-lg shadow-emerald-900/10 disabled:opacity-60"
+                                />
+                              ) : (
+                                <>
+                                  <a
+                                    href={`tel:${bus.phone}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      trackBusinessEvent(bus.id, 'calls');
+                                    }}
+                                    className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-navy text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-navy/90 hover:scale-105 active:scale-95"
+                                  >
+                                    <Phone className="h-3 w-3" /> {t.call}
+                                  </a>
+                                  <a
+                                    href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      trackBusinessEvent(bus.id, 'whatsapp');
+                                    }}
+                                    className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 hover:scale-105 active:scale-95 shadow-lg shadow-emerald-900/10"
+                                  >
+                                    <MessageCircle className="h-3.5 w-3.5" /> {t.whatsapp}
+                                  </a>
+                                </>
+                              )}
                             </div>
                             <ShareCopyButtons
                               compact
@@ -324,28 +341,44 @@ const CategoryView: React.FC = () => {
                             </p>
 
                             <div className="mt-auto flex items-center gap-3 pt-6 border-t border-slate-50">
-                              <a
-                                href={`tel:${bus.phone}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  trackBusinessEvent(bus.id, 'calls');
-                                }}
-                                className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-navy text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-navy/90 hover:scale-105 active:scale-95"
-                              >
-                                <Phone className="h-3 w-3" /> {t.call}
-                              </a>
-                              <a
-                                href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  trackBusinessEvent(bus.id, 'whatsapp');
-                                }}
-                                className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 hover:scale-105 active:scale-95 shadow-lg shadow-emerald-900/10"
-                              >
-                                <MessageCircle className="h-3.5 w-3.5" /> {t.whatsapp}
-                              </a>
+                              {bus.hidePhone ? (
+                                <StartChatButton
+                                  listingType="business"
+                                  listingId={bus.id}
+                                  listingTitle={bus.name}
+                                  listingImage={bus.image}
+                                  sellerId={bus.ownerId}
+                                  sellerName={bus.name}
+                                  isDemo={bus.isDemo}
+                                  label={language === 'hi' ? 'चैट करें' : 'Chat Now'}
+                                  className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 shadow-lg shadow-emerald-900/10 disabled:opacity-60"
+                                />
+                              ) : (
+                                <>
+                                  <a
+                                    href={`tel:${bus.phone}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      trackBusinessEvent(bus.id, 'calls');
+                                    }}
+                                    className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-navy text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-navy/90 hover:scale-105 active:scale-95"
+                                  >
+                                    <Phone className="h-3 w-3" /> {t.call}
+                                  </a>
+                                  <a
+                                    href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      trackBusinessEvent(bus.id, 'whatsapp');
+                                    }}
+                                    className="flex-1 flex items-center justify-center gap-2 py-3 bg-brand-green text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-brand-green/90 hover:scale-105 active:scale-95 shadow-lg shadow-emerald-900/10"
+                                  >
+                                    <MessageCircle className="h-3.5 w-3.5" /> {t.whatsapp}
+                                  </a>
+                                </>
+                              )}
                             </div>
                             <ShareCopyButtons
                               compact

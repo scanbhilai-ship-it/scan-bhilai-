@@ -12,10 +12,12 @@ import {
   Heart,
   Search,
   ShieldCheck,
+  MessageCircle,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import RoleSelectionModal from './RoleSelectionModal';
+import { countTotalUnread, subscribeMyChats } from '../utils/chatApi';
 import {
   ACCOUNT_ROLE_EVENT,
   AccountRole,
@@ -31,6 +33,7 @@ const Header: React.FC = () => {
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [headerSearch, setHeaderSearch] = useState('');
   const [savedCount, setSavedCount] = useState<number>(() => readLocalSavedShops().length);
+  const [unreadChats, setUnreadChats] = useState<number>(0);
   const [accountRole, setAccountRole] = useState<AccountRole | null>(() =>
     readAccountRole(user?.uid)
   );
@@ -40,6 +43,19 @@ const Header: React.FC = () => {
 
   useEffect(() => {
     setAccountRole(readAccountRole(user?.uid));
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setUnreadChats(0);
+      return;
+    }
+    const unsub = subscribeMyChats(
+      user.uid,
+      (list) => setUnreadChats(countTotalUnread(list, user.uid)),
+      () => setUnreadChats(0)
+    );
+    return unsub;
   }, [user?.uid]);
 
   useEffect(() => {
@@ -87,6 +103,7 @@ const Header: React.FC = () => {
     { to: '/jobs', label: isHi ? 'लोकल जॉब्स' : 'Local Jobs' },
     { to: '/properties', label: isHi ? 'प्रॉपर्टी फाइंडर' : 'Property Finder' },
     { to: '/opportunities', label: isHi ? 'व्यापार अवसर' : 'Business Opportunity' },
+    { to: '/chat', label: isHi ? 'चैट इनबॉक्स' : 'Chat Inbox' },
     { to: '/pricing', label: t.nav.pricing },
     ...roleNavLinks,
     { to: '/about', label: t.nav.about },
@@ -207,6 +224,21 @@ const Header: React.FC = () => {
                 {isHi ? 'EN' : 'हिं'}
               </span>
             </button>
+
+            {/* Live In-App Chat Icon (OLX Style) */}
+            <Link
+              to="/chat"
+              aria-label={isHi ? 'चैट इनबॉक्स' : 'Chat Inbox'}
+              title={isHi ? 'चैट इनबॉक्स (नंबर सुरक्षित)' : 'Chat Inbox (Private Messaging)'}
+              className="relative flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 rounded-full border border-slate-200 bg-white text-slate-600 hover:text-brand-green hover:border-emerald-300 hover:bg-emerald-50 transition-all active:scale-95"
+            >
+              <MessageCircle className="h-4 w-4" />
+              {unreadChats > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white">
+                  {unreadChats > 9 ? '9+' : unreadChats}
+                </span>
+              )}
+            </Link>
 
             {/* Saved (Heart) Icon */}
             <button

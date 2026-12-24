@@ -172,6 +172,7 @@ const RegisterBusiness: React.FC = () => {
     facebookUrl: '',
     youtubeUrl: '',
     bannerUrl: '',
+    hidePhone: false,
   });
   const [galleryText, setGalleryText] = useState('');
   const [showExtras, setShowExtras] = useState(false);
@@ -1158,6 +1159,29 @@ const RegisterBusiness: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              <label className="flex items-start gap-3 p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200 cursor-pointer hover:border-emerald-300 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.hidePhone)}
+                  onChange={(e) =>
+                    setForm({ ...form, hidePhone: e.target.checked })
+                  }
+                  className="mt-1 h-4 w-4 rounded accent-emerald-600 flex-shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-black text-brand-navy">
+                    {language === 'hi'
+                      ? 'अपना नंबर विज्ञापन में छुपाएं — सिर्फ OLX जैसा चैट ऑप्शन दिखाएं'
+                      : 'Hide my phone number on ad — Show Chat Only (OLX Style)'}
+                  </p>
+                  <p className="text-[11px] font-medium text-emerald-900 mt-0.5 leading-snug">
+                    {language === 'hi'
+                      ? 'आपका फोन नंबर केवल एडमिन वेरिफिकेशन के लिए सुरक्षित रहेगा। ग्राहक बिना नंबर देखे वेबसाइट की चैट से आपसे संपर्क करेंगे।'
+                      : 'Your phone number stays private for admin verification only. Customers will contact you directly through Scan Bhilai in-app Chat without seeing your number.'}
+                  </p>
+                </div>
+              </label>
 
               <div className="grid sm:grid-cols-2 gap-6">
                 <div className="space-y-2">

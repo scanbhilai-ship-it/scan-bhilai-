@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   ExternalLink,
   Send,
+  MessageCircle,
 } from 'lucide-react';
 import Footer from '../components/Footer';
 import QrShareModal from '../components/QrShareModal';
@@ -289,6 +290,13 @@ const MerchantDashboard: React.FC = () => {
               </h1>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Link
+                to="/chat"
+                className="inline-flex items-center gap-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 px-3.5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider"
+              >
+                <MessageCircle className="h-4 w-4" />
+                {language === 'hi' ? 'चैट इनबॉक्स' : 'Chat Inbox'}
+              </Link>
               <button
                 type="button"
                 onClick={() => void handleLogout()}

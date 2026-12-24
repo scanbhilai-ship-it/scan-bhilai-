@@ -4,6 +4,7 @@ import Footer from '../components/Footer';
 import QrShareModal from '../components/QrShareModal';
 import ReportModal from '../components/ReportModal';
 import ShareCopyButtons from '../components/ShareCopyButtons';
+import StartChatButton from '../components/StartChatButton';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import { Business, CITIES } from '../types';
@@ -302,40 +303,56 @@ const Directory: React.FC = () => {
                     )}
 
                     <div className="mt-auto flex items-center gap-2 pt-4 border-t border-slate-100">
-                      <a
-                        href={`tel:${bus.phone}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          trackBusinessEvent(bus.id, 'calls');
-                        }}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-brand-navy text-white rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-brand-navy/90"
-                      >
-                        <Phone className="h-3 w-3" /> {t.call}
-                      </a>
-                      {getPlanCapabilities(bus.plan).whatsapp ? (
-                        <a
-                          href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            trackBusinessEvent(bus.id, 'whatsapp');
-                          }}
-                          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-brand-green text-white rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-emerald-600"
-                        >
-                          <MessageCircle className="h-3 w-3" /> {t.whatsapp}
-                        </a>
+                      {bus.hidePhone ? (
+                        <StartChatButton
+                          listingType="business"
+                          listingId={bus.id}
+                          listingTitle={bus.name}
+                          listingImage={bus.image}
+                          sellerId={bus.ownerId}
+                          sellerName={bus.name}
+                          isDemo={bus.isDemo}
+                          label={language === 'hi' ? 'चैट करें' : 'Chat Now'}
+                          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-brand-green text-white rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-emerald-600 disabled:opacity-60"
+                        />
                       ) : (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/business/${bus.id}`);
-                          }}
-                          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-slate-100 text-brand-navy rounded-xl text-[10px] font-black uppercase tracking-wider"
-                        >
-                          <QrCode className="h-3 w-3" /> {language === 'hi' ? 'कार्ड' : 'Card'}
-                        </button>
+                        <>
+                          <a
+                            href={`tel:${bus.phone}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              trackBusinessEvent(bus.id, 'calls');
+                            }}
+                            className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-brand-navy text-white rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-brand-navy/90"
+                          >
+                            <Phone className="h-3 w-3" /> {t.call}
+                          </a>
+                          {getPlanCapabilities(bus.plan).whatsapp ? (
+                            <a
+                              href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                trackBusinessEvent(bus.id, 'whatsapp');
+                              }}
+                              className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-brand-green text-white rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-emerald-600"
+                            >
+                              <MessageCircle className="h-3 w-3" /> {t.whatsapp}
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate(`/business/${bus.id}`);
+                              }}
+                              className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-slate-100 text-brand-navy rounded-xl text-[10px] font-black uppercase tracking-wider"
+                            >
+                              <QrCode className="h-3 w-3" /> {language === 'hi' ? 'कार्ड' : 'Card'}
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                     <ShareCopyButtons

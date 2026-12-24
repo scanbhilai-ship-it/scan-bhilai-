@@ -16,6 +16,7 @@ import {
   Store,
   Sparkles,
   Ticket,
+  MessageCircle,
 } from 'lucide-react';
 import Footer from '../components/Footer';
 import { useLanguage } from '../context/LanguageContext';
@@ -271,6 +272,13 @@ const CustomerAccount: React.FC = () => {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/chat"
+                className="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 border border-white/20 text-white px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider"
+              >
+                <MessageCircle className="h-4 w-4" />
+                {isHi ? 'मेरी चैट' : 'My Chats'}
+              </Link>
               {user ? (
                 <button
                   onClick={() => void handleLogout()}

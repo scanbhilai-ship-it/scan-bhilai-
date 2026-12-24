@@ -31,6 +31,7 @@ import Properties from './pages/Properties';
 import Opportunities from './pages/Opportunities';
 import MerchantDashboard from './pages/MerchantDashboard';
 import CustomerAccount from './pages/CustomerAccount';
+import Chat from './pages/Chat';
 import { RoleSelectionContent } from './components/RoleSelectionModal';
 import Footer from './components/Footer';
 import { AnimatePresence } from 'motion/react';
@@ -87,6 +88,8 @@ export default function App() {
                     <Route path="/opportunities" element={<Opportunities />} />
                     <Route path="/merchant" element={<MerchantDashboard />} />
                     <Route path="/account" element={<CustomerAccount />} />
+                    <Route path="/chat" element={<Chat />} />
+                    <Route path="/chat/:chatId" element={<Chat />} />
                     <Route
                       path="/login"
                       element={

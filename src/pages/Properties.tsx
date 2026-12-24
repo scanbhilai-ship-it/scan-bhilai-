@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Building2, MapPin, Plus, LogIn, CheckCircle2, Flag } from 'lucide-react';
 import Footer from '../components/Footer';
 import ReportModal from '../components/ReportModal';
+import StartChatButton from '../components/StartChatButton';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import { createPropertyListing, fetchPublicProperties } from '../utils/platformApi';
@@ -228,7 +229,11 @@ const Properties: React.FC = () => {
                     />
                     <input
                       required
-                      placeholder={language === 'hi' ? 'संपर्क नंबर / समय *' : 'Contact Preference / Phone *'}
+                      placeholder={
+                        language === 'hi'
+                          ? 'संपर्क तरीका (जैसे: सिर्फ चैट / सुबह 10 से शाम 6) *'
+                          : 'Contact Preference (e.g. Chat Only or timing) *'
+                      }
                       value={form.contactPreference}
                       onChange={(e) => setForm({ ...form, contactPreference: e.target.value })}
                       className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
@@ -366,11 +371,29 @@ const Properties: React.FC = () => {
                       <MapPin className="h-3.5 w-3.5 text-brand-green" /> {prop.area}, {prop.city}
                     </p>
                     <p className="text-xs text-slate-600 mt-2 line-clamp-3">{prop.description}</p>
-                    <div className="mt-auto pt-4 border-t border-slate-100">
-                      <p className="text-[10px] font-black uppercase text-slate-400">
-                        {language === 'hi' ? 'संपर्क' : 'Contact'}
-                      </p>
-                      <p className="text-xs font-bold text-brand-navy mt-0.5">{prop.contactPreference}</p>
+                    <div className="mt-auto pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-black uppercase text-slate-400">
+                          {language === 'hi' ? 'संपर्क' : 'Contact'}
+                        </p>
+                        <p className="text-xs font-bold text-brand-navy mt-0.5 truncate">
+                          {prop.contactPreference}
+                        </p>
+                      </div>
+                      <StartChatButton
+                        listingType="property"
+                        listingId={prop.id}
+                        listingTitle={prop.title}
+                        listingImage={prop.photos[0] || ''}
+                        sellerId={prop.ownerId}
+                        sellerName={prop.posterRole === 'owner' ? 'Property Owner' : 'Property Agent'}
+                        label={language === 'hi' ? 'चैट करें' : 'Chat'}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-green hover:bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider flex-shrink-0 shadow-sm disabled:opacity-60"
+                        onError={(msg) => {
+                          setNotice(msg);
+                          window.setTimeout(() => setNotice(''), 4000);
+                        }}
+                      />
                     </div>
                   </div>
                 </div>

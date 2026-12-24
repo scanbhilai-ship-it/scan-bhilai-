@@ -1074,5 +1074,115 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isValidId(utrHash) && isAdmin();
     }
+
+    // OLX-Style Private In-App Chat (participant-isolated; zero public phone exposure)
+    function isValidChat(data, expectedId) {
+      return data.keys().hasAll([
+        'id', 'listingType', 'listingId', 'listingTitle', 'listingImage',
+        'buyerId', 'buyerName', 'sellerId', 'sellerName', 'participantIds',
+        'lastMessage', 'lastMessageAt', 'lastSenderId',
+        'unreadByBuyer', 'unreadBySeller', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'listingType', 'listingId', 'listingTitle', 'listingImage',
+        'buyerId', 'buyerName', 'sellerId', 'sellerName', 'participantIds',
+        'lastMessage', 'lastMessageAt', 'lastSenderId',
+        'unreadByBuyer', 'unreadBySeller', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id == expectedId && isValidId(data.id) &&
+      data.listingType in ['business', 'property', 'offer', 'job', 'request'] &&
+      data.listingId is string && isValidId(data.listingId) &&
+      isSafeText(data.listingTitle, 140) && data.listingTitle.size() >= 1 &&
+      isValidImageValue(data.listingImage) &&
+      data.buyerId is string && isValidId(data.buyerId) &&
+      isSafeText(data.buyerName, 120) && data.buyerName.size() >= 1 &&
+      data.sellerId is string && isValidId(data.sellerId) &&
+      isSafeText(data.sellerName, 120) && data.sellerName.size() >= 1 &&
+      data.participantIds is list && data.participantIds.size() == 2 &&
+      data.participantIds[0] == data.buyerId &&
+      data.participantIds[1] == data.sellerId &&
+      isSafeText(data.lastMessage, 500) &&
+      data.lastMessageAt is timestamp &&
+      data.lastSenderId is string && (data.lastSenderId == '' || isValidId(data.lastSenderId)) &&
+      data.unreadByBuyer is number && data.unreadByBuyer >= 0 && data.unreadByBuyer <= 100000 &&
+      data.unreadBySeller is number && data.unreadBySeller >= 0 && data.unreadBySeller <= 100000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, expectedId) {
+      return data.keys().hasAll(['id', 'senderId', 'senderName', 'text', 'createdAt']) &&
+      data.keys().hasOnly(['id', 'senderId', 'senderName', 'text', 'createdAt']) &&
+      data.id == expectedId && isValidId(data.id) &&
+      data.senderId is string && isValidId(data.senderId) &&
+      isSafeText(data.senderName, 120) && data.senderName.size() >= 1 &&
+      isSafeText(data.text, 1000) && data.text.size() >= 1 &&
+      data.createdAt is timestamp;
+    }
+
+    function isChatParticipant(chatId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/chats/$(chatId)) && (
+          get(/databases/$(database)/documents/chats/$(chatId)).data.buyerId == request.auth.uid ||
+          get(/databases/$(database)/documents/chats/$(chatId)).data.sellerId == request.auth.uid
+        );
+    }
+
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && isValidId(chatId) && (
+        (resource == null && chatId.matches('.*_' + request.auth.uid + '$')) ||
+        existing().buyerId == request.auth.uid ||
+        existing().sellerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().buyerId == request.auth.uid ||
+        existing().sellerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isSignedIn() && isValidId(chatId) &&
+        isValidChat(incoming(), chatId) &&
+        incoming().buyerId == request.auth.uid &&
+        incoming().buyerId != incoming().sellerId &&
+        (incoming().lastSenderId == '' || incoming().lastSenderId == request.auth.uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().lastMessageAt == request.time;
+      allow update: if isSignedIn() && isValidId(chatId) &&
+        isValidChat(incoming(), chatId) &&
+        incoming().id == existing().id &&
+        incoming().listingType == existing().listingType &&
+        incoming().listingId == existing().listingId &&
+        incoming().buyerId == existing().buyerId &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().participantIds == existing().participantIds &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (incoming().lastSenderId == existing().lastSenderId || incoming().lastSenderId == request.auth.uid) &&
+        (incoming().lastMessageAt == existing().lastMessageAt || incoming().lastMessageAt == request.time) && (
+          existing().buyerId == request.auth.uid ||
+          existing().sellerId == request.auth.uid ||
+          isAdmin()
+        ) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'lastMessage', 'lastMessageAt', 'lastSenderId',
+          'unreadByBuyer', 'unreadBySeller', 'updatedAt',
+          'listingTitle', 'listingImage', 'buyerName', 'sellerName'
+        ]);
+      allow delete: if isValidId(chatId) && isAdmin();
+
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn() && isValidId(chatId) && (
+          isAdmin() || isChatParticipant(chatId)
+        );
+        allow create: if isSignedIn() && isValidId(chatId) && isValidId(messageId) &&
+          isChatParticipant(chatId) &&
+          isValidChatMessage(incoming(), messageId) &&
+          incoming().senderId == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(chatId) && isValidId(messageId) && isAdmin();
+      }
+    }
   }
 }

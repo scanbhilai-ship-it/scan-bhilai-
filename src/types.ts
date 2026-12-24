@@ -132,6 +132,7 @@ export interface Business {
   verifiedBadgeRequested?: boolean;
   verificationDocNumber?: string;
   verificationDocImage?: string;
+  hidePhone?: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -521,3 +522,34 @@ export interface ActivityLog {
   target: string;
   createdAt?: unknown;
 }
+
+export type ChatListingType = 'business' | 'property' | 'offer' | 'job' | 'request';
+
+export interface ChatThread {
+  id: string;
+  listingType: ChatListingType;
+  listingId: string;
+  listingTitle: string;
+  listingImage: string;
+  buyerId: string;
+  buyerName: string;
+  sellerId: string;
+  sellerName: string;
+  participantIds: [string, string];
+  lastMessage: string;
+  lastMessageAt?: unknown;
+  lastSenderId: string;
+  unreadByBuyer: number;
+  unreadBySeller: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  createdAt?: unknown;
+}
+

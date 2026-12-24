@@ -115,6 +115,7 @@ const DEFAULT_FORM = {
   facebookUrl: '',
   youtubeUrl: '',
   bannerUrl: '',
+  hidePhone: false,
 };
 
 const AdminDashboard: React.FC = () => {
@@ -312,6 +313,7 @@ const AdminDashboard: React.FC = () => {
       facebookUrl: biz.facebookUrl || '',
       youtubeUrl: biz.youtubeUrl || '',
       bannerUrl: biz.bannerUrl || '',
+      hidePhone: Boolean(biz.hidePhone),
     });
     setGalleryText((biz.gallery || []).join('\n'));
     setShowModal(true);
@@ -356,6 +358,7 @@ const AdminDashboard: React.FC = () => {
             isVerified: form.isVerified,
             isFeatured: form.isFeatured,
             isActive: form.isActive,
+            hidePhone: form.hidePhone,
           },
           { asAdmin: true }
         );
@@ -390,6 +393,7 @@ const AdminDashboard: React.FC = () => {
             isVerified: form.isVerified,
             isFeatured: form.isFeatured,
             isActive: form.isActive,
+            hidePhone: form.hidePhone,
           },
           { asAdmin: true }
         );
@@ -2069,6 +2073,16 @@ const AdminDashboard: React.FC = () => {
                     }
                   />
                   Featured Highlight
+                </label>
+                <label className="flex items-center gap-2 text-xs font-black text-emerald-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.hidePhone}
+                    onChange={(e) =>
+                      setForm({ ...form, hidePhone: e.target.checked })
+                    }
+                  />
+                  Hide Phone (Chat Only)
                 </label>
               </div>
 

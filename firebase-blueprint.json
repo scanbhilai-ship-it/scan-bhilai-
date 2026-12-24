@@ -40,6 +40,7 @@
         "isDemo": { "type": "boolean" },
         "isSuspended": { "type": "boolean" },
         "trustedOffers": { "type": "boolean" },
+        "hidePhone": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -391,6 +392,44 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "weekKey", "createdAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "OLX-style private buyer-seller conversation thread without exposing phone numbers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingType": { "type": "string", "enum": ["business", "property", "offer", "job", "request"] },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "listingImage": { "type": "string", "maxLength": 1000 },
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "participantIds": { "type": "array" },
+        "lastMessage": { "type": "string", "maxLength": 500 },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "lastSenderId": { "type": "string", "maxLength": 128 },
+        "unreadByBuyer": { "type": "number" },
+        "unreadBySeller": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "listingType", "listingId", "listingTitle", "listingImage", "buyerId", "buyerName", "sellerId", "sellerName", "participantIds", "lastMessage", "lastMessageAt", "lastSenderId", "unreadByBuyer", "unreadBySeller", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Immutable message inside a private buyer-seller chat thread.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "senderId", "senderName", "text", "createdAt"]
     }
   },
   "firestore": {
@@ -417,6 +456,8 @@
     "/quizWaitlist/{waitlistId}": { "schema": { "$ref": "#/entities/QuizWaitlist" }, "description": "Private quiz launch notification waitlist (Admin read only)." },
     "/freeTrialCooldowns/{cooldownId}": { "schema": { "$ref": "#/entities/FreeTrialCooldown" }, "description": "Hashed 90-day Free Trial cooldown tracker (exact-key get only)." },
     "/usedUtrs/{utrHash}": { "schema": { "$ref": "#/entities/UsedUtr" }, "description": "Immutable SHA-256 hashed UPI UTR registry preventing duplicate submission." },
-    "/quizAttemptLocks/{lockId}": { "schema": { "$ref": "#/entities/QuizAttemptLock" }, "description": "Immutable SHA-256 hashed weekly phone lock enforcing 1 quiz attempt per week." }
+    "/quizAttemptLocks/{lockId}": { "schema": { "$ref": "#/entities/QuizAttemptLock" }, "description": "Immutable SHA-256 hashed weekly phone lock enforcing 1 quiz attempt per week." },
+    "/chats/{chatId}": { "schema": { "$ref": "#/entities/ChatThread" }, "description": "Private OLX-style buyer-seller chat threads." },
+    "/chats/{chatId}/messages/{messageId}": { "schema": { "$ref": "#/entities/ChatMessage" }, "description": "Messages within a private buyer-seller chat thread." }
   }
 }

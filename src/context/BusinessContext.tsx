@@ -246,6 +246,7 @@ export function sanitizeBusinessInput(
     verifiedBadgeRequested: Boolean(raw.verifiedBadgeRequested),
     verificationDocNumber: sanitizeText(raw.verificationDocNumber, 80),
     verificationDocImage: sanitizeImageValue(raw.verificationDocImage, ''),
+    hidePhone: Boolean(raw.hidePhone),
   };
 }
 
@@ -286,6 +287,7 @@ export interface CreateBusinessInput {
   verifiedBadgeRequested?: boolean;
   verificationDocNumber?: string;
   verificationDocImage?: string;
+  hidePhone?: boolean;
 }
 
 interface BusinessContextValue {
@@ -851,6 +853,7 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
           facebookUrl: ownerCaps.social ? merged.facebookUrl || '' : existingData.facebookUrl || '',
           youtubeUrl: ownerCaps.social ? merged.youtubeUrl || '' : existingData.youtubeUrl || '',
           bannerUrl: ownerCaps.banner ? merged.bannerUrl || '' : existingData.bannerUrl || '',
+          hidePhone: Boolean(merged.hidePhone),
           updatedAt: serverTimestamp(),
         });
       }
