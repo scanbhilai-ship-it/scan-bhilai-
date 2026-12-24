@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import Footer from '../components/Footer';
 import QrShareModal from '../components/QrShareModal';
 import PlanTierBreakdown from '../components/PlanTierBreakdown';
@@ -59,6 +59,8 @@ import {
   Store,
   MessageSquare,
   Heart,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -84,6 +86,12 @@ const Home: React.FC = () => {
   const [masterFilterCategory, setMasterFilterCategory] = useState<string>('all');
   const [previewQrBusiness, setPreviewQrBusiness] = useState<Business | null>(null);
   const [showCategoryQr, setShowCategoryQr] = useState(false);
+  const categorySliderRef = useRef<HTMLDivElement>(null);
+  const scrollCategorySlider = (dir: 'left' | 'right') => {
+    const el = categorySliderRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir === 'left' ? -280 : 280, behavior: 'smooth' });
+  };
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('3m');
   const [liveOffers, setLiveOffers] = useState<LocalOffer[]>([]);
   const [liveJobs, setLiveJobs] = useState<JobListing[]>([]);
@@ -294,22 +302,47 @@ const Home: React.FC = () => {
         {/* 2. Featured Ads & Live Profiles Auto-Sliding Banner (right below Header Search Bar) */}
         <VipBannerCarousel businesses={carouselBusinesses} />
 
-        {/* 3. 'Browse Categories' 2-to-3 Row Icon Grid (right below Banner) */}
+        {/* 3. 'Browse Categories' 2-Row Left-Right Scrollable Icon Bar (right below Banner) */}
         <section className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-5">
           <div className="flex items-center justify-between mb-3 gap-2">
-            <h2 className="text-sm sm:text-base font-black text-brand-navy uppercase tracking-wider flex items-center gap-2">
+            <h2 className="text-sm sm:text-base font-black text-brand-navy uppercase tracking-wider flex items-center gap-2 min-w-0">
               <span className="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0" />
-              {language === 'hi' ? 'श्रेणियाँ देखें' : 'Browse Categories'}
+              <span className="truncate">
+                {language === 'hi' ? 'श्रेणियाँ देखें' : 'Browse Categories'}
+              </span>
             </h2>
-            <Link
-              to="/categories"
-              className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-700 hover:text-brand-navy transition-colors whitespace-nowrap"
-            >
-              {language === 'hi' ? 'सभी देखें →' : 'View All →'}
-            </Link>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <div className="hidden sm:flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => scrollCategorySlider('left')}
+                  aria-label="Scroll categories left"
+                  className="w-7 h-7 rounded-full border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50 text-brand-navy flex items-center justify-center transition-colors shadow-sm"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollCategorySlider('right')}
+                  aria-label="Scroll categories right"
+                  className="w-7 h-7 rounded-full border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50 text-brand-navy flex items-center justify-center transition-colors shadow-sm"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+              <Link
+                to="/categories"
+                className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-700 hover:text-brand-navy transition-colors whitespace-nowrap"
+              >
+                {language === 'hi' ? 'सभी देखें →' : 'View All →'}
+              </Link>
+            </div>
           </div>
 
-          <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 sm:gap-2.5">
+          <div
+            ref={categorySliderRef}
+            className="grid grid-rows-2 grid-flow-col auto-cols-[78px] sm:auto-cols-[96px] gap-2 sm:gap-2.5 overflow-x-auto pb-2 snap-x snap-mandatory scroll-smooth scrollbar-hide"
+          >
             {[
               {
                 to: '/directory',
@@ -383,11 +416,47 @@ const Home: React.FC = () => {
                 icon: <Smartphone className="h-4 w-4 sm:h-5 sm:w-5" />,
                 badge: 'bg-indigo-800 text-white',
               },
+              {
+                to: '/category/transport',
+                label: t.categories.transport,
+                icon: <Truck className="h-4 w-4 sm:h-5 sm:w-5" />,
+                badge: 'bg-amber-600 text-white',
+              },
+              {
+                to: '/category/wedding',
+                label: t.categories.wedding,
+                icon: <Camera className="h-4 w-4 sm:h-5 sm:w-5" />,
+                badge: 'bg-fuchsia-600 text-white',
+              },
+              {
+                to: '/category/gym',
+                label: t.categories.gym,
+                icon: <Dumbbell className="h-4 w-4 sm:h-5 sm:w-5" />,
+                badge: 'bg-emerald-600 text-white',
+              },
+              {
+                to: '/category/auto',
+                label: t.categories.auto,
+                icon: <Car className="h-4 w-4 sm:h-5 sm:w-5" />,
+                badge: 'bg-slate-800 text-white',
+              },
+              {
+                to: '/category/beauty',
+                label: t.categories.beauty,
+                icon: <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />,
+                badge: 'bg-purple-600 text-white',
+              },
+              {
+                to: '/category/industrial',
+                label: t.categories.industrial,
+                icon: <Settings className="h-4 w-4 sm:h-5 sm:w-5" />,
+                badge: 'bg-slate-600 text-white',
+              },
             ].map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
-                className="group bg-white rounded-2xl border border-slate-200/90 hover:border-emerald-400 p-2 sm:p-2.5 flex flex-col items-center justify-center gap-1.5 text-center shadow-sm hover:shadow-md transition-all active:scale-95 min-w-0"
+                className="group snap-start bg-white rounded-2xl border border-slate-200/90 hover:border-emerald-400 p-2 sm:p-2.5 flex flex-col items-center justify-center gap-1.5 text-center shadow-sm hover:shadow-md transition-all active:scale-95 min-w-0"
               >
                 <div
                   className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform flex-shrink-0 ${item.badge}`}
@@ -399,6 +468,22 @@ const Home: React.FC = () => {
                 </span>
               </Link>
             ))}
+
+            {/* Right-end 'View All →' Arrow Button inside the 2-row horizontal slider */}
+            <Link
+              to="/categories"
+              className="group row-span-2 snap-end bg-gradient-to-b from-brand-navy via-emerald-900 to-brand-green rounded-2xl border-2 border-amber-400/80 p-2.5 sm:p-3 flex flex-col items-center justify-center gap-2 text-center shadow-md hover:shadow-lg transition-all active:scale-95 min-w-0"
+            >
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-amber-400 group-hover:bg-amber-300 text-brand-navy flex items-center justify-center shadow group-hover:translate-x-0.5 transition-all flex-shrink-0">
+                <ArrowRight className="h-5 w-5 stroke-[2.75]" />
+              </div>
+              <span className="text-[10px] sm:text-[11px] font-black text-white uppercase tracking-wide leading-tight break-words">
+                {language === 'hi' ? 'सभी देखें' : 'View All'}
+              </span>
+              <span className="text-[8px] font-bold text-emerald-200 uppercase tracking-wider">
+                {language === 'hi' ? 'सब श्रेणियाँ' : 'See All →'}
+              </span>
+            </Link>
           </div>
         </section>
 
