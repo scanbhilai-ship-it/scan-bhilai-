@@ -17,12 +17,13 @@ import {
 import { trackBusinessEvent } from '../utils/leadTracker';
 import { getDisplayAddress } from '../utils/locationHelpers';
 import { fetchPublicOffers, fetchPublicJobs, fetchSavedItems, toggleSavedItem } from '../utils/platformApi';
+import { DEFAULT_QUIZ_SETTINGS, fetchQuizSettings } from '../utils/monetizationApi';
 import {
   ACCOUNT_ROLE_EVENT,
   readLocalSavedShops,
   toggleLocalSavedShop,
 } from '../utils/customerStorage';
-import { LocalOffer, JobListing } from '../types';
+import { LocalOffer, JobListing, QuizSettings } from '../types';
 import {
   Briefcase,
   Building2,
@@ -62,6 +63,7 @@ import {
   Heart,
   ChevronLeft,
   ChevronRight,
+  Trophy,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -96,6 +98,7 @@ const Home: React.FC = () => {
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('3m');
   const [liveOffers, setLiveOffers] = useState<LocalOffer[]>([]);
   const [liveJobs, setLiveJobs] = useState<JobListing[]>([]);
+  const [quizSettings, setQuizSettings] = useState<QuizSettings>(DEFAULT_QUIZ_SETTINGS);
   const [savedBizIds, setSavedBizIds] = useState<string[]>(() =>
     readLocalSavedShops()
       .filter((s) => s.itemType === 'business')
@@ -105,6 +108,7 @@ const Home: React.FC = () => {
   useEffect(() => {
     void fetchPublicOffers(6).then(setLiveOffers);
     void fetchPublicJobs(4).then(setLiveJobs);
+    void fetchQuizSettings().then(setQuizSettings);
   }, []);
 
   useEffect(() => {
@@ -213,6 +217,116 @@ const Home: React.FC = () => {
 
   const hasAnyTodayOffers =
     liveOffers.length > 0 || merchantProfileOffers.length > 0;
+
+  const tickerItems = useMemo(() => {
+    const items: Array<{
+      id: string;
+      kind: 'offer' | 'quiz';
+      badge: string;
+      label: string;
+      to?: string;
+    }> = [];
+
+    liveOffers.forEach((off) => {
+      const title = language === 'hi' ? off.titleHi || off.title : off.title;
+      const badge =
+        off.discountBadge || (language === 'hi' ? 'ऑफर' : 'OFFER');
+      items.push({
+        id: `offer-${off.id}`,
+        kind: 'offer',
+        badge,
+        label: off.businessName ? `${off.businessName}: ${title}` : title,
+        to: '/offers',
+      });
+    });
+
+    merchantProfileOffers.slice(0, 6).forEach((bus) => {
+      const title =
+        language === 'hi'
+          ? bus.offerTitleHi || bus.offerTitle || ''
+          : bus.offerTitle || '';
+      if (!title.trim()) return;
+      items.push({
+        id: `biz-offer-${bus.id}`,
+        kind: 'offer',
+        badge:
+          bus.offerBadge || (language === 'hi' ? 'डील' : 'DEAL'),
+        label: `${bus.name}: ${title}`,
+        to: '/offers',
+      });
+    });
+
+    // Ensure strip always shows live offer teasers even if no offers are posted yet
+    if (items.length === 0) {
+      const fallbackOffers = liveBusinesses
+        .filter((b) => Boolean((b.offerTitle || '').trim()))
+        .slice(0, 4);
+      if (fallbackOffers.length > 0) {
+        fallbackOffers.forEach((bus) => {
+          items.push({
+            id: `demo-offer-${bus.id}`,
+            kind: 'offer',
+            badge:
+              bus.offerBadge || (language === 'hi' ? 'ऑफर' : 'OFFER'),
+            label: `${bus.name}: ${bus.offerTitle}`,
+            to: '/offers',
+          });
+        });
+      } else {
+        items.push({
+          id: 'offers-cta',
+          kind: 'offer',
+          badge: language === 'hi' ? 'ऑफर' : 'DEALS',
+          label:
+            language === 'hi'
+              ? 'भिलाई-दुर्ग के ताज़ा लोकल ऑफर्स देखें'
+              : 'Tap to explore Today’s Local Offers in Bhilai-Durg',
+          to: '/offers',
+        });
+      }
+    }
+
+    // Interleave Weekly Quiz / Sawal teasers so offers & questions scroll together
+    const quizStatusBadge =
+      quizSettings.mode === 'live'
+        ? language === 'hi'
+          ? 'सवाल LIVE'
+          : 'QUIZ LIVE'
+        : language === 'hi'
+          ? 'साप्ताहिक सवाल'
+          : 'WEEKLY QUIZ';
+
+    items.push({
+      id: 'quiz-main',
+      kind: 'quiz',
+      badge: quizStatusBadge,
+      label:
+        quizSettings.prizeText && quizSettings.mode === 'live'
+          ? `${quizSettings.weekTitle} • ${quizSettings.prizeText}`
+          : language === 'hi'
+            ? 'भिलाई-दुर्ग सवाल खेलें और इनाम जीतें!'
+            : 'Play Bhilai-Durg Weekly Quiz & Win Prizes!',
+    });
+
+    const firstQuestion = quizSettings.questions?.[0]?.question;
+    if (firstQuestion) {
+      items.push({
+        id: 'quiz-q1',
+        kind: 'quiz',
+        badge: language === 'hi' ? 'आज का सवाल' : 'Q&A',
+        label: firstQuestion,
+      });
+    }
+
+    return items;
+  }, [liveOffers, merchantProfileOffers, liveBusinesses, quizSettings, language]);
+
+  const scrollToWeeklyQuiz = () => {
+    const el = document.getElementById('weekly-quiz');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   const allMasterBusinesses = useMemo(() => {
     return liveBusinesses.filter((b) => {
@@ -485,6 +599,64 @@ const Home: React.FC = () => {
                 {language === 'hi' ? 'सब श्रेणियाँ' : 'See All →'}
               </span>
             </Link>
+          </div>
+        </section>
+
+        {/* 3b. Offers & Weekly Quiz Scrolling Patti (moved from Bottom Nav Offers button) */}
+        <section
+          aria-label={
+            language === 'hi' ? 'ताज़ा ऑफर्स और सवाल' : 'Live Offers and Weekly Quiz'
+          }
+          className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-3 w-full overflow-hidden"
+        >
+          <div className="flex items-stretch rounded-2xl overflow-hidden border border-emerald-700/30 bg-gradient-to-r from-brand-navy via-[#062b4d] to-emerald-950 shadow-md">
+            {/* Pinned clickable Offers button */}
+            <Link
+              to="/offers"
+              className="flex-shrink-0 inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-brand-green hover:from-emerald-400 hover:to-emerald-600 text-white font-black text-[11px] sm:text-xs uppercase tracking-wider border-r border-amber-300/60 transition-colors active:scale-[0.98]"
+            >
+              <Tag className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-300 flex-shrink-0" />
+              <span className="whitespace-nowrap">
+                {language === 'hi' ? 'ऑफर्स देखें' : 'Offers'}
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-amber-200 hidden sm:inline flex-shrink-0" />
+            </Link>
+
+            {/* Smooth Auto-Scrolling Ticker Viewport */}
+            <div className="sb-marquee-viewport flex-1 min-w-0 overflow-hidden flex items-center py-2">
+              <div className="sb-marquee-track items-center gap-6 px-4">
+                {[...tickerItems, ...tickerItems].map((item, idx) =>
+                  item.kind === 'offer' ? (
+                    <Link
+                      key={`${item.id}-${idx}`}
+                      to={item.to || '/offers'}
+                      className="inline-flex items-center gap-2 whitespace-nowrap text-xs font-bold text-white hover:text-amber-300 transition-colors flex-shrink-0"
+                    >
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400 text-brand-navy text-[9px] font-black uppercase tracking-wider">
+                        <Tag className="h-2.5 w-2.5" />
+                        {item.badge}
+                      </span>
+                      <span>{item.label}</span>
+                      <span className="text-emerald-400/70 pl-2">•</span>
+                    </Link>
+                  ) : (
+                    <button
+                      key={`${item.id}-${idx}`}
+                      type="button"
+                      onClick={scrollToWeeklyQuiz}
+                      className="inline-flex items-center gap-2 whitespace-nowrap text-xs font-bold text-emerald-100 hover:text-amber-300 transition-colors flex-shrink-0 cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[9px] font-black uppercase tracking-wider">
+                        <Trophy className="h-2.5 w-2.5 text-amber-200" />
+                        {item.badge}
+                      </span>
+                      <span>{item.label}</span>
+                      <span className="text-emerald-400/70 pl-2">•</span>
+                    </button>
+                  )
+                )}
+              </div>
+            </div>
           </div>
         </section>
 

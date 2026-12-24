@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, Tag, Plus, LayoutGrid, User, Store, ShieldCheck } from 'lucide-react';
+import { Home, MessageCircle, Plus, LayoutGrid, User, Store, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import RoleSelectionModal from './RoleSelectionModal';
+import { countTotalUnread, subscribeMyChats } from '../utils/chatApi';
 import {
   ACCOUNT_ROLE_EVENT,
   AccountRole,
@@ -20,9 +21,23 @@ const BottomNav: React.FC = () => {
   const [accountRole, setAccountRole] = useState<AccountRole | null>(() =>
     readAccountRole(user?.uid)
   );
+  const [unreadChats, setUnreadChats] = useState(0);
 
   useEffect(() => {
     setAccountRole(readAccountRole(user?.uid));
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setUnreadChats(0);
+      return;
+    }
+    const unsub = subscribeMyChats(
+      user.uid,
+      (list) => setUnreadChats(countTotalUnread(list, user.uid)),
+      () => setUnreadChats(0)
+    );
+    return () => unsub();
   }, [user?.uid]);
 
   useEffect(() => {
@@ -53,7 +68,7 @@ const BottomNav: React.FC = () => {
   };
 
   const isHome = location.pathname === '/';
-  const isOffers = location.pathname === '/offers';
+  const isChat = location.pathname.startsWith('/chat');
   const isMyAds = location.pathname === '/merchant';
   const isAccount =
     location.pathname === '/account' || location.pathname === '/admin';
@@ -79,16 +94,23 @@ const BottomNav: React.FC = () => {
             </span>
           </Link>
 
-          {/* b. Offers (Today's Local Offers & Weekly Quiz) */}
+          {/* b. Chats (OLX-Style Buyer/Seller Messaging) */}
           <Link
-            to="/offers"
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors ${
-              isOffers ? 'text-emerald-600' : 'text-slate-500 hover:text-brand-navy'
+            to="/chat"
+            className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors ${
+              isChat ? 'text-emerald-600' : 'text-slate-500 hover:text-brand-navy'
             }`}
           >
-            <Tag className={`h-5 w-5 ${isOffers ? 'stroke-[2.5]' : ''}`} />
+            <span className="relative inline-flex">
+              <MessageCircle className={`h-5 w-5 ${isChat ? 'stroke-[2.5]' : ''}`} />
+              {unreadChats > 0 && (
+                <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center shadow-sm leading-none">
+                  {unreadChats > 9 ? '9+' : unreadChats}
+                </span>
+              )}
+            </span>
             <span className="text-[10px] font-black leading-tight">
-              {isHi ? 'ऑफर्स' : 'Offers'}
+              {isHi ? 'चैट' : 'Chats'}
             </span>
           </Link>
 

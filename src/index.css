@@ -71,3 +71,31 @@
     display: none;
   }
 }
+
+@keyframes sb-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.sb-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: sb-marquee 34s linear infinite;
+}
+
+.sb-marquee-viewport:hover .sb-marquee-track,
+.sb-marquee-viewport:focus-within .sb-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-marquee-track {
+    animation: none;
+  }
+}
+
