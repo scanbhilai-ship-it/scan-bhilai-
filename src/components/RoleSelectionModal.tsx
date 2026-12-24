@@ -92,10 +92,10 @@ export const RoleSelectionContent: React.FC<RoleSelectionContentProps> = ({
             </div>
             <div>
               <h3 className="text-lg sm:text-xl font-black text-brand-navy leading-snug">
-                {isHi ? 'मैं ग्राहक हूँ' : 'I am a Customer'}
+                {isHi ? 'मैं यूज़र हूँ' : 'I am a User'}
               </h3>
               <p className="text-[11px] font-black uppercase tracking-wider text-emerald-700 mt-0.5">
-                {isHi ? '(Customer Login)' : '(मैं ग्राहक हूँ)'}
+                {isHi ? '(User Login)' : '(मैं यूज़र हूँ)'}
               </p>
             </div>
             <p className="text-xs sm:text-sm font-medium text-slate-600 leading-relaxed">
@@ -111,10 +111,10 @@ export const RoleSelectionContent: React.FC<RoleSelectionContentProps> = ({
                 : 'Signing in...'
               : isHi
                 ? user
-                  ? 'ग्राहक पैनल खोलें'
+                  ? 'यूज़र पैनल खोलें'
                   : 'Google से लॉगिन करें'
                 : user
-                  ? 'Open Customer Panel'
+                  ? 'Open User Panel'
                   : 'Continue with Google'}
             <ArrowRight className="h-4 w-4" />
           </div>

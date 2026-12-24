@@ -253,14 +253,14 @@ const CustomerAccount: React.FC = () => {
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-emerald-200">
                 <User className="h-3.5 w-3.5" />
-                {isHi ? 'ग्राहक पैनल • Customer Panel' : 'Customer Panel • ग्राहक पैनल'}
+                {isHi ? 'यूज़र पैनल • User Panel' : 'User Panel • यूज़र पैनल'}
               </div>
               <h1 className="text-2xl sm:text-3xl font-black">
                 {user
                   ? user.displayName || user.email
                   : isHi
-                    ? 'नमस्ते ग्राहक!'
-                    : 'Welcome, Customer!'}
+                    ? 'नमस्ते यूज़र!'
+                    : 'Welcome, User!'}
               </h1>
               <p className="text-xs sm:text-sm text-white/80 max-w-xl">
                 {user

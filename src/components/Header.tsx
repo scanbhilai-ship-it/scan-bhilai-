@@ -73,7 +73,7 @@ const Header: React.FC = () => {
 
   const roleNavLinks =
     user && accountRole === 'customer'
-      ? [{ to: '/account', label: isHi ? 'ग्राहक पैनल' : 'Customer Panel' }]
+      ? [{ to: '/account', label: isHi ? 'यूज़र पैनल' : 'User Panel' }]
       : user && accountRole === 'merchant'
         ? [{ to: '/merchant', label: isHi ? 'व्यापारी पैनल' : 'Merchant Panel' }]
         : [];
@@ -86,7 +86,7 @@ const Header: React.FC = () => {
     { to: '/services', label: isHi ? 'डिजिटल सर्विसेज' : 'Digital Services' },
     { to: '/jobs', label: isHi ? 'लोकल जॉब्स' : 'Local Jobs' },
     { to: '/properties', label: isHi ? 'प्रॉपर्टी फाइंडर' : 'Property Finder' },
-    { to: '/opportunities', label: isHi ? 'बिजनेस अवसर नेटवर्क' : 'Business Opportunities' },
+    { to: '/opportunities', label: isHi ? 'व्यापार अवसर' : 'Business Opportunity' },
     { to: '/pricing', label: t.nav.pricing },
     ...roleNavLinks,
     { to: '/about', label: t.nav.about },
@@ -243,7 +243,7 @@ const Header: React.FC = () => {
                 className="hidden sm:inline-flex items-center gap-1.5 bg-emerald-600 text-white px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider hover:bg-emerald-700 transition-all whitespace-nowrap shadow-sm"
               >
                 <User className="h-3.5 w-3.5 flex-shrink-0" />
-                {isHi ? 'ग्राहक पैनल' : 'Customer Panel'}
+                {isHi ? 'यूज़र पैनल' : 'User Panel'}
               </Link>
             ) : user && accountRole === 'merchant' ? (
               <Link
@@ -261,7 +261,7 @@ const Header: React.FC = () => {
                   className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 px-2.5 py-1.5 rounded-full text-[10px] font-black tracking-wide transition-all whitespace-nowrap"
                 >
                   <User className="h-3 w-3 text-emerald-600" />
-                  {isHi ? 'ग्राहक लॉगिन' : 'Customer Login'}
+                  {isHi ? 'यूज़र लॉगिन' : 'User Login'}
                 </button>
                 <button
                   type="button"
@@ -318,7 +318,7 @@ const Header: React.FC = () => {
                   className="flex-1 inline-flex items-center justify-center gap-1.5 bg-emerald-600 text-white px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm"
                 >
                   <User className="h-3 w-3" />
-                  {isHi ? 'ग्राहक पैनल' : 'Customer Panel'}
+                  {isHi ? 'यूज़र पैनल' : 'User Panel'}
                 </Link>
               ) : user && accountRole === 'merchant' ? (
                 <Link
@@ -336,7 +336,7 @@ const Header: React.FC = () => {
                     className="flex-1 inline-flex items-center justify-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1.5 rounded-full text-[10px] font-black tracking-wide"
                   >
                     <User className="h-3 w-3 text-emerald-600" />
-                    {isHi ? 'ग्राहक लॉगिन' : 'Customer Login'}
+                    {isHi ? 'यूज़र लॉगिन' : 'User Login'}
                   </button>
                   <button
                     type="button"

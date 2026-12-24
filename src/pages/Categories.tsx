@@ -281,8 +281,8 @@ const QUICK_HUBS = [
   },
   {
     to: '/opportunities',
-    labelEn: 'Business Opps',
-    labelHi: 'बिजनेस अवसर',
+    labelEn: 'Business Opportunity',
+    labelHi: 'व्यापार अवसर',
     icon: <Handshake className="h-4 w-4" />,
     color: 'bg-amber-500 text-brand-navy',
   },

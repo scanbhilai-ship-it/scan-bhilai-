@@ -25,7 +25,7 @@ import { CITIES, LocalOffer } from '../types';
 
 const Offers: React.FC = () => {
   const { language, t } = useLanguage();
-  const { user } = useBusinesses();
+  const { user, businesses } = useBusinesses();
   const [offers, setOffers] = useState<LocalOffer[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -256,12 +256,16 @@ const Offers: React.FC = () => {
                         </div>
                       )}
 
-                      <div className="mt-3 flex flex-wrap gap-3 text-[11px] font-semibold text-slate-500">
-                        <span className="flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5 text-brand-green" /> {offer.area}
+                      <div className="mt-3 flex flex-wrap gap-3 text-[11px] font-semibold text-slate-600">
+                        <span className="flex items-start gap-1 break-words whitespace-normal min-w-0 max-w-full">
+                          <MapPin className="h-3.5 w-3.5 text-brand-green flex-shrink-0 mt-0.5" />
+                          <span>
+                            {businesses.find((b) => b.id === offer.businessId)?.address ||
+                              offer.area}
+                          </span>
                         </span>
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5 text-amber-600" />
+                        <span className="flex items-center gap-1 whitespace-nowrap">
+                          <Clock className="h-3.5 w-3.5 text-amber-600 flex-shrink-0" />
                           {language === 'hi' ? `तक: ${offer.endDate}` : `Till ${offer.endDate}`}
                         </span>
                       </div>

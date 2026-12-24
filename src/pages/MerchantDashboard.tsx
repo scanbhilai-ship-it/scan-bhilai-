@@ -762,7 +762,7 @@ const MerchantDashboard: React.FC = () => {
               onClick={handleSwitchToCustomer}
               className="text-xs font-bold text-slate-400 hover:text-brand-navy underline underline-offset-4 transition-colors"
             >
-              {language === 'hi' ? 'ग्राहक के रूप में स्विच करें' : 'Switch to Customer Panel'}
+              {language === 'hi' ? 'यूज़र पैनल में स्विच करें' : 'Switch to User Panel'}
             </button>
           </div>
         </div>

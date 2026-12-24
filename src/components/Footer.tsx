@@ -74,7 +74,7 @@ const Footer: React.FC = () => {
             <Link to="/requests" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'सर्विस चाहिए?' : 'Need a Service?'}</Link>
             <Link to="/jobs" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'लोकल जॉब्स' : 'Local Jobs'}</Link>
             <Link to="/properties" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'प्रॉपर्टी फाइंडर' : 'Property Finder'}</Link>
-            <Link to="/opportunities" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'बिजनेस अवसर' : 'Business Opportunities'}</Link>
+            <Link to="/opportunities" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'व्यापार अवसर' : 'Business Opportunity'}</Link>
           </div>
           <div className="flex flex-col gap-2.5">
             <h4 className="text-[10px] font-black uppercase tracking-widest text-brand-navy/40">
@@ -82,7 +82,7 @@ const Footer: React.FC = () => {
             </h4>
             <Link to="/register" className="text-xs font-bold text-slate-600 hover:text-brand-green">{t.nav.register}</Link>
             <Link to="/merchant" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'मर्चेंट डैशबोर्ड' : 'Merchant Dashboard'}</Link>
-            <Link to="/account" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'कस्टमर अकाउंट' : 'My Account'}</Link>
+            <Link to="/account" className="text-xs font-bold text-slate-600 hover:text-brand-green">{language === 'hi' ? 'यूज़र पैनल' : 'User Panel'}</Link>
             <Link to="/pricing" className="text-xs font-bold text-slate-600 hover:text-brand-green">{t.nav.pricing}</Link>
           </div>
           <div className="flex flex-col gap-2.5">

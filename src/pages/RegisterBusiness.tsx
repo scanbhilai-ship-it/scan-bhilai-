@@ -1162,7 +1162,7 @@ const RegisterBusiness: React.FC = () => {
               <div className="grid sm:grid-cols-2 gap-6">
                 <div className="space-y-2">
                   <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">
-                    {language === 'hi' ? 'पता / मार्केट' : 'Shop Address'}
+                    {language === 'hi' ? 'पूरा पता / लैंडमार्क' : 'Full Street Address / Landmark'}
                   </label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
@@ -1175,7 +1175,7 @@ const RegisterBusiness: React.FC = () => {
                         setForm({ ...form, address: e.target.value })
                       }
                       className="w-full pl-11 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-brand-green focus:bg-white font-bold text-slate-800"
-                      placeholder="Civic Centre, Bhilai"
+                      placeholder="e.g. Kailash Nagar, Near St. Thomas College, Bhilai"
                     />
                   </div>
                 </div>

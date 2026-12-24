@@ -261,8 +261,8 @@ const BusinessProfile: React.FC = () => {
       setSaveMessage(
         savedLocal
           ? language === 'hi'
-            ? 'यह दुकान आपके ग्राहक पैनल में सेव हो गई।'
-            : 'Saved to your Customer Panel.'
+            ? 'यह दुकान आपके यूज़र पैनल में सेव हो गई।'
+            : 'Saved to your User Panel.'
           : language === 'hi'
             ? 'पसंदीदा दुकानों से हटाया गया।'
             : 'Removed from Saved Shops.'
@@ -279,8 +279,8 @@ const BusinessProfile: React.FC = () => {
     setSaveMessage(
       saved
         ? language === 'hi'
-          ? 'यह दुकान आपके ग्राहक पैनल में सेव हो गई।'
-          : 'Saved to your Customer Panel.'
+          ? 'यह दुकान आपके यूज़र पैनल में सेव हो गई।'
+          : 'Saved to your User Panel.'
         : language === 'hi'
           ? 'पसंदीदा दुकानों से हटाया गया।'
           : 'Removed from Saved Shops.'
@@ -892,7 +892,14 @@ const BusinessProfile: React.FC = () => {
                 <div className="mt-6 pt-6 border-t border-slate-100 grid sm:grid-cols-2 gap-3 sm:gap-4 text-xs font-bold text-slate-600 w-full max-w-full">
                   <div className="flex items-start gap-2.5 sm:gap-3 bg-slate-50 p-3.5 rounded-2xl min-w-0 w-full max-w-full overflow-hidden">
                     <MapPin className="h-4 w-4 text-brand-green flex-shrink-0 mt-0.5" />
-                    <span className="break-words whitespace-normal min-w-0 flex-1">{business.address || 'Bhilai - Durg, CG'}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 mb-0.5">
+                        {language === 'hi' ? 'पूरा पता / लैंडमार्क' : 'Full Address / Landmark'}
+                      </p>
+                      <span className="block text-slate-700 font-bold break-words whitespace-normal leading-snug">
+                        {business.address || 'Bhilai - Durg, CG'}
+                      </span>
+                    </div>
                   </div>
                   <div className="flex items-start gap-2.5 sm:gap-3 bg-slate-50 p-3.5 rounded-2xl min-w-0 w-full max-w-full overflow-hidden">
                     <Clock className="h-4 w-4 text-brand-navy flex-shrink-0 mt-0.5" />

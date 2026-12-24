@@ -109,13 +109,15 @@ const Home: React.FC = () => {
     [businesses]
   );
 
-  const vipBannerBusinesses = useMemo(
-    () =>
-      liveBusinesses.filter(
-        (b) => b.plan === 'vip' && (Boolean(b.bannerUrl) || b.isFeatured)
-      ),
-    [liveBusinesses]
-  );
+  // Top auto-sliding carousel: show ALL active businesses & demo profiles (16 demo + real ads)
+  // Real ads & VIP/featured profiles appear first, followed by all remaining live & demo profiles.
+  const carouselBusinesses = useMemo(() => {
+    return [...liveBusinesses].sort((a, b) => {
+      const aScore = (a.isDemo ? 0 : 10) + (a.plan === 'vip' ? 5 : a.plan === 'premium' ? 3 : 0) + (a.isFeatured ? 2 : 0);
+      const bScore = (b.isDemo ? 0 : 10) + (b.plan === 'vip' ? 5 : b.plan === 'premium' ? 3 : 0) + (b.isFeatured ? 2 : 0);
+      return bScore - aScore;
+    });
+  }, [liveBusinesses]);
 
   const featured = useMemo(
     () => liveBusinesses.filter((b) => b.isFeatured),
@@ -219,8 +221,8 @@ const Home: React.FC = () => {
           </div>
         )}
 
-        {/* 2. Top VIP Spotlight Banner (right below Header Search Bar) */}
-        <VipBannerCarousel businesses={vipBannerBusinesses} />
+        {/* 2. Top Sliding Banner Carousel for Everyone (All Active Ads & Demo Profiles) */}
+        <VipBannerCarousel businesses={carouselBusinesses} />
 
         {/* 3. Single Compact 2-Row Horizontal Scrollable Category Bar */}
         <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-5">
@@ -284,7 +286,7 @@ const Home: React.FC = () => {
                 },
                 {
                   to: '/opportunities',
-                  label: language === 'hi' ? 'बिजनेस अवसर' : 'Business Opps',
+                  label: language === 'hi' ? 'व्यापार अवसर' : 'Business Opportunity',
                   icon: <Handshake className="h-4 w-4 sm:h-5 sm:w-5" />,
                   badge: 'bg-amber-500 text-brand-navy',
                 },
@@ -539,7 +541,7 @@ const Home: React.FC = () => {
                   className="inline-flex items-center justify-center gap-1.5 bg-amber-50 text-amber-900 border border-amber-200 px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider hover:bg-amber-100"
                 >
                   <Handshake className="h-3.5 w-3.5 text-amber-700" />
-                  {language === 'hi' ? 'बिजनेस अवसर' : 'Opportunities'}
+                  {language === 'hi' ? 'व्यापार अवसर' : 'Business Opportunity'}
                 </Link>
               </div>
             </div>
@@ -587,6 +589,16 @@ const Home: React.FC = () => {
                       ) : null}
                     </div>
                     <h4 className="font-black text-brand-navy text-sm line-clamp-1">{off.title}</h4>
+                    {(() => {
+                      const matchedBiz = liveBusinesses.find((b) => b.id === off.businessId);
+                      const fullAddress = matchedBiz?.address || off.area;
+                      return fullAddress ? (
+                        <p className="flex items-start gap-1 text-[11px] font-semibold text-slate-600 mt-1 break-words whitespace-normal leading-snug">
+                          <MapPin className="h-3.5 w-3.5 text-brand-green flex-shrink-0 mt-0.5" />
+                          <span>{fullAddress}</span>
+                        </p>
+                      ) : null;
+                    })()}
                     <p className="text-[11px] text-slate-500 mt-1">
                       {language === 'hi' ? `वैलिडिटी: ${off.endDate}` : `Valid till ${off.endDate}`}
                     </p>
@@ -642,8 +654,9 @@ const Home: React.FC = () => {
                         {bus.offerTitle}
                       </h4>
                       {bus.address && (
-                        <p className="text-[11px] text-slate-500 mt-1 truncate">
-                          {bus.address}
+                        <p className="flex items-start gap-1 text-[11px] font-semibold text-slate-600 mt-1 break-words whitespace-normal leading-snug">
+                          <MapPin className="h-3.5 w-3.5 text-brand-green flex-shrink-0 mt-0.5" />
+                          <span>{bus.address}</span>
                         </p>
                       )}
                       <div className="mt-auto pt-3">
@@ -744,7 +757,7 @@ const Home: React.FC = () => {
                 <Handshake className="h-5 w-5" />
               </div>
               <h4 className="font-black text-white text-sm uppercase">
-                {language === 'hi' ? 'बिजनेस अवसर नेटवर्क' : 'Opportunity Network'}
+                {language === 'hi' ? 'व्यापार अवसर' : 'Business Opportunity'}
               </h4>
               <p className="text-xs text-white/75">
                 {language === 'hi'
@@ -906,9 +919,9 @@ const Home: React.FC = () => {
                           </div>
                         </div>
                         {bus.address && (
-                          <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 flex items-center gap-1 mb-1.5 sm:mb-2 truncate">
-                            <MapPin className="h-3 w-3 text-brand-green flex-shrink-0" />{' '}
-                            <span className="truncate">{bus.address}</span>
+                          <p className="text-[10px] sm:text-[11px] font-bold text-slate-600 flex items-start gap-1 mb-1.5 sm:mb-2 break-words whitespace-normal leading-snug">
+                            <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-brand-green flex-shrink-0 mt-0.5" />
+                            <span className="min-w-0">{bus.address}</span>
                           </p>
                         )}
                         <p className="hidden sm:block text-sm text-slate-500 font-medium line-clamp-2 mb-3">
