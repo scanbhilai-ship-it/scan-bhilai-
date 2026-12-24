@@ -215,7 +215,7 @@ const Home: React.FC = () => {
         b.name.toLowerCase().includes(q) ||
         b.description.toLowerCase().includes(q) ||
         (b.descriptionHi || '').toLowerCase().includes(q) ||
-        (b.address || '').toLowerCase().includes(q);
+        getDisplayAddress(b).toLowerCase().includes(q);
       return matchesCat && matchesSearch;
     });
   }, [liveBusinesses, masterFilterCategory, searchQuery]);
@@ -309,7 +309,7 @@ const Home: React.FC = () => {
             </Link>
           </div>
 
-          <div className="grid grid-cols-5 sm:grid-cols-6 md:grid-cols-8 gap-2 sm:gap-2.5">
+          <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 sm:gap-2.5">
             {[
               {
                 to: '/directory',
@@ -318,22 +318,28 @@ const Home: React.FC = () => {
                 badge: 'bg-brand-navy text-white',
               },
               {
+                to: '/offers',
+                label: language === 'hi' ? 'ऑफर्स' : 'Local Offers',
+                icon: <Tag className="h-4 w-4 sm:h-5 sm:w-5" />,
+                badge: 'bg-emerald-600 text-white',
+              },
+              {
                 to: '/category/education',
                 label: language === 'hi' ? 'शिक्षा' : 'Education',
                 icon: <GraduationCap className="h-4 w-4 sm:h-5 sm:w-5" />,
                 badge: 'bg-indigo-600 text-white',
               },
               {
-                to: '/category/health',
-                label: language === 'hi' ? 'मेडिकल' : 'Medical',
-                icon: <Stethoscope className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-rose-600 text-white',
-              },
-              {
                 to: '/category/food',
                 label: language === 'hi' ? 'फूड' : 'Food & Cafe',
                 icon: <Utensils className="h-4 w-4 sm:h-5 sm:w-5" />,
                 badge: 'bg-orange-500 text-white',
+              },
+              {
+                to: '/category/health',
+                label: language === 'hi' ? 'मेडिकल' : 'Medical',
+                icon: <Stethoscope className="h-4 w-4 sm:h-5 sm:w-5" />,
+                badge: 'bg-rose-600 text-white',
               },
               {
                 to: '/services',
@@ -346,12 +352,6 @@ const Home: React.FC = () => {
                 label: language === 'hi' ? 'प्रॉपर्टी' : 'Real Estate',
                 icon: <Building2 className="h-4 w-4 sm:h-5 sm:w-5" />,
                 badge: 'bg-slate-700 text-white',
-              },
-              {
-                to: '/offers',
-                label: language === 'hi' ? 'ऑफर्स' : 'Local Offers',
-                icon: <Tag className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-emerald-600 text-white',
               },
               {
                 to: '/opportunities',
@@ -382,30 +382,6 @@ const Home: React.FC = () => {
                 label: t.categories.electronics,
                 icon: <Smartphone className="h-4 w-4 sm:h-5 sm:w-5" />,
                 badge: 'bg-indigo-800 text-white',
-              },
-              {
-                to: '/category/transport',
-                label: t.categories.transport,
-                icon: <Truck className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-amber-600 text-white',
-              },
-              {
-                to: '/category/wedding',
-                label: t.categories.wedding,
-                icon: <Camera className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-fuchsia-600 text-white',
-              },
-              {
-                to: '/category/auto',
-                label: t.categories.auto,
-                icon: <Car className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-slate-800 text-white',
-              },
-              {
-                to: '/category/beauty',
-                label: t.categories.beauty,
-                icon: <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-purple-600 text-white',
               },
             ].map((item) => (
               <Link

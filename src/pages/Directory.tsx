@@ -85,9 +85,9 @@ const Directory: React.FC = () => {
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="flex flex-col min-h-screen"
+      className="flex flex-col min-h-screen w-full max-w-full overflow-x-hidden"
     >
-      <main className="flex-1 bg-[#f8fafc] pb-20">
+      <main className="flex-1 bg-[#f8fafc] pb-20 w-full max-w-full overflow-x-hidden">
         <div className="bg-brand-navy pt-10 pb-16 px-4 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-brand-green/10 rounded-full blur-3xl -mr-32 -mt-32" />
           <div className="max-w-7xl mx-auto flex flex-col items-center relative z-10">

@@ -53,9 +53,9 @@ const CategoryView: React.FC = () => {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="flex flex-col min-h-screen"
+      className="flex flex-col min-h-screen w-full max-w-full overflow-x-hidden"
     >
-      <main className="flex-1 bg-[#f8fafc] py-12 px-4">
+      <main className="flex-1 bg-[#f8fafc] py-12 px-4 w-full max-w-full overflow-x-hidden">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-wrap items-center justify-between gap-4 mb-12">
             <div className="flex items-center gap-6">
