@@ -14,7 +14,12 @@ import {
   sortBusinessesByPlan,
 } from '../utils/planFeatures';
 import { trackBusinessEvent } from '../utils/leadTracker';
-import { fetchPublicOffers, fetchPublicJobs } from '../utils/platformApi';
+import { fetchPublicOffers, fetchPublicJobs, fetchSavedItems, toggleSavedItem } from '../utils/platformApi';
+import {
+  ACCOUNT_ROLE_EVENT,
+  readLocalSavedShops,
+  toggleLocalSavedShop,
+} from '../utils/customerStorage';
 import { LocalOffer, JobListing } from '../types';
 import {
   Briefcase,
@@ -52,6 +57,7 @@ import {
   Star,
   Store,
   MessageSquare,
+  Heart,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -71,7 +77,7 @@ import { getPublicSiteOrigin } from '../utils/siteUrl';
 
 const Home: React.FC = () => {
   const { t, language } = useLanguage();
-  const { businesses, masterSettings, realBusinessCount } = useBusinesses();
+  const { businesses, masterSettings, realBusinessCount, user } = useBusinesses();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [masterFilterCategory, setMasterFilterCategory] = useState<string>('all');
@@ -80,11 +86,74 @@ const Home: React.FC = () => {
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('3m');
   const [liveOffers, setLiveOffers] = useState<LocalOffer[]>([]);
   const [liveJobs, setLiveJobs] = useState<JobListing[]>([]);
+  const [savedBizIds, setSavedBizIds] = useState<string[]>(() =>
+    readLocalSavedShops()
+      .filter((s) => s.itemType === 'business')
+      .map((s) => s.itemId)
+  );
 
   useEffect(() => {
     void fetchPublicOffers(6).then(setLiveOffers);
     void fetchPublicJobs(4).then(setLiveJobs);
   }, []);
+
+  useEffect(() => {
+    const syncLocal = () => {
+      setSavedBizIds(
+        readLocalSavedShops()
+          .filter((s) => s.itemType === 'business')
+          .map((s) => s.itemId)
+      );
+    };
+    window.addEventListener(ACCOUNT_ROLE_EVENT, syncLocal);
+    window.addEventListener('storage', syncLocal);
+    return () => {
+      window.removeEventListener(ACCOUNT_ROLE_EVENT, syncLocal);
+      window.removeEventListener('storage', syncLocal);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    void fetchSavedItems(user.uid)
+      .then((items) => {
+        const cloudIds = items
+          .filter((i) => i.itemType === 'business')
+          .map((i) => i.itemId);
+        const localIds = readLocalSavedShops()
+          .filter((s) => s.itemType === 'business')
+          .map((s) => s.itemId);
+        setSavedBizIds(Array.from(new Set([...localIds, ...cloudIds])));
+      })
+      .catch(() => {});
+  }, [user?.uid]);
+
+  const handleToggleSaveBiz = async (
+    e: React.MouseEvent,
+    bus: Business
+  ) => {
+    e.stopPropagation();
+    const payload = {
+      itemType: 'business' as const,
+      itemId: bus.id,
+      title: bus.name,
+      subtitle: bus.address || bus.category,
+      image: bus.bannerUrl || bus.image || '',
+    };
+    const nowSavedLocal = toggleLocalSavedShop(payload);
+    setSavedBizIds((prev) =>
+      nowSavedLocal
+        ? Array.from(new Set([...prev, bus.id]))
+        : prev.filter((id) => id !== bus.id)
+    );
+    if (user?.uid) {
+      try {
+        await toggleSavedItem(user.uid, payload);
+      } catch {
+        // Local save already succeeded
+      }
+    }
+  };
 
   const categories = [
     { id: 'property', icon: <HomeIcon className="h-5 w-5" />, label: t.categories.property, color: 'bg-indigo-900' },
@@ -104,20 +173,20 @@ const Home: React.FC = () => {
     { id: 'more', icon: <Plus className="h-5 w-5" />, label: t.categories.more, color: 'bg-slate-400' },
   ];
 
+  // Strictly Real Live Ads FIRST (VIP -> PRO -> Starter -> Free), followed by ALL 16 Demo Profiles
+  const sortRealFirstThenDemos = (list: Business[]) => {
+    const real = sortBusinessesByPlan(list.filter((b) => !b.isDemo));
+    const demos = sortBusinessesByPlan(list.filter((b) => Boolean(b.isDemo)));
+    return [...real, ...demos];
+  };
+
   const liveBusinesses = useMemo(
-    () => sortBusinessesByPlan(businesses.filter(isBusinessPubliclyLive)),
+    () => sortRealFirstThenDemos(businesses.filter(isBusinessPubliclyLive)),
     [businesses]
   );
 
-  // Top auto-sliding carousel: show ALL active businesses & demo profiles (16 demo + real ads)
-  // Real ads & VIP/featured profiles appear first, followed by all remaining live & demo profiles.
-  const carouselBusinesses = useMemo(() => {
-    return [...liveBusinesses].sort((a, b) => {
-      const aScore = (a.isDemo ? 0 : 10) + (a.plan === 'vip' ? 5 : a.plan === 'premium' ? 3 : 0) + (a.isFeatured ? 2 : 0);
-      const bScore = (b.isDemo ? 0 : 10) + (b.plan === 'vip' ? 5 : b.plan === 'premium' ? 3 : 0) + (b.isFeatured ? 2 : 0);
-      return bScore - aScore;
-    });
-  }, [liveBusinesses]);
+  // Top auto-sliding carousel: ALL real live businesses first + ALL 16 demo profiles
+  const carouselBusinesses = liveBusinesses;
 
   const featured = useMemo(
     () => liveBusinesses.filter((b) => b.isFeatured),
@@ -221,167 +290,81 @@ const Home: React.FC = () => {
           </div>
         )}
 
-        {/* 2. Top Sliding Banner Carousel for Everyone (All Active Ads & Demo Profiles) */}
-        <VipBannerCarousel businesses={carouselBusinesses} />
-
-        {/* 3. Single Compact 2-Row Horizontal Scrollable Category Bar */}
-        <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-5">
-          <div className="flex items-center justify-between mb-2.5 px-0.5">
-            <h2 className="text-xs sm:text-sm font-black text-brand-navy uppercase tracking-wider flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              {language === 'hi' ? 'कैटेगरी चुनें' : 'Browse Categories'}
-            </h2>
-            <Link
-              to="/categories"
-              className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-700 hover:text-brand-navy transition-colors"
-            >
-              {language === 'hi' ? 'सभी देखें →' : 'See All →'}
-            </Link>
-          </div>
-
-          <div className="w-full max-w-full overflow-x-auto pb-2 px-0.5 scrollbar-hide">
-            <div className="grid grid-rows-2 grid-flow-col auto-cols-[80px] sm:auto-cols-[96px] gap-2 sm:gap-2.5 w-max">
+        {/* 1. Single-Row Horizontal Scrollable Category Strip (right below Search Bar) */}
+        <section className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 pb-1 overflow-hidden">
+          <div className="w-full max-w-full overflow-x-auto pb-1 scrollbar-hide">
+            <div className="flex flex-nowrap items-stretch gap-2 w-max">
               {[
                 {
                   to: '/directory',
                   label: language === 'hi' ? 'सभी खोजें' : 'Explore All',
-                  icon: <Store className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  icon: <Store className="h-4 w-4" />,
                   badge: 'bg-brand-navy text-white',
-                },
-                {
-                  to: '/offers',
-                  label: language === 'hi' ? 'लोकल ऑफर्स' : 'Local Offers',
-                  icon: <Tag className="h-4 w-4 sm:h-5 sm:w-5" />,
-                  badge: 'bg-emerald-600 text-white',
                 },
                 {
                   to: '/category/education',
                   label: language === 'hi' ? 'शिक्षा' : 'Education',
-                  icon: <GraduationCap className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  icon: <GraduationCap className="h-4 w-4" />,
                   badge: 'bg-indigo-600 text-white',
-                },
-                {
-                  to: '/category/food',
-                  label: language === 'hi' ? 'फूड व कैफे' : 'Food & Cafe',
-                  icon: <Utensils className="h-4 w-4 sm:h-5 sm:w-5" />,
-                  badge: 'bg-orange-500 text-white',
                 },
                 {
                   to: '/category/health',
                   label: language === 'hi' ? 'मेडिकल' : 'Medical',
-                  icon: <Stethoscope className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  icon: <Stethoscope className="h-4 w-4" />,
                   badge: 'bg-rose-600 text-white',
+                },
+                {
+                  to: '/category/food',
+                  label: language === 'hi' ? 'फूड व कैफे' : 'Food & Cafe',
+                  icon: <Utensils className="h-4 w-4" />,
+                  badge: 'bg-orange-500 text-white',
                 },
                 {
                   to: '/services',
                   label: language === 'hi' ? 'सर्विसेज' : 'Services',
-                  icon: <Wrench className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  icon: <Wrench className="h-4 w-4" />,
                   badge: 'bg-teal-600 text-white',
                 },
                 {
                   to: '/properties',
                   label: language === 'hi' ? 'रियल एस्टेट' : 'Real Estate',
-                  icon: <Building2 className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  icon: <Building2 className="h-4 w-4" />,
                   badge: 'bg-slate-700 text-white',
+                },
+                {
+                  to: '/offers',
+                  label: language === 'hi' ? 'लोकल ऑफर्स' : 'Local Offers',
+                  icon: <Tag className="h-4 w-4" />,
+                  badge: 'bg-emerald-600 text-white',
                 },
                 {
                   to: '/opportunities',
                   label: language === 'hi' ? 'व्यापार अवसर' : 'Business Opportunity',
-                  icon: <Handshake className="h-4 w-4 sm:h-5 sm:w-5" />,
+                  icon: <Handshake className="h-4 w-4" />,
                   badge: 'bg-amber-500 text-brand-navy',
-                },
-                {
-                  to: '/category/property',
-                  label: t.categories.property,
-                  icon: <HomeIcon className="h-4 w-4 sm:h-5 sm:w-5" />,
-                  badge: 'bg-indigo-900 text-white',
-                },
-                {
-                  to: '/category/hotels',
-                  label: t.categories.hotels,
-                  icon: <Hotel className="h-4 w-4 sm:h-5 sm:w-5" />,
-                  badge: 'bg-blue-800 text-white',
-                },
-                {
-                  to: '/category/industrial',
-                  label: t.categories.industrial,
-                  icon: <Settings className="h-4 w-4 sm:h-5 sm:w-5" />,
-                  badge: 'bg-slate-700 text-white',
-                },
-                {
-                  to: '/category/shops',
-                  label: t.categories.shops,
-                  icon: <ShoppingBag className="h-4 w-4 sm:h-5 sm:w-5" />,
-                  badge: 'bg-pink-600 text-white',
-                },
-                {
-                  to: '/category/repair',
-                  label: t.categories.repair,
-                  icon: <Wrench className="h-4 w-4 sm:h-5 sm:w-5" />,
-                  badge: 'bg-emerald-600 text-white',
-                },
-                {
-                  to: '/category/electronics',
-                  label: t.categories.electronics,
-                  icon: <Smartphone className="h-4 w-4 sm:h-5 sm:w-5" />,
-                  badge: 'bg-indigo-800 text-white',
-                },
-                {
-                  to: '/category/transport',
-                  label: t.categories.transport,
-                  icon: <Truck className="h-4 w-4 sm:h-5 sm:w-5" />,
-                  badge: 'bg-amber-600 text-white',
-                },
-                {
-                  to: '/category/wedding',
-                  label: t.categories.wedding,
-                  icon: <Camera className="h-4 w-4 sm:h-5 sm:w-5" />,
-                  badge: 'bg-fuchsia-600 text-white',
-                },
-                {
-                  to: '/category/gym',
-                  label: t.categories.gym,
-                  icon: <Dumbbell className="h-4 w-4 sm:h-5 sm:w-5" />,
-                  badge: 'bg-emerald-700 text-white',
-                },
-                {
-                  to: '/category/auto',
-                  label: t.categories.auto,
-                  icon: <Car className="h-4 w-4 sm:h-5 sm:w-5" />,
-                  badge: 'bg-slate-800 text-white',
-                },
-                {
-                  to: '/category/beauty',
-                  label: t.categories.beauty,
-                  icon: <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />,
-                  badge: 'bg-purple-600 text-white',
                 },
               ].map((item) => (
                 <Link
                   key={item.to}
                   to={item.to}
-                  className="group bg-white rounded-2xl border border-slate-200/80 hover:border-emerald-400 p-2 sm:p-2.5 flex flex-col items-center justify-center gap-1.5 text-center shadow-sm hover:shadow-md transition-all active:scale-95"
+                  className="group flex-shrink-0 bg-white rounded-2xl border border-slate-200/90 hover:border-emerald-400 px-3 py-2 flex items-center gap-2 shadow-sm hover:shadow transition-all active:scale-95"
                 >
                   <div
-                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform ${item.badge}`}
+                    className={`w-7 h-7 rounded-xl flex items-center justify-center flex-shrink-0 ${item.badge}`}
                   >
                     {item.icon}
                   </div>
-                  <span className="text-[10px] font-black text-brand-navy leading-tight line-clamp-2">
+                  <span className="text-[11px] font-black text-brand-navy whitespace-nowrap">
                     {item.label}
                   </span>
                 </Link>
               ))}
 
-              {/* Final 'See All ->' tile spanning both rows */}
               <Link
                 to="/categories"
-                className="row-span-2 group bg-gradient-to-br from-brand-navy via-emerald-900 to-emerald-700 border border-amber-400/70 rounded-2xl p-2 flex flex-col items-center justify-center gap-2 text-center shadow-md hover:shadow-lg transition-all active:scale-95"
+                className="flex-shrink-0 bg-gradient-to-r from-brand-navy via-emerald-900 to-emerald-700 border border-amber-400/70 rounded-2xl px-3.5 py-2 flex items-center gap-1.5 shadow-sm hover:shadow transition-all active:scale-95"
               >
-                <div className="w-10 h-10 rounded-xl bg-amber-400 text-brand-navy flex items-center justify-center shadow group-hover:translate-x-0.5 transition-transform">
-                  <ArrowRight className="h-5 w-5 stroke-[2.5]" />
-                </div>
-                <span className="text-[10px] sm:text-[11px] font-black text-white leading-tight">
+                <span className="text-[11px] font-black text-amber-300 whitespace-nowrap">
                   {language === 'hi' ? 'सभी देखें →' : 'See All →'}
                 </span>
               </Link>
@@ -389,34 +372,274 @@ const Home: React.FC = () => {
           </div>
         </section>
 
-        {/* 4. Sleek Emerald-Gold Merchant Upgrade Banner Strip */}
-        <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-4">
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-navy via-emerald-900 to-emerald-700 border border-amber-400/60 p-3.5 sm:px-6 sm:py-4 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-amber-400 text-brand-navy flex items-center justify-center flex-shrink-0 shadow">
-                <Crown className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-black text-white leading-snug">
-                  {language === 'hi'
-                    ? 'अपना बिज़नेस सबसे ऊपर दिखाएं (Become a VIP Merchant)'
-                    : 'Showcase Your Business on Top (Become a VIP Merchant)'}
-                </p>
-                <p className="text-[10px] sm:text-xs font-semibold text-emerald-200 mt-0.5">
-                  {language === 'hi'
-                    ? 'गोल्ड VIP बैज, टॉप स्पॉटलाइट बैनर और ज़्यादा ग्राहक कॉल्स पाएं।'
-                    : 'Get Gold VIP badge, top spotlight banner & more local calls.'}
-                </p>
-              </div>
+        {/* 2. Top Auto-Sliding Spotlight Banner (All Real Live Ads First + All 16 Demo Profiles) */}
+        <VipBannerCarousel businesses={carouselBusinesses} />
+
+        {/* 3. Main 2-Column Vertical Scrolling Grid (Real Live Profiles First + All 16 Demo Profiles) */}
+        <section
+          id="master-qr-profiles"
+          className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-6"
+        >
+          <div className="flex flex-wrap items-end justify-between mb-3 gap-2">
+            <div>
+              <span className="text-[9px] sm:text-[10px] font-black text-brand-green uppercase tracking-[0.18em]">
+                {language === 'hi'
+                  ? `${realBusinessCount} असली लाइव विज्ञापन • 16 डेमो प्रोफ़ाइल`
+                  : `${realBusinessCount} Real Live Ads • 16 Demo Profiles`}
+              </span>
+              <h2 className="text-lg sm:text-2xl font-black text-brand-navy flex items-center gap-2 uppercase tracking-tight">
+                <QrCode className="h-5 w-5 text-brand-green flex-shrink-0" />
+                {language === 'hi'
+                  ? 'भिलाई-दुर्ग लाइव बिजनेस डायरेक्टरी'
+                  : 'Local Business Directory'}
+              </h2>
             </div>
             <Link
-              to="/pricing"
-              className="inline-flex items-center justify-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-brand-navy px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider shadow whitespace-nowrap flex-shrink-0 w-full sm:w-auto transition-all active:scale-95"
+              to="/directory"
+              className="text-[10px] font-black text-brand-navy flex items-center gap-1.5 uppercase tracking-wider bg-white px-3.5 py-2 rounded-full shadow-sm border border-slate-200 hover:border-emerald-400"
             >
-              {language === 'hi' ? 'प्लान देखें' : 'View Plans'}
-              <ArrowRight className="h-3.5 w-3.5" />
+              {t.viewAll} ({liveBusinesses.length})
+              <ArrowRight className="h-3 w-3 text-brand-green" />
             </Link>
           </div>
+
+          {/* Quick Category Filter Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-3 mb-2 scrollbar-hide">
+            <button
+              type="button"
+              onClick={() => setMasterFilterCategory('all')}
+              className={`px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider whitespace-nowrap transition-all ${
+                masterFilterCategory === 'all'
+                  ? 'bg-brand-navy text-white shadow-sm'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {t.all} ({liveBusinesses.length})
+            </button>
+            {categories
+              .filter((c) => c.id !== 'more')
+              .map((cat) => (
+                <button
+                  type="button"
+                  key={cat.id}
+                  onClick={() => setMasterFilterCategory(cat.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider whitespace-nowrap transition-all ${
+                    masterFilterCategory === cat.id
+                      ? 'bg-brand-green text-white shadow-sm'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            {masterFilterCategory !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setShowCategoryQr(true)}
+                className="px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider whitespace-nowrap bg-brand-navy text-white flex items-center gap-1 shadow-sm"
+              >
+                <QrCode className="h-3 w-3 text-emerald-400" />
+                {language === 'hi' ? 'कैटेगरी QR' : 'Category QR'}
+              </button>
+            )}
+          </div>
+
+          {(() => {
+            const renderDirectoryCard = (bus: Business) => {
+              const isSaved = savedBizIds.includes(bus.id);
+              const coverImg = bus.bannerUrl || bus.image;
+              return (
+                <div
+                  key={bus.id}
+                  onClick={() => navigate(`/business/${bus.id}`)}
+                  className="group cursor-pointer min-w-0 w-full"
+                >
+                  <motion.div
+                    whileHover={{ y: -3 }}
+                    className={`w-full max-w-full min-w-0 bg-white rounded-2xl overflow-hidden shadow-sm border transition-all h-full flex flex-col ${
+                      bus.isDemo
+                        ? 'border-slate-200/90 hover:border-amber-300'
+                        : 'border-emerald-300 ring-1 ring-emerald-100 hover:border-emerald-500 hover:shadow-lg'
+                    }`}
+                  >
+                    <div className="relative h-32 sm:h-44 overflow-hidden bg-brand-navy">
+                      <img
+                        src={coverImg}
+                        alt={bus.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        referrerPolicy="no-referrer"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+
+                      {/* Dynamic Badge: REAL LIVE AD vs DEMO PROFILE */}
+                      <div className="absolute top-2 left-2 right-11 flex flex-wrap gap-1">
+                        {bus.isDemo ? (
+                          <span className="inline-flex items-center bg-amber-400 text-brand-navy text-[7.5px] sm:text-[9px] font-black px-2 py-0.5 rounded-full shadow uppercase tracking-wide leading-tight">
+                            DEMO PROFILE • डेमो प्रोफ़ाइल
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-0.5 bg-gradient-to-r from-emerald-500 to-amber-400 text-brand-navy text-[7.5px] sm:text-[9px] font-black px-2 py-0.5 rounded-full shadow uppercase tracking-wide leading-tight">
+                            <ShieldCheck className="h-2.5 w-2.5 flex-shrink-0" />
+                            <span>REAL LIVE AD • असली लाइव विज्ञापन</span>
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Save (Heart) Icon Button */}
+                      <button
+                        type="button"
+                        onClick={(e) => void handleToggleSaveBiz(e, bus)}
+                        aria-label={isSaved ? 'Remove from saved' : 'Save shop'}
+                        className={`absolute top-2 right-2 w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shadow-md backdrop-blur-md transition-all active:scale-90 ${
+                          isSaved
+                            ? 'bg-rose-500 text-white'
+                            : 'bg-white/90 text-slate-600 hover:text-rose-500'
+                        }`}
+                      >
+                        <Heart className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isSaved ? 'fill-white' : ''}`} />
+                      </button>
+
+                      {/* Bottom Category & Offer Pill */}
+                      <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1">
+                        <span className="bg-white/90 backdrop-blur-md text-brand-navy text-[8px] sm:text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider truncate">
+                          {t.categories[bus.category as keyof typeof t.categories] || bus.category}
+                        </span>
+                        {(Boolean((bus.offerTitle || '').trim()) ||
+                          Boolean((bus.offerBadge || '').trim())) && (
+                          <span className="bg-gradient-to-r from-amber-400 to-rose-500 text-white text-[8px] sm:text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow whitespace-nowrap">
+                            OFFER
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 sm:p-4 flex-1 flex flex-col min-w-0">
+                      <div className="flex items-start justify-between gap-1 mb-1">
+                        <h3 className="font-black text-xs sm:text-base text-brand-navy uppercase tracking-tight leading-snug break-words whitespace-normal min-w-0">
+                          {bus.name}
+                        </h3>
+                        <div className="hidden sm:flex items-center gap-0.5 bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded-lg text-[10px] font-black flex-shrink-0">
+                          <Star className="h-2.5 w-2.5 fill-amber-500 text-amber-500" />
+                          {bus.rating}
+                        </div>
+                      </div>
+
+                      {/* Complete Full Street Address / Landmark (never truncated) */}
+                      {bus.address && (
+                        <p className="text-[10px] sm:text-[11px] font-semibold text-slate-600 flex items-start gap-1 mb-2 break-words whitespace-normal leading-snug min-w-0">
+                          <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-brand-green flex-shrink-0 mt-0.5" />
+                          <span className="min-w-0 break-words">{bus.address}</span>
+                        </p>
+                      )}
+
+                      <div className="mt-auto flex items-center gap-1.5 pt-2 border-t border-slate-100">
+                        <a
+                          href={`tel:${bus.phone}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            trackBusinessEvent(bus.id, 'calls');
+                          }}
+                          aria-label={t.call}
+                          className="flex-1 flex items-center justify-center gap-1 py-2 bg-brand-navy hover:bg-slate-800 text-white rounded-xl text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all active:scale-95"
+                        >
+                          <Phone className="h-3.5 w-3.5 text-emerald-400" />
+                          <span>{t.call}</span>
+                        </a>
+                        {getPlanCapabilities(bus.plan).whatsapp ? (
+                          <a
+                            href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              trackBusinessEvent(bus.id, 'whatsapp');
+                            }}
+                            aria-label={t.whatsapp}
+                            className="w-9 sm:w-auto sm:px-3 py-2 bg-brand-green hover:bg-emerald-600 text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-all active:scale-95 flex-shrink-0"
+                          >
+                            <Zap className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">{t.whatsapp}</span>
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPreviewQrBusiness(bus);
+                            }}
+                            aria-label="QR"
+                            className="w-9 sm:w-auto sm:px-3 py-2 bg-slate-100 hover:bg-slate-200 text-brand-navy rounded-xl text-[10px] font-black flex items-center justify-center gap-1 flex-shrink-0"
+                          >
+                            <QrCode className="h-3.5 w-3.5 text-brand-green" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </motion.div>
+                </div>
+              );
+            };
+
+            if (allMasterBusinesses.length === 0) {
+              return (
+                <div className="bg-white rounded-3xl p-10 text-center border border-slate-200">
+                  <p className="text-slate-500 font-bold">{t.noBusinessesFound}</p>
+                </div>
+              );
+            }
+
+            // Place the Mid-Page Emerald-Gold Promo Strip cleanly in the middle of the 2-column grid
+            const rawSplit = Math.max(4, Math.ceil(allMasterBusinesses.length / 2));
+            const splitAt =
+              allMasterBusinesses.length > 4
+                ? rawSplit % 2 === 0
+                  ? rawSplit
+                  : Math.min(allMasterBusinesses.length, rawSplit + 1)
+                : allMasterBusinesses.length;
+            const firstHalf = allMasterBusinesses.slice(0, splitAt);
+            const secondHalf = allMasterBusinesses.slice(splitAt);
+
+            return (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
+                  {firstHalf.map(renderDirectoryCard)}
+                </div>
+
+                {/* 4. Mid-Page Emerald-Gold Merchant Promo Strip */}
+                <Link
+                  to="/pricing"
+                  className="block relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-navy via-emerald-900 to-emerald-700 border border-amber-400/70 p-4 sm:px-6 sm:py-5 shadow-lg hover:shadow-xl transition-all group"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-amber-400 text-brand-navy flex items-center justify-center flex-shrink-0 shadow">
+                        <Crown className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-base font-black text-white leading-snug break-words">
+                          दिखेगा तभी तो बिकेगा — Highlight Your Business on Top
+                        </p>
+                        <p className="text-[10px] sm:text-xs font-semibold text-emerald-200 mt-0.5">
+                          {language === 'hi'
+                            ? 'गोल्ड VIP बैज, टॉप स्पॉटलाइट बैनर और ज़्यादा ग्राहक कॉल्स पाएं।'
+                            : 'Get featured on the top sliding banner, Gold VIP badge & more local calls.'}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center justify-center gap-1.5 bg-amber-400 group-hover:bg-amber-300 text-brand-navy px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider shadow whitespace-nowrap flex-shrink-0 w-full sm:w-auto transition-colors">
+                      Upgrade Now →
+                    </span>
+                  </div>
+                </Link>
+
+                {secondHalf.length > 0 && (
+                  <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
+                    {secondHalf.map(renderDirectoryCard)}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </section>
 
         {/* Banner Section */}
@@ -765,240 +988,6 @@ const Home: React.FC = () => {
                   : 'Submit business ideas, find partners, or buy/sell local businesses.'}
               </p>
             </Link>
-          </div>
-        </section>
-
-        {/* Master QR Business Profiles Directory (Live on Master QR Page) */}
-        <section
-          id="master-qr-profiles"
-          className="bg-slate-50 mt-12 py-12 px-4 sm:px-6 lg:px-8 border-y border-slate-200"
-        >
-          <div className="max-w-7xl mx-auto">
-            <div className="flex flex-col md:flex-row md:items-end justify-between mb-6 gap-4">
-              <div className="flex flex-col">
-                <span className="text-[10px] font-black text-brand-green uppercase tracking-[0.2em] mb-1">
-                  {language === 'hi'
-                    ? 'मास्टर QR नेटवर्क के सभी लाइव बिजनेस'
-                    : 'ALL PROFILES ON MASTER QR PAGE'}
-                </span>
-                <h3 className="text-3xl font-black text-brand-navy flex items-center gap-3 uppercase tracking-tighter italic">
-                  <QrCode className="h-7 w-7 text-brand-green" />
-                  {language === 'hi'
-                    ? 'सभी बिजनेस QR प्रोफाइल'
-                    : 'All Business QR Profiles'}
-                </h3>
-              </div>
-              <Link
-                to="/directory"
-                className="text-[10px] font-black text-brand-navy flex items-center gap-2 hover:gap-3 transition-all uppercase tracking-[0.2em] bg-white px-5 py-2.5 rounded-full shadow-sm hover:shadow-md border border-slate-100 group w-fit"
-              >
-                {t.viewAll} ({liveBusinesses.length}){' '}
-                <ArrowRight className="h-3.5 w-3.5 text-brand-green group-hover:translate-x-1 transition-transform" />
-              </Link>
-            </div>
-
-            {/* Category Quick Filter inside Master QR Page */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6">
-              <button
-                onClick={() => setMasterFilterCategory('all')}
-                className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all ${
-                  masterFilterCategory === 'all'
-                    ? 'bg-brand-navy text-white shadow-md'
-                    : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                {t.all} ({liveBusinesses.length})
-              </button>
-              {categories
-                .filter((c) => c.id !== 'more')
-                .map((cat) => (
-                  <button
-                    key={cat.id}
-                    onClick={() => setMasterFilterCategory(cat.id)}
-                    className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all ${
-                      masterFilterCategory === cat.id
-                        ? 'bg-brand-green text-white shadow-md'
-                        : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {cat.label}
-                  </button>
-                ))}
-              {masterFilterCategory !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => setShowCategoryQr(true)}
-                  className="px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest whitespace-nowrap bg-brand-navy text-white flex items-center gap-1.5 shadow-md hover:bg-brand-navy/90 transition-all"
-                >
-                  <QrCode className="h-3.5 w-3.5 text-emerald-400" />
-                  {language === 'hi' ? 'कैटेगरी QR' : 'Category QR'}
-                </button>
-              )}
-            </div>
-
-            {allMasterBusinesses.length > 0 ? (
-              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-                {allMasterBusinesses.map((bus) => (
-                  <div
-                    key={bus.id}
-                    onClick={() => navigate(`/business/${bus.id}`)}
-                    className="group cursor-pointer"
-                  >
-                    <motion.div
-                      whileHover={{ y: -4 }}
-                      className="w-full max-w-full min-w-0 bg-white rounded-2xl sm:rounded-[2rem] overflow-hidden shadow-sm border border-slate-200/80 hover:border-emerald-300 hover:shadow-xl transition-all h-full flex flex-col"
-                    >
-                      <div className="relative h-32 sm:h-48 overflow-hidden">
-                        <img
-                          src={bus.image}
-                          alt={bus.name}
-                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-                          referrerPolicy="no-referrer"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
-
-                        <div className="absolute top-2 left-2 sm:top-4 sm:left-4 flex flex-col gap-1 sm:gap-2">
-                          {bus.isDemo ? (
-                            <div className="bg-amber-500 text-white text-[8px] sm:text-[9px] font-black px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-wider">
-                              {language === 'hi' ? 'DEMO' : 'DEMO'}
-                            </div>
-                          ) : (
-                            bus.isVerified && (
-                              <div className="bg-brand-green text-white text-[8px] sm:text-[10px] font-black px-2 py-0.5 sm:px-3 sm:py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-wider">
-                                <ShieldCheck className="h-2.5 w-2.5 sm:h-3 sm:w-3" /> {t.verified}
-                              </div>
-                            )
-                          )}
-                          {bus.plan === 'vip' && (
-                            <div className="vip-plan text-white text-[8px] sm:text-[10px] font-black px-2 py-0.5 sm:px-3 sm:py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-wider italic">
-                              VIP
-                            </div>
-                          )}
-                          {bus.plan === 'premium' && (
-                            <div className="premium-plan text-white text-[8px] sm:text-[10px] font-black px-2 py-0.5 sm:px-3 sm:py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-wider italic">
-                              PRO
-                            </div>
-                          )}
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setPreviewQrBusiness(bus);
-                          }}
-                          className="absolute top-2 right-2 sm:top-4 sm:right-4 bg-white/95 hover:bg-white text-brand-navy p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl shadow-lg flex items-center gap-1 text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-transform hover:scale-105"
-                          title="View Permanent QR Code"
-                        >
-                          <QrCode className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-brand-green" />
-                          <span className="hidden sm:inline">QR</span>
-                        </button>
-
-                        <div className="absolute bottom-2 left-2 right-2 sm:bottom-4 sm:left-4 sm:right-4 flex items-center justify-between gap-1">
-                          <span className="bg-white/90 backdrop-blur-md text-brand-navy text-[8px] sm:text-[10px] font-black px-2 py-0.5 sm:px-3 sm:py-1 rounded-full uppercase tracking-wider truncate">
-                            {t.categories[bus.category as keyof typeof t.categories] ||
-                              bus.category}
-                          </span>
-                          {(Boolean((bus.offerTitle || '').trim()) ||
-                            Boolean((bus.offerBadge || '').trim())) && (
-                            <span className="bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white text-[8px] sm:text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-lg whitespace-nowrap">
-                              OFFER
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="p-3 sm:p-6 flex-1 flex flex-col">
-                        <div className="flex justify-between items-start mb-1 sm:mb-2 gap-1.5">
-                          <h4 className="font-black text-xs sm:text-xl text-brand-navy uppercase tracking-tight leading-snug line-clamp-2 break-words whitespace-normal min-w-0">
-                            {bus.name}
-                          </h4>
-                          <div className="hidden sm:flex items-center gap-1 bg-brand-gold/10 text-brand-gold px-2 py-1 rounded-lg text-xs font-black flex-shrink-0">
-                            <Star className="h-3 w-3 fill-brand-gold" />{' '}
-                            {bus.rating}
-                          </div>
-                        </div>
-                        {bus.address && (
-                          <p className="text-[10px] sm:text-[11px] font-bold text-slate-600 flex items-start gap-1 mb-1.5 sm:mb-2 break-words whitespace-normal leading-snug">
-                            <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-brand-green flex-shrink-0 mt-0.5" />
-                            <span className="min-w-0">{bus.address}</span>
-                          </p>
-                        )}
-                        <p className="hidden sm:block text-sm text-slate-500 font-medium line-clamp-2 mb-3">
-                          {language === 'hi'
-                            ? bus.descriptionHi || bus.description
-                            : bus.description}
-                        </p>
-                        {bus.isDemo && (
-                          <p className="hidden sm:block text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mb-4">
-                            {language === 'hi'
-                              ? 'यह एक सैंपल प्रोफाइल है, असली रजिस्टर्ड बिजनेस नहीं।'
-                              : 'This is a sample profile, not a real registered business.'}
-                          </p>
-                        )}
-
-                        <div className="mt-auto flex items-center gap-1.5 sm:gap-3 pt-2.5 sm:pt-4 border-t border-slate-100">
-                          <a
-                            href={`tel:${bus.phone}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              trackBusinessEvent(bus.id, 'calls');
-                            }}
-                            aria-label={t.call}
-                            className="flex-1 flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-3 bg-brand-navy text-white rounded-xl sm:rounded-2xl text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all hover:bg-brand-navy/90 active:scale-95"
-                          >
-                            <Phone className="h-3.5 w-3.5" />
-                            <span className="hidden sm:inline">{t.call}</span>
-                          </a>
-                          {getPlanCapabilities(bus.plan).whatsapp ? (
-                            <a
-                              href={`https://wa.me/91${bus.whatsapp.replace(/\D/g, '')}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                trackBusinessEvent(bus.id, 'whatsapp');
-                              }}
-                              aria-label={t.whatsapp}
-                              className="flex-1 flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-3 bg-brand-green text-white rounded-xl sm:rounded-2xl text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all hover:bg-brand-green/90 active:scale-95 shadow-sm"
-                            >
-                              <Zap className="h-3.5 w-3.5" />
-                              <span className="hidden sm:inline">{t.whatsapp}</span>
-                            </a>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                navigate(`/business/${bus.id}`);
-                              }}
-                              className="flex-1 flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-3 bg-slate-100 text-brand-navy rounded-xl sm:rounded-2xl text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all hover:bg-slate-200"
-                            >
-                              <QrCode className="h-3.5 w-3.5" />
-                              <span className="hidden sm:inline">{language === 'hi' ? 'कार्ड देखें' : 'View Card'}</span>
-                            </button>
-                          )}
-                        </div>
-                        <div className="hidden sm:block">
-                          <ShareCopyButtons
-                            compact
-                            className="mt-2.5"
-                            title={bus.name}
-                            text={`Check out ${bus.name} on Scan Bhilai!`}
-                            url={`${getPublicSiteOrigin()}/business/${bus.id}`}
-                            onShare={() => trackBusinessEvent(bus.id, 'shares')}
-                          />
-                        </div>
-                      </div>
-                    </motion.div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="bg-white rounded-3xl p-12 text-center border border-slate-200">
-                <p className="text-slate-500 font-bold">{t.noBusinessesFound}</p>
-              </div>
-            )}
           </div>
         </section>
 

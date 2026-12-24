@@ -119,6 +119,7 @@ export function toggleLocalSavedShop(item: {
   }
   try {
     window.localStorage.setItem(LOCAL_SAVED_SHOPS_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent(ACCOUNT_ROLE_EVENT, { detail: 'saved-changed' }));
   } catch {
     // Ignore storage quota errors
   }
@@ -132,6 +133,7 @@ export function removeLocalSavedShop(itemId: string, itemType: 'business' | 'off
   );
   try {
     window.localStorage.setItem(LOCAL_SAVED_SHOPS_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent(ACCOUNT_ROLE_EVENT, { detail: 'saved-changed' }));
   } catch {
     // Ignore storage quota errors
   }

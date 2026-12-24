@@ -359,23 +359,32 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
   const isAdmin = isAdminEmail(user);
   const isCloudInitialized = Boolean(masterSettings.initialized);
 
-  const visibleCloudBusinesses = cloudActiveBusinesses.filter((b) => {
-    if (b.isSuspended) return false;
-    if (!isBusinessPubliclyLive(b)) return false;
-    if (b.isDemo && !masterSettings.showDemoInPublic) return false;
-    return true;
+  const visibleRealBusinesses = cloudActiveBusinesses.filter(
+    (b) => !b.isDemo && !b.isSuspended && isBusinessPubliclyLive(b)
+  );
+
+  const visibleCloudDemoBusinesses = cloudActiveBusinesses.filter(
+    (b) => b.isDemo && !b.isSuspended && isBusinessPubliclyLive(b)
+  );
+
+  const realBusinessCount = visibleRealBusinesses.length;
+
+  // Always show ALL active real businesses first + ALL 16 demo profiles (deduplicated)
+  // so every visitor, logged-in user, and merchant sees the exact same homepage directory.
+  const combinedDemoMap = new Map<string, Business>();
+  mockBusinesses.forEach((b) => {
+    combinedDemoMap.set(b.id, { ...b, isDemo: true, isVerified: false });
+  });
+  visibleCloudDemoBusinesses.forEach((b) => {
+    combinedDemoMap.set(b.id, { ...b, isDemo: true, isVerified: false });
   });
 
-  const realBusinessCount = cloudActiveBusinesses.filter(
-    (b) => !b.isDemo && !b.isSuspended && isBusinessPubliclyLive(b)
-  ).length;
+  const isUsingDemoData = visibleRealBusinesses.length === 0;
 
-  const isUsingDemoData =
-    !isCloudInitialized && cloudActiveBusinesses.length === 0;
-
-  const businesses: Business[] = isUsingDemoData
-    ? mockBusinesses.map((b) => ({ ...b, isDemo: true, isVerified: false }))
-    : visibleCloudBusinesses;
+  const businesses: Business[] = [
+    ...visibleRealBusinesses,
+    ...Array.from(combinedDemoMap.values()),
+  ];
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -522,16 +531,17 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         if (snap.exists()) {
           return { ...(snap.data() as Business), id: snap.id };
         }
-        if (!isCloudInitialized) {
-          const found = mockBusinesses.find((b) => b.id === id);
-          return found ? { ...found, isDemo: true, isVerified: false } : null;
-        }
-        return null;
+        const found = mockBusinesses.find((b) => b.id === id);
+        return found ? { ...found, isDemo: true, isVerified: false } : null;
       } catch (error) {
+        const found = mockBusinesses.find((b) => b.id === id);
+        if (found) {
+          return { ...found, isDemo: true, isVerified: false };
+        }
         handleFirestoreError(error, OperationType.GET, path);
       }
     },
-    [isCloudInitialized]
+    []
   );
 
   const ensureCloudInitializedFlag = useCallback(async () => {

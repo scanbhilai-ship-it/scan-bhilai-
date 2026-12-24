@@ -26,7 +26,7 @@ import {
 
 const Header: React.FC = () => {
   const { language, setLanguage, t } = useLanguage();
-  const { user, isAdmin, signInWithGoogle } = useBusinesses();
+  const { user, isAdmin } = useBusinesses();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [headerSearch, setHeaderSearch] = useState('');
@@ -111,23 +111,13 @@ const Header: React.FC = () => {
     }
   };
 
-  const handleQuickRoleLogin = async (role: AccountRole) => {
+  const handleUserPanelClick = () => {
     closeMenu();
-    try {
-      let uid = user?.uid || null;
-      if (!uid) {
-        const signedIn = await signInWithGoogle();
-        uid = signedIn?.uid || null;
-      }
-      if (uid) {
-        saveAccountRole(role, uid);
-        navigate(role === 'merchant' ? '/merchant' : '/account');
-      } else {
-        setIsRoleModalOpen(true);
-      }
-    } catch {
-      setIsRoleModalOpen(true);
+    if (user && accountRole === 'customer' && !isAdmin) {
+      navigate('/account');
+      return;
     }
+    setIsRoleModalOpen(true);
   };
 
   const handleSavedClick = () => {
@@ -236,43 +226,15 @@ const Header: React.FC = () => {
               )}
             </button>
 
-            {/* Desktop/Tablet Compact Role Login Buttons */}
-            {user && accountRole === 'customer' ? (
-              <Link
-                to="/account"
-                className="hidden sm:inline-flex items-center gap-1.5 bg-emerald-600 text-white px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider hover:bg-emerald-700 transition-all whitespace-nowrap shadow-sm"
-              >
-                <User className="h-3.5 w-3.5 flex-shrink-0" />
-                {isHi ? 'यूज़र पैनल' : 'User Panel'}
-              </Link>
-            ) : user && accountRole === 'merchant' ? (
-              <Link
-                to="/merchant"
-                className="hidden sm:inline-flex items-center gap-1.5 bg-brand-navy text-white px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider hover:bg-slate-800 transition-all whitespace-nowrap shadow-sm"
-              >
-                <Store className="h-3.5 w-3.5 text-brand-green flex-shrink-0" />
-                {isHi ? 'व्यापारी पैनल' : 'Merchant Panel'}
-              </Link>
-            ) : (
-              <div className="hidden sm:flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => void handleQuickRoleLogin('customer')}
-                  className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 px-2.5 py-1.5 rounded-full text-[10px] font-black tracking-wide transition-all whitespace-nowrap"
-                >
-                  <User className="h-3 w-3 text-emerald-600" />
-                  {isHi ? 'यूज़र लॉगिन' : 'User Login'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleQuickRoleLogin('merchant')}
-                  className="inline-flex items-center gap-1 bg-brand-navy text-white hover:bg-slate-800 px-2.5 py-1.5 rounded-full text-[10px] font-black tracking-wide transition-all whitespace-nowrap shadow-sm"
-                >
-                  <Store className="h-3 w-3 text-brand-gold" />
-                  {isHi ? 'व्यापारी लॉगिन' : 'Merchant Login'}
-                </button>
-              </div>
-            )}
+            {/* Compact 'User Panel' button on both mobile & desktop */}
+            <button
+              type="button"
+              onClick={handleUserPanelClick}
+              className="inline-flex items-center gap-1 sm:gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 sm:px-3 py-1.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shadow-sm active:scale-95"
+            >
+              <User className="h-3 w-3 sm:h-3.5 sm:w-3.5 flex-shrink-0" />
+              <span>{isHi ? 'यूज़र पैनल' : 'User Panel'}</span>
+            </button>
 
             <button
               className="xl:hidden p-1.5 text-brand-navy hover:bg-slate-100 rounded-lg transition-colors relative z-[2000]"
@@ -284,9 +246,9 @@ const Header: React.FC = () => {
           </div>
         </div>
 
-        {/* Row 2: Sleek Rounded Search Bar right below Header (+ mobile compact role buttons) */}
+        {/* Row 2: Compact Sleek Rounded Search Bar right below Header */}
         <div className="border-t border-slate-100 bg-white/95 w-full max-w-full overflow-hidden">
-          <div className="mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8 py-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
+          <div className="mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8 py-2 min-w-0">
             <form onSubmit={handleHeaderSearch} className="relative flex-1 w-full max-w-full min-w-0">
               <div className="flex items-center w-full max-w-full overflow-hidden bg-slate-50 rounded-full border border-slate-200/90 focus-within:bg-white focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-100 pl-3.5 pr-1 py-1 transition-all shadow-inner shadow-slate-100">
                 <Search className="h-4 w-4 text-emerald-600 flex-shrink-0" />
@@ -309,46 +271,6 @@ const Header: React.FC = () => {
                 </button>
               </div>
             </form>
-
-            {/* Compact mobile-only role buttons right under the search bar */}
-            <div className="flex sm:hidden items-center gap-2">
-              {user && accountRole === 'customer' ? (
-                <Link
-                  to="/account"
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 bg-emerald-600 text-white px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm"
-                >
-                  <User className="h-3 w-3" />
-                  {isHi ? 'यूज़र पैनल' : 'User Panel'}
-                </Link>
-              ) : user && accountRole === 'merchant' ? (
-                <Link
-                  to="/merchant"
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 bg-brand-navy text-white px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm"
-                >
-                  <Store className="h-3 w-3 text-brand-gold" />
-                  {isHi ? 'व्यापारी पैनल' : 'Merchant Panel'}
-                </Link>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void handleQuickRoleLogin('customer')}
-                    className="flex-1 inline-flex items-center justify-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1.5 rounded-full text-[10px] font-black tracking-wide"
-                  >
-                    <User className="h-3 w-3 text-emerald-600" />
-                    {isHi ? 'यूज़र लॉगिन' : 'User Login'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleQuickRoleLogin('merchant')}
-                    className="flex-1 inline-flex items-center justify-center gap-1 bg-brand-navy text-white px-2.5 py-1.5 rounded-full text-[10px] font-black tracking-wide shadow-sm"
-                  >
-                    <Store className="h-3 w-3 text-brand-gold" />
-                    {isHi ? 'व्यापारी लॉगिन' : 'Merchant Login'}
-                  </button>
-                </>
-              )}
-            </div>
           </div>
         </div>
       </header>

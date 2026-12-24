@@ -7,7 +7,6 @@ import {
   ArrowRight,
   Sparkles,
   MapPin,
-  Store,
   ShieldCheck,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -116,28 +115,23 @@ const VipBannerCarousel: React.FC<VipBannerCarouselProps> = ({ businesses }) => 
               <div className="absolute inset-0 p-4 sm:p-8 md:p-10 flex flex-col justify-between min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5 pr-8 sm:pr-0">
                   {current.isDemo ? (
-                    <span className="inline-flex items-center gap-1 bg-amber-500 text-white px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-widest shadow">
-                      {isHi ? 'DEMO – सैंपल' : 'DEMO PROFILE'}
-                    </span>
-                  ) : current.isVerified ? (
-                    <span className="inline-flex items-center gap-1 bg-emerald-500 text-white px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-widest shadow">
-                      <ShieldCheck className="h-3 w-3" />
-                      {isHi ? 'वेरिफाइड' : 'VERIFIED'}
+                    <span className="inline-flex items-center gap-1 bg-amber-500 text-brand-navy px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wide shadow">
+                      DEMO PROFILE • डेमो प्रोफ़ाइल
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 bg-emerald-600 text-white px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-widest shadow">
-                      <Store className="h-3 w-3" />
-                      {isHi ? 'लाइव विज्ञापन' : 'LIVE AD'}
+                    <span className="inline-flex items-center gap-1 bg-gradient-to-r from-emerald-500 to-amber-400 text-brand-navy px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wide shadow">
+                      <ShieldCheck className="h-3 w-3" />
+                      LIVE AD • असली लाइव विज्ञापन
                     </span>
                   )}
 
-                  {current.plan === 'vip' && (
+                  {current.plan === 'vip' && !current.isDemo && (
                     <span className="inline-flex items-center gap-1 bg-amber-400 text-brand-navy px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-widest shadow">
                       <Crown className="h-3 w-3" />
                       VIP
                     </span>
                   )}
-                  {current.plan === 'premium' && (
+                  {current.plan === 'premium' && !current.isDemo && (
                     <span className="inline-flex items-center gap-1 bg-sky-500 text-white px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-widest shadow">
                       PRO
                     </span>
