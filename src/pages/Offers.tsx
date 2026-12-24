@@ -22,6 +22,7 @@ import { useBusinesses } from '../context/BusinessContext';
 import { fetchPublicOffers, fetchSavedItems, toggleSavedItem } from '../utils/platformApi';
 import { trackOfferView } from '../utils/siteAnalytics';
 import { CITIES, LocalOffer } from '../types';
+import { getDisplayAddress } from '../utils/locationHelpers';
 
 const Offers: React.FC = () => {
   const { language, t } = useLanguage();
@@ -260,8 +261,10 @@ const Offers: React.FC = () => {
                         <span className="flex items-start gap-1 break-words whitespace-normal min-w-0 max-w-full">
                           <MapPin className="h-3.5 w-3.5 text-brand-green flex-shrink-0 mt-0.5" />
                           <span>
-                            {businesses.find((b) => b.id === offer.businessId)?.address ||
-                              offer.area}
+                            {(() => {
+                              const biz = businesses.find((b) => b.id === offer.businessId);
+                              return biz ? getDisplayAddress(biz) : offer.area;
+                            })()}
                           </span>
                         </span>
                         <span className="flex items-center gap-1 whitespace-nowrap">

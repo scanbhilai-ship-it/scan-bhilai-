@@ -1161,21 +1161,24 @@ const RegisterBusiness: React.FC = () => {
 
               <div className="grid sm:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">
-                    {language === 'hi' ? 'पूरा पता / लैंडमार्क' : 'Full Street Address / Landmark'}
+                  <label className="text-[10px] font-black uppercase text-emerald-700 tracking-widest ml-1">
+                    {language === 'hi'
+                      ? 'पूरा पता / लैंडमार्क (मकान/प्लॉट, सड़क, एरिया, पिनकोड) *'
+                      : 'Full Street Address / Landmark (Plot/Shop, Area, Pincode) *'}
                   </label>
                   <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute top-4 left-0 pl-4 flex items-center pointer-events-none text-brand-green">
                       <MapPin className="h-4 w-4" />
                     </div>
-                    <input
-                      type="text"
+                    <textarea
+                      required
+                      rows={2}
                       value={form.address}
                       onChange={(e) =>
                         setForm({ ...form, address: e.target.value })
                       }
-                      className="w-full pl-11 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-brand-green focus:bg-white font-bold text-slate-800"
-                      placeholder="e.g. Kailash Nagar, Near St. Thomas College, Bhilai"
+                      className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-brand-green focus:bg-white font-bold text-slate-800"
+                      placeholder="e.g. Plot No. 12, Near St. Thomas College, Kailash Nagar, Bhilai - 490006, CG"
                     />
                   </div>
                 </div>

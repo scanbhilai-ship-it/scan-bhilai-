@@ -14,6 +14,7 @@ import {
   sortBusinessesByPlan,
 } from '../utils/planFeatures';
 import { trackBusinessEvent } from '../utils/leadTracker';
+import { getDisplayAddress } from '../utils/locationHelpers';
 import {
   Search,
   ShieldCheck,
@@ -281,10 +282,10 @@ const Directory: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    {bus.address && (
+                    {getDisplayAddress(bus) && (
                       <p className="text-[11px] font-bold text-slate-600 flex items-start gap-1.5 mb-2 break-words whitespace-normal leading-snug">
                         <MapPin className="h-3.5 w-3.5 text-brand-green flex-shrink-0 mt-0.5" />
-                        <span className="min-w-0">{bus.address}</span>
+                        <span className="min-w-0 break-words">{getDisplayAddress(bus)}</span>
                       </p>
                     )}
                     <p className="text-xs sm:text-sm text-slate-500 font-medium line-clamp-2 mb-3">

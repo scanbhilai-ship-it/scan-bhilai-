@@ -42,6 +42,13 @@ import {
 import { submitBusinessLead } from '../utils/monetizationApi';
 import { checkRateLimit, recordRateLimit } from '../utils/security';
 import {
+  getDirectionsHref,
+  getDisplayAddress,
+  getOsmEmbedUrl,
+  isGenericAddress,
+  parseCoordsFromMapsUrl,
+} from '../utils/locationHelpers';
+import {
   Bookmark,
   BookmarkCheck,
   Flag,
@@ -51,6 +58,7 @@ import {
   Phone,
   MessageCircle,
   MapPin,
+  Navigation,
   Share2,
   ShieldCheck,
   Star,
@@ -95,6 +103,7 @@ const BusinessProfile: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [notFoundError, setNotFoundError] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [addressCopied, setAddressCopied] = useState(false);
   const [qrLinkCopied, setQrLinkCopied] = useState(false);
   const [stats, setStats] = useState<BusinessStats | null>(null);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
@@ -662,12 +671,18 @@ const BusinessProfile: React.FC = () => {
     );
   }
 
-  const mapsHref =
-    business.location && business.location.startsWith('http')
-      ? business.location
-      : `https://maps.google.com/?q=${encodeURIComponent(
-          `${business.name} ${business.address || 'Bhilai'}`
-        )}`;
+  const displayAddress = getDisplayAddress(business);
+  const hasDetailedAddress = !isGenericAddress(displayAddress);
+  const mapsHref = getDirectionsHref(business);
+  const mapCoords = parseCoordsFromMapsUrl(business.location || '');
+  const mapEmbedUrl = mapCoords ? getOsmEmbedUrl(mapCoords.lat, mapCoords.lng) : null;
+
+  const copyFullAddress = () => {
+    if (!displayAddress) return;
+    navigator.clipboard?.writeText(`${business.name}\n${displayAddress}`).catch(() => {});
+    setAddressCopied(true);
+    window.setTimeout(() => setAddressCopied(false), 2500);
+  };
 
   const galleryPhotos = [
     business.image,
@@ -789,10 +804,10 @@ const BusinessProfile: React.FC = () => {
                   ({business.reviews} {t.reviewsLabel})
                 </span>
               </div>
-              {business.address && (
-                <div className="flex items-start gap-1.5 text-white/85 font-bold text-xs min-w-0 max-w-full">
-                  <MapPin className="h-4 w-4 text-brand-green flex-shrink-0 mt-0.5" />
-                  <span className="break-words whitespace-normal min-w-0">{business.address}</span>
+              {displayAddress && (
+                <div className="flex items-start gap-1.5 text-white/95 font-bold text-xs min-w-0 max-w-full">
+                  <MapPin className="h-4 w-4 text-emerald-400 flex-shrink-0 mt-0.5" />
+                  <span className="break-words whitespace-normal min-w-0">{displayAddress}</span>
                 </div>
               )}
               {business.timings && (
@@ -896,8 +911,8 @@ const BusinessProfile: React.FC = () => {
                       <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 mb-0.5">
                         {language === 'hi' ? 'पूरा पता / लैंडमार्क' : 'Full Address / Landmark'}
                       </p>
-                      <span className="block text-slate-700 font-bold break-words whitespace-normal leading-snug">
-                        {business.address || 'Bhilai - Durg, CG'}
+                      <span className="block text-slate-800 font-bold break-words whitespace-normal leading-snug">
+                        {displayAddress}
                       </span>
                     </div>
                   </div>
@@ -970,6 +985,129 @@ const BusinessProfile: React.FC = () => {
                   )}
                 </div>
               </div>
+            </section>
+
+            {/* Dedicated Full Address & Visit Directions Card */}
+            <section className="bg-white w-full max-w-full rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-xl border-2 border-emerald-200 overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h3 className="text-lg sm:text-xl font-black text-brand-navy flex items-center gap-2.5 uppercase tracking-tight italic">
+                  <span className="w-9 h-9 rounded-xl bg-emerald-50 text-brand-green flex items-center justify-center flex-shrink-0 border border-emerald-200">
+                    <MapPin className="h-5 w-5" />
+                  </span>
+                  <span>
+                    {language === 'hi'
+                      ? 'पूरा पता और पहुँचने का रास्ता'
+                      : 'Full Address & Visit Us'}
+                  </span>
+                </h3>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={openEditModal}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase tracking-wider hover:bg-amber-200 transition-colors"
+                  >
+                    <Edit3 className="h-3 w-3" />
+                    {language === 'hi' ? 'पता अपडेट करें' : 'Edit Address'}
+                  </button>
+                )}
+              </div>
+
+              {!hasDetailedAddress && canEdit && (
+                <div className="mb-4 bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-3.5 text-xs font-bold flex items-start gap-2.5">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                  <div className="min-w-0 flex-1">
+                    <p className="leading-snug break-words">
+                      {language === 'hi'
+                        ? 'पूरा सड़क पता अभी खाली या अधूरा है। कृपया ऊपर "पता अपडेट करें" दबाकर दुकान/बिल्डिंग, सड़क, लैंडमार्क और पिनकोड जोड़ें ताकि ग्राहक आसानी से पहुँच सकें।'
+                        : 'Full street address is missing or incomplete. Click "Edit Address" to add building/plot number, street, nearby landmark & pincode so customers can visit easily.'}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 sm:p-5 space-y-3">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-emerald-700 mb-1">
+                    {language === 'hi' ? 'स्टेट / सड़क का पूरा पता व लैंडमार्क' : 'Complete Street Address / Landmark'}
+                  </p>
+                  <p className="text-sm sm:text-base font-extrabold text-brand-navy leading-relaxed break-words whitespace-normal">
+                    {displayAddress}
+                  </p>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-2.5 pt-2 border-t border-emerald-200/70 text-xs font-bold text-slate-700">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <Clock className="h-4 w-4 text-brand-green flex-shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <span className="block text-[9px] font-black uppercase tracking-wider text-slate-500">
+                        {language === 'hi' ? 'खुलने का समय' : 'Visiting Hours'}
+                      </span>
+                      <span className="break-words whitespace-normal">
+                        {business.timings || '10:00 AM - 9:00 PM'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2 min-w-0">
+                    <Phone className="h-4 w-4 text-brand-navy flex-shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <span className="block text-[9px] font-black uppercase tracking-wider text-slate-500">
+                        {language === 'hi' ? 'कॉल / हेल्पलाइन' : 'Phone / Helpline'}
+                      </span>
+                      <a
+                        href={`tel:${business.phone}`}
+                        onClick={() => trackBusinessEvent(business.id, 'calls')}
+                        className="text-brand-navy hover:text-brand-green font-black break-words"
+                      >
+                        {business.phone}
+                      </a>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2.5 pt-2">
+                  <a
+                    href={mapsHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => trackBusinessEvent(business.id, 'maps')}
+                    className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-brand-green hover:bg-emerald-600 text-white text-xs font-black uppercase tracking-wider shadow-md transition-all"
+                  >
+                    <Navigation className="h-4 w-4 flex-shrink-0" />
+                    <span>
+                      {language === 'hi' ? 'Google Maps में रास्ता देखें' : 'Get Directions'}
+                    </span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={copyFullAddress}
+                    className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white hover:bg-slate-50 text-brand-navy border border-slate-300 text-xs font-black uppercase tracking-wider transition-all"
+                  >
+                    {addressCopied ? (
+                      <>
+                        <Check className="h-4 w-4 text-emerald-600 flex-shrink-0" />
+                        <span>{language === 'hi' ? 'पता कॉपी हो गया!' : 'Address Copied!'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-4 w-4 text-brand-green flex-shrink-0" />
+                        <span>{language === 'hi' ? 'पूरा पता कॉपी करें' : 'Copy Address'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {mapEmbedUrl && (
+                <div className="mt-4 rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
+                  <iframe
+                    src={mapEmbedUrl}
+                    title={`${business.name} map preview`}
+                    className="w-full h-52 sm:h-60 border-0"
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+              )}
             </section>
 
             {showEnquiry && (
@@ -1174,7 +1312,7 @@ const BusinessProfile: React.FC = () => {
               <ShareCopyButtons
                 className="sm:w-64 flex-shrink-0"
                 title={business.name}
-                text={`Check out ${business.name} on Scan Bhilai! ${business.address || ''}`}
+                text={`Check out ${business.name} on Scan Bhilai! ${displayAddress}`}
                 url={permanentUrl}
                 onShare={() => trackBusinessEvent(business.id, 'shares')}
               />
@@ -1659,22 +1797,31 @@ const BusinessProfile: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-4">
+              <div className="space-y-4">
                 <div>
-                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-                    Address
+                  <label className="text-[10px] font-black uppercase text-emerald-700 tracking-widest">
+                    {language === 'hi'
+                      ? 'पूरा पता / लैंडमार्क (मकान/प्लॉट, सड़क, एरिया, पिनकोड) *'
+                      : 'Full Street Address / Landmark (Plot/Shop, Street, Area, Pincode) *'}
                   </label>
-                  <input
+                  <textarea
+                    required
+                    rows={3}
                     value={editForm.address || ''}
                     onChange={(e) =>
                       setEditForm({ ...editForm, address: e.target.value })
                     }
-                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                    placeholder={
+                      language === 'hi'
+                        ? 'उदा. प्लॉट नं. 12, सेंट थॉमस कॉलेज के पास, कैलाश नगर, भिलाई - 490006, छ.ग.'
+                        : 'e.g. Plot No. 12, Near St. Thomas College, Kailash Nagar, Bhilai - 490006, CG'
+                    }
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm focus:outline-none focus:border-brand-green"
                   />
                 </div>
                 <div>
                   <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-                    Timings
+                    {language === 'hi' ? 'खुलने का समय (Timings)' : 'Timings'}
                   </label>
                   <input
                     value={editForm.timings || ''}

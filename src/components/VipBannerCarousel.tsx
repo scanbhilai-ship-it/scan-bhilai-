@@ -12,6 +12,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { Business } from '../types';
 import { useLanguage } from '../context/LanguageContext';
+import { getDisplayAddress } from '../utils/locationHelpers';
 
 interface VipBannerCarouselProps {
   businesses: Business[];
@@ -92,7 +93,7 @@ const VipBannerCarousel: React.FC<VipBannerCarouselProps> = ({ businesses }) => 
       <div className="p-[2px] rounded-3xl bg-gradient-to-r from-amber-400 via-emerald-500 to-amber-400 shadow-lg shadow-emerald-900/10 w-full max-w-full overflow-hidden">
         <div
           onClick={() => navigate(`/business/${current.id}`)}
-          className="relative h-52 sm:h-64 md:h-72 rounded-[22px] overflow-hidden cursor-pointer group bg-brand-navy w-full max-w-full"
+          className="relative min-h-[15.5rem] sm:min-h-[17.5rem] md:min-h-[19rem] rounded-[22px] overflow-hidden cursor-pointer group bg-brand-navy w-full max-w-full flex flex-col"
         >
           <AnimatePresence initial={false} mode="wait" custom={direction}>
             <motion.div
@@ -102,26 +103,26 @@ const VipBannerCarousel: React.FC<VipBannerCarouselProps> = ({ businesses }) => 
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: direction >= 0 ? '-18%' : '18%', opacity: 0.25 }}
               transition={{ duration: 0.35, ease: 'easeInOut' }}
-              className="absolute inset-0 w-full h-full"
+              className="relative flex-1 w-full flex flex-col"
             >
               <img
                 src={bannerImage}
                 alt={current.name}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                 referrerPolicy="no-referrer"
               />
-              <div className="absolute inset-0 bg-gradient-to-r from-brand-navy/95 via-brand-navy/75 to-brand-navy/25" />
+              <div className="absolute inset-0 bg-gradient-to-r from-brand-navy/95 via-brand-navy/80 to-brand-navy/35" />
 
-              <div className="absolute inset-0 p-4 sm:p-8 md:p-10 flex flex-col justify-between min-w-0">
+              <div className="relative z-[1] flex-1 p-4 pb-10 sm:p-8 sm:pb-10 md:p-10 flex flex-col justify-between gap-3 min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5 pr-8 sm:pr-0">
                   {current.isDemo ? (
-                    <span className="inline-flex items-center gap-1 bg-amber-500 text-brand-navy px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wide shadow">
+                    <span className="inline-flex items-center bg-amber-500 text-brand-navy px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wide shadow">
                       DEMO PROFILE • डेमो प्रोफ़ाइल
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 bg-gradient-to-r from-emerald-500 to-amber-400 text-brand-navy px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wide shadow">
                       <ShieldCheck className="h-3 w-3" />
-                      LIVE AD • असली लाइव विज्ञापन
+                      REAL LIVE AD • असली विज्ञापन
                     </span>
                   )}
 
@@ -145,24 +146,28 @@ const VipBannerCarousel: React.FC<VipBannerCarouselProps> = ({ businesses }) => 
                   )}
                 </div>
 
-                <div className="max-w-xl min-w-0 pr-8 sm:pr-12">
-                  <h4 className="text-lg sm:text-3xl font-black text-white uppercase tracking-tight leading-tight drop-shadow break-words whitespace-normal line-clamp-2">
+                <div className="max-w-2xl min-w-0 px-7 sm:px-10">
+                  <h4 className="text-lg sm:text-3xl font-black text-white uppercase tracking-tight leading-tight drop-shadow break-words whitespace-normal">
                     {current.name}
                   </h4>
                   {current.offerTitle && (
-                    <p className="text-[11px] sm:text-sm text-amber-300 font-bold mt-1 line-clamp-1 break-words">
+                    <p className="text-[11px] sm:text-sm text-amber-300 font-bold mt-1 break-words whitespace-normal leading-snug">
                       {current.offerTitle}
                     </p>
                   )}
-                  {current.address && (
-                    <p className="flex items-start gap-1 text-[10px] sm:text-xs text-emerald-200 font-semibold mt-1 break-words whitespace-normal line-clamp-2">
+                  {getDisplayAddress(current) && (
+                    <div className="mt-2 inline-flex items-start gap-1.5 bg-brand-navy/65 backdrop-blur-sm border border-emerald-400/40 rounded-xl px-2.5 py-1.5 max-w-full">
                       <MapPin className="h-3.5 w-3.5 text-emerald-400 flex-shrink-0 mt-0.5" />
-                      <span>{current.address}</span>
-                    </p>
+                      <span className="text-[10px] sm:text-xs text-emerald-100 font-bold leading-snug break-words whitespace-normal min-w-0">
+                        {getDisplayAddress(current)}
+                      </span>
+                    </div>
                   )}
-                  <div className="mt-3 sm:mt-4 inline-flex items-center gap-1.5 sm:gap-2 bg-white text-brand-navy px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[10px] font-black uppercase tracking-widest group-hover:bg-emerald-400 transition-colors shadow">
-                    {isHi ? 'प्रोफाइल देखें' : 'View Profile'}
-                    <ArrowRight className="h-3.5 w-3.5" />
+                  <div className="mt-3 sm:mt-4">
+                    <span className="inline-flex items-center gap-1.5 sm:gap-2 bg-white text-brand-navy px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[10px] font-black uppercase tracking-widest group-hover:bg-emerald-400 transition-colors shadow">
+                      {isHi ? 'पूरी जानकारी व पता देखें' : 'View Details & Address'}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </span>
                   </div>
                 </div>
               </div>

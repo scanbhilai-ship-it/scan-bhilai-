@@ -1882,13 +1882,15 @@ const AdminDashboard: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-                  Address
+                <label className="text-[10px] font-black uppercase text-emerald-700 tracking-widest">
+                  Full Street Address / Landmark (Plot/Shop, Street, Area, Pincode) *
                 </label>
-                <input
+                <textarea
+                  rows={3}
                   value={form.address}
                   onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                  placeholder="e.g. Plot No. 12, Near St. Thomas College, Kailash Nagar, Bhilai - 490006, CG"
+                  className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm focus:outline-none focus:border-brand-green"
                 />
               </div>
 

@@ -79,6 +79,7 @@ const MerchantDashboard: React.FC = () => {
 
   // Quick edit services / offer / timings for first selected business
   const [editBizId, setEditBizId] = useState('');
+  const [editAddress, setEditAddress] = useState('');
   const [servicesText, setServicesText] = useState('');
   const [editOfferTitle, setEditOfferTitle] = useState('');
   const [savingBiz, setSavingBiz] = useState(false);
@@ -127,6 +128,7 @@ const MerchantDashboard: React.FC = () => {
     }
     if (myBusinesses.length > 0 && !editBizId) {
       setEditBizId(myBusinesses[0].id);
+      setEditAddress(myBusinesses[0].address || '');
       setServicesText((myBusinesses[0].services || []).join(', '));
       setEditOfferTitle(myBusinesses[0].offerTitle || '');
     }
@@ -172,8 +174,12 @@ const MerchantDashboard: React.FC = () => {
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
-      await updateBusiness(editBizId, { services, offerTitle: editOfferTitle });
-      setStatusMsg(language === 'hi' ? 'बिजनेस विवरण अपडेट हो गए!' : 'Business services & offer updated!');
+      await updateBusiness(editBizId, {
+        ...(editAddress.trim() ? { address: editAddress.trim() } : {}),
+        services,
+        offerTitle: editOfferTitle,
+      });
+      setStatusMsg(language === 'hi' ? 'पूरा पता, सेवाएं व ऑफर अपडेट हो गए!' : 'Full address, services & offer updated!');
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Unable to update business.');
     } finally {
@@ -473,13 +479,14 @@ const MerchantDashboard: React.FC = () => {
 
                   <form onSubmit={handleSaveQuickBiz} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
                     <h3 className="font-black text-sm text-brand-navy uppercase">
-                      {language === 'hi' ? 'सेवाएं व मेन ऑफर जल्दी अपडेट करें' : 'Quick Update Services & Main Offer'}
+                      {language === 'hi' ? 'पूरा पता, सेवाएं व मेन ऑफर जल्दी अपडेट करें' : 'Quick Update Full Address, Services & Main Offer'}
                     </h3>
                     <select
                       value={editBizId}
                       onChange={(e) => {
                         const chosen = myBusinesses.find((b) => b.id === e.target.value);
                         setEditBizId(e.target.value);
+                        setEditAddress(chosen?.address || '');
                         setServicesText((chosen?.services || []).join(', '));
                         setEditOfferTitle(chosen?.offerTitle || '');
                       }}
@@ -489,6 +496,17 @@ const MerchantDashboard: React.FC = () => {
                         <option key={b.id} value={b.id}>{b.name}</option>
                       ))}
                     </select>
+                    <textarea
+                      rows={2}
+                      placeholder={
+                        language === 'hi'
+                          ? 'पूरा पता / लैंडमार्क (मकान/प्लॉट, सड़क, एरिया, पिनकोड)'
+                          : 'Full Street Address / Landmark (Plot/Shop, Street, Area, Pincode)'
+                      }
+                      value={editAddress}
+                      onChange={(e) => setEditAddress(e.target.value)}
+                      className="w-full rounded-xl border border-emerald-200 bg-emerald-50/40 px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-brand-green"
+                    />
                     <input
                       placeholder={language === 'hi' ? 'सर्विस कॉमा से अलग लिखें (जैसे AC Repair, Gas Refill)' : 'Services (comma separated)'}
                       value={servicesText}

@@ -174,3 +174,58 @@ export function requestCurrentGpsPosition(): Promise<GeoPoint> {
     );
   });
 }
+
+const GENERIC_ADDRESS_REGEX =
+  /^(bhilai(\s*-\s*durg)?(\s*,?\s*(cg|chhattisgarh))?|durg(\s*,?\s*(cg|chhattisgarh))?|rajnandgaon(\s*,?\s*(cg|chhattisgarh))?|cg|chhattisgarh|\s*)$/i;
+
+/**
+ * Returns true if the address is blank or only contains a broad city fallback like "Bhilai - Durg, CG".
+ */
+export function isGenericAddress(address?: string): boolean {
+  const cleaned = (address || '').trim();
+  if (!cleaned || cleaned.length < 8) return true;
+  return GENERIC_ADDRESS_REGEX.test(cleaned);
+}
+
+/**
+ * Returns the best full street address available for a business.
+ * Falls back to `location` if `address` is empty/generic and `location` contains plain text instead of a URL.
+ */
+export function getDisplayAddress(biz?: {
+  address?: string;
+  location?: string;
+} | null): string {
+  if (!biz) return '';
+  const addr = (biz.address || '').trim();
+  const loc = (biz.location || '').trim();
+  const locIsText = loc && !/^https?:\/\//i.test(loc) && !/^www\./i.test(loc);
+
+  if (addr && !isGenericAddress(addr)) return addr;
+  if (locIsText && !isGenericAddress(loc)) return loc;
+  if (addr) return addr;
+  if (locIsText) return loc;
+  return 'Bhilai - Durg, CG';
+}
+
+export function getDirectionsHref(biz: {
+  name: string;
+  address?: string;
+  location?: string;
+}): string {
+  const loc = (biz.location || '').trim();
+  if (loc && /^https?:\/\//i.test(loc)) {
+    return loc;
+  }
+  const addr = getDisplayAddress(biz);
+  const query = `${biz.name} ${addr || 'Bhilai'}`.trim();
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+export function getOsmEmbedUrl(lat: number, lng: number, delta = 0.0045): string {
+  const left = (lng - delta).toFixed(6);
+  const bottom = (lat - delta).toFixed(6);
+  const right = (lng + delta).toFixed(6);
+  const top = (lat + delta).toFixed(6);
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${left}%2C${bottom}%2C${right}%2C${top}&layer=mapnik&marker=${lat.toFixed(6)}%2C${lng.toFixed(6)}`;
+}
+
