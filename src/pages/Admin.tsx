@@ -37,6 +37,7 @@ import {
   Crown,
   Inbox,
   Trophy,
+  Languages,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -119,7 +120,8 @@ const DEFAULT_FORM = {
 };
 
 const AdminDashboard: React.FC = () => {
-  const { t, language } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
+  const isHi = language === 'hi';
   const navigate = useNavigate();
   const {
     user,
@@ -666,19 +668,19 @@ const AdminDashboard: React.FC = () => {
               Smart QR
             </h1>
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-              Paid Admin Panel
+              {isHi ? 'पेड एडमिन पैनल' : 'Paid Admin Panel'}
             </p>
           </div>
         </div>
 
         <nav className="space-y-1.5 flex-1">
           {[
-            { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
-            { id: 'businesses', label: `Businesses (${adminBusinesses.length})`, icon: <Store className="h-4 w-4" /> },
-            { id: 'leads', label: 'Leads', icon: <Inbox className="h-4 w-4" /> },
-            { id: 'quiz', label: 'Quiz & Winners', icon: <Trophy className="h-4 w-4" /> },
-            { id: 'platform', label: 'Platform Queues', icon: <ShieldCheck className="h-4 w-4" /> },
-            { id: 'masterqr', label: 'Master QR & UPI', icon: <QrCode className="h-4 w-4" /> },
+            { id: 'overview', label: isHi ? 'ओवरव्यू' : 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
+            { id: 'businesses', label: isHi ? `बिज़नेस (${adminBusinesses.length})` : `Businesses (${adminBusinesses.length})`, icon: <Store className="h-4 w-4" /> },
+            { id: 'leads', label: isHi ? 'लीड्स' : 'Leads', icon: <Inbox className="h-4 w-4" /> },
+            { id: 'quiz', label: isHi ? 'क्विज़ व विजेता' : 'Quiz & Winners', icon: <Trophy className="h-4 w-4" /> },
+            { id: 'platform', label: isHi ? 'प्लेटफ़ॉर्म क्यू' : 'Platform Queues', icon: <ShieldCheck className="h-4 w-4" /> },
+            { id: 'masterqr', label: isHi ? 'मास्टर QR व UPI' : 'Master QR & UPI', icon: <QrCode className="h-4 w-4" /> },
           ].map((item) => (
             <button
               key={item.id}
@@ -709,6 +711,15 @@ const AdminDashboard: React.FC = () => {
         </nav>
 
         <div className="mt-6 pt-6 border-t border-slate-100 space-y-3">
+          <button
+            type="button"
+            onClick={() => setLanguage(isHi ? 'en' : 'hi')}
+            className="w-full py-2.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-brand-navy border border-emerald-200 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 transition-colors"
+            aria-label={isHi ? 'भाषा बदलें (English)' : 'Switch Language (हिंदी)'}
+          >
+            <Languages className="h-3.5 w-3.5 text-brand-green" />
+            {isHi ? 'English में देखें' : 'हिंदी में देखें'}
+          </button>
           <p className="text-[10px] font-bold text-slate-400 truncate">
             {user.email}
           </p>
@@ -716,7 +727,7 @@ const AdminDashboard: React.FC = () => {
             onClick={logout}
             className="w-full py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2"
           >
-            <LogOut className="h-3.5 w-3.5" /> Sign Out
+            <LogOut className="h-3.5 w-3.5" /> {isHi ? 'साइन आउट' : 'Sign Out'}
           </button>
         </div>
       </aside>
@@ -742,10 +753,10 @@ const AdminDashboard: React.FC = () => {
           <div className="mb-8 bg-brand-navy text-white rounded-3xl p-6 md:p-8 shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
             <div>
               <span className="inline-block bg-brand-green px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-2">
-                First-Time Cloud Setup
+                {isHi ? 'पहली बार क्लाउड सेटअप' : 'First-Time Cloud Setup'}
               </span>
               <h3 className="text-xl font-black uppercase italic">
-                Import 16 Starter Businesses to Live Database
+                {isHi ? '16 स्टार्टर बिज़नेस लाइव डेटाबेस में जोड़ें' : 'Import 16 Starter Businesses to Live Database'}
               </h3>
               <p className="text-xs text-white/75 mt-1 max-w-xl">
                 Abhi aapka database naya hai. Niche button par click karke sabhi 16 Bhilai-Durg businesses ko Firebase mein save karein taaki aap unke plans, payment aur QR profiles control kar sakein.
@@ -757,7 +768,9 @@ const AdminDashboard: React.FC = () => {
               className="px-6 py-4 bg-brand-green text-white rounded-2xl font-black text-xs uppercase tracking-widest flex items-center gap-2 shadow-lg whitespace-nowrap disabled:opacity-60"
             >
               <UploadCloud className="h-4 w-4" />
-              {busyAction ? 'Importing...' : 'Sync Starter Businesses'}
+              {busyAction
+                ? isHi ? 'इम्पोर्ट हो रहा है...' : 'Importing...'
+                : isHi ? 'स्टार्टर बिज़नेस सिंक करें' : 'Sync Starter Businesses'}
             </button>
           </div>
         )}
@@ -767,26 +780,28 @@ const AdminDashboard: React.FC = () => {
             <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
               <div>
                 <h2 className="text-2xl font-black text-brand-navy uppercase italic">
-                  Paid Network Overview
+                  {isHi ? 'पेड नेटवर्क ओवरव्यू' : 'Paid Network Overview'}
                 </h2>
                 <p className="text-slate-500 text-sm font-bold">
-                  Approve payments before businesses go live on the Master QR Directory.
+                  {isHi
+                    ? 'मास्टर QR डायरेक्टरी में लाइव करने से पहले पेमेंट मंज़ूर करें।'
+                    : 'Approve payments before businesses go live on the Master QR Directory.'}
                 </p>
               </div>
               <button
                 onClick={openAddModal}
                 className="pamphlet-green text-white px-5 py-3 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 shadow-lg"
               >
-                <Plus className="h-4 w-4" /> Add Paid Business
+                <Plus className="h-4 w-4" /> {isHi ? 'पेड बिज़नेस जोड़ें' : 'Add Paid Business'}
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
               {[
-                { label: 'Total Paid Revenue', value: `₹${paidRevenue.toLocaleString('en-IN')}`, icon: <IndianRupee className="h-5 w-5" />, color: 'bg-emerald-600' },
-                { label: 'Live on Master QR', value: activeCount, icon: <QrCode className="h-5 w-5" />, color: 'bg-blue-600' },
-                { label: 'Pending Payments', value: pendingPaymentCount, icon: <AlertCircle className="h-5 w-5" />, color: 'bg-amber-500' },
-                { label: 'Expiring ≤7d / Expired', value: `${expiringSoonCount} / ${expiredCount}`, icon: <Clock className="h-5 w-5" />, color: 'bg-rose-500' },
+                { label: isHi ? 'कुल पेड कमाई' : 'Total Paid Revenue', value: `₹${paidRevenue.toLocaleString('en-IN')}`, icon: <IndianRupee className="h-5 w-5" />, color: 'bg-emerald-600' },
+                { label: isHi ? 'मास्टर QR पर लाइव' : 'Live on Master QR', value: activeCount, icon: <QrCode className="h-5 w-5" />, color: 'bg-blue-600' },
+                { label: isHi ? 'लंबित पेमेंट' : 'Pending Payments', value: pendingPaymentCount, icon: <AlertCircle className="h-5 w-5" />, color: 'bg-amber-500' },
+                { label: isHi ? 'समाप्ति ≤7 दिन / समाप्त' : 'Expiring ≤7d / Expired', value: `${expiringSoonCount} / ${expiredCount}`, icon: <Clock className="h-5 w-5" />, color: 'bg-rose-500' },
               ].map((stat, i) => (
                 <div
                   key={i}
@@ -814,8 +829,14 @@ const AdminDashboard: React.FC = () => {
                 <div className="flex items-center gap-3 text-amber-900 text-xs font-bold">
                   <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0" />
                   <span>
-                    {expiringSoonCount > 0 && `${expiringSoonCount} business(es) expiring within 7 days. `}
-                    {expiredCount > 0 && `${expiredCount} business(es) already expired & auto-hidden from public site.`}
+                    {expiringSoonCount > 0 &&
+                      (isHi
+                        ? `${expiringSoonCount} बिज़नेस अगले 7 दिनों में समाप्त होने वाले हैं। `
+                        : `${expiringSoonCount} business(es) expiring within 7 days. `)}
+                    {expiredCount > 0 &&
+                      (isHi
+                        ? `${expiredCount} बिज़नेस पहले ही समाप्त हो चुके हैं और वेबसाइट से छुपा दिए गए हैं।`
+                        : `${expiredCount} business(es) already expired & auto-hidden from public site.`)}
                   </span>
                 </div>
                 <div className="flex gap-2">
@@ -827,7 +848,7 @@ const AdminDashboard: React.FC = () => {
                       }}
                       className="px-3.5 py-2 bg-amber-500 text-white rounded-xl text-[10px] font-black uppercase tracking-wider"
                     >
-                      View Expiring
+                      {isHi ? 'समाप्ति वाले देखें' : 'View Expiring'}
                     </button>
                   )}
                   {expiredCount > 0 && (
@@ -838,7 +859,7 @@ const AdminDashboard: React.FC = () => {
                       }}
                       className="px-3.5 py-2 bg-rose-600 text-white rounded-xl text-[10px] font-black uppercase tracking-wider"
                     >
-                      View Expired
+                      {isHi ? 'समाप्त देखें' : 'View Expired'}
                     </button>
                   )}
                 </div>
@@ -848,13 +869,13 @@ const AdminDashboard: React.FC = () => {
             <div className="bg-white rounded-3xl border border-slate-100 shadow-xl overflow-hidden">
               <div className="p-6 border-b border-slate-100 flex items-center justify-between">
                 <h3 className="font-black text-brand-navy uppercase italic">
-                  Recent Listings & Payment Status
+                  {isHi ? 'हाल की लिस्टिंग और पेमेंट स्थिति' : 'Recent Listings & Payment Status'}
                 </h3>
                 <button
                   onClick={() => setActiveTab('businesses')}
                   className="text-brand-green text-xs font-black uppercase tracking-widest hover:underline"
                 >
-                  Manage All →
+                  {isHi ? 'सभी मैनेज करें →' : 'Manage All →'}
                 </button>
               </div>
               <div className="overflow-x-auto">
@@ -862,13 +883,13 @@ const AdminDashboard: React.FC = () => {
                   <thead>
                     <tr className="bg-slate-50">
                       <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest">
-                        Business & Plan
+                        {isHi ? 'बिज़नेस और प्लान' : 'Business & Plan'}
                       </th>
                       <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest">
-                        Payment & QR Status
+                        {isHi ? 'पेमेंट और QR स्थिति' : 'Payment & QR Status'}
                       </th>
                       <th className="px-6 py-4 text-[10px] font-black uppercase text-slate-400 tracking-widest text-right">
-                        Actions
+                        {isHi ? 'एक्शन' : 'Actions'}
                       </th>
                     </tr>
                   </thead>
@@ -901,20 +922,23 @@ const AdminDashboard: React.FC = () => {
                           {biz.paymentStatus === 'paid' && biz.isActive ? (
                             biz.plan === 'free' ? (
                               <span className="inline-flex items-center gap-1 text-sky-700 bg-sky-50 px-2.5 py-1 rounded-full text-[10px] font-black uppercase">
-                                <CheckCircle className="h-3 w-3" /> Free Trial Live
+                                <CheckCircle className="h-3 w-3" /> {isHi ? 'फ्री ट्रायल लाइव' : 'Free Trial Live'}
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full text-[10px] font-black uppercase">
-                                <CheckCircle className="h-3 w-3" /> Paid & Live
+                                <CheckCircle className="h-3 w-3" /> {isHi ? 'पेड और लाइव' : 'Paid & Live'}
                               </span>
                             )
                           ) : biz.paymentStatus === 'expired' ? (
                             <span className="inline-flex items-center gap-1 text-red-700 bg-red-50 px-2.5 py-1 rounded-full text-[10px] font-black uppercase">
-                              <XCircle className="h-3 w-3" /> Expired
+                              <XCircle className="h-3 w-3" /> {isHi ? 'समाप्त' : 'Expired'}
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full text-[10px] font-black uppercase">
-                              <AlertCircle className="h-3 w-3" /> {biz.plan === 'free' ? 'Trial Pending' : 'Payment Pending'}
+                              <AlertCircle className="h-3 w-3" />{' '}
+                              {biz.plan === 'free'
+                                ? isHi ? 'ट्रायल लंबित' : 'Trial Pending'
+                                : isHi ? 'पेमेंट लंबित' : 'Payment Pending'}
                             </span>
                           )}
                         </td>
@@ -924,7 +948,9 @@ const AdminDashboard: React.FC = () => {
                               onClick={() => handleApproveAndActivate(biz)}
                               className="px-3 py-1.5 bg-brand-green text-white rounded-lg text-[10px] font-black uppercase"
                             >
-                              {biz.plan === 'free' ? 'Activate Trial' : 'Verify & Activate'}
+                              {biz.plan === 'free'
+                                ? isHi ? 'ट्रायल चालू करें' : 'Activate Trial'
+                                : isHi ? 'सत्यापित व लाइव करें' : 'Verify & Activate'}
                             </button>
                           )}
                           <button
@@ -961,10 +987,12 @@ const AdminDashboard: React.FC = () => {
                 <div className="space-y-1.5">
                   <h3 className="font-black text-brand-navy uppercase italic text-base flex items-center gap-2">
                     <ShieldCheck className="h-5 w-5 text-brand-green flex-shrink-0" />
-                    Known Data Backup (Read-Only)
+                    {isHi ? 'डेटा बैकअप डाउनलोड (रीड-ओनली)' : 'Known Data Backup (Read-Only)'}
                   </h3>
                   <p className="text-xs font-bold text-slate-600">
-                    Downloads explicitly configured Firestore collections &amp; nested subcollections as verified JSON with manifest, timestamps, skipped paths, and errors. Zero database writes occur.
+                    {isHi
+                      ? 'कॉन्फ़िगर किए गए सभी Firestore डेटा और सब-कलेक्शन को वेरिफ़ाइड JSON के रूप में डाउनलोड करें।'
+                      : 'Downloads explicitly configured Firestore collections & nested subcollections as verified JSON with manifest, timestamps, skipped paths, and errors. Zero database writes occur.'}
                   </p>
                 </div>
                 <button
@@ -974,14 +1002,18 @@ const AdminDashboard: React.FC = () => {
                   className="px-5 py-3 bg-brand-navy hover:bg-brand-navy/90 disabled:opacity-60 text-white rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 shadow whitespace-nowrap flex-shrink-0"
                 >
                   <Download className="h-4 w-4 text-emerald-400" />
-                  {backupBusy ? 'Exporting Backup...' : 'Download Backup JSON'}
+                  {backupBusy
+                    ? isHi ? 'बैकअप बन रहा है...' : 'Exporting Backup...'
+                    : isHi ? 'बैकअप JSON डाउनलोड करें' : 'Download Backup JSON'}
                 </button>
               </div>
 
               <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs font-bold text-amber-900 flex items-start gap-2.5">
                 <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
                 <span>
-                  Warning: This is a <strong>Known Data Backup</strong>, NOT a guaranteed complete database export. Unknown collections/subcollections, rules-restricted doc IDs, Auth accounts, and Security Rules are not discovered by the browser SDK.
+                  {isHi
+                    ? 'चेतावनी: यह सिर्फ ज्ञात (Known) कलेक्शन का बैकअप है, पूर्ण डेटाबेस एक्सपोर्ट की गारंटी नहीं है।'
+                    : <>Warning: This is a <strong>Known Data Backup</strong>, NOT a guaranteed complete database export. Unknown collections/subcollections, rules-restricted doc IDs, Auth accounts, and Security Rules are not discovered by the browser SDK.</>}
                 </span>
               </div>
 
@@ -990,7 +1022,9 @@ const AdminDashboard: React.FC = () => {
                 onClick={() => setShowBackupScope((prev) => !prev)}
                 className="text-[11px] font-black uppercase tracking-wider text-brand-navy hover:underline"
               >
-                {showBackupScope ? 'Hide Exact Backup Scope & Limitations ▲' : 'Show Exact Backup Scope & Limitations ▼'}
+                {showBackupScope
+                  ? isHi ? 'बैकअप स्कोप छुपाएं ▲' : 'Hide Exact Backup Scope & Limitations ▲'
+                  : isHi ? 'बैकअप स्कोप व सीमाएं देखें ▼' : 'Show Exact Backup Scope & Limitations ▼'}
               </button>
 
               {showBackupScope && (
@@ -1092,17 +1126,19 @@ const AdminDashboard: React.FC = () => {
             <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
               <div>
                 <h2 className="text-2xl font-black text-brand-navy uppercase italic">
-                  Manage Paid QR Businesses
+                  {isHi ? 'पेड QR बिज़नेस मैनेज करें' : 'Manage Paid QR Businesses'}
                 </h2>
                 <p className="text-xs font-bold text-slate-500">
-                  Verify UPI payments, activate permanent QR codes, edit details, or expire/delete unpaid accounts.
+                  {isHi
+                    ? 'UPI पेमेंट जांचें, स्थायी QR कोड सक्रिय करें, जानकारी बदलें या अनपेड खाते बंद करें।'
+                    : 'Verify UPI payments, activate permanent QR codes, edit details, or expire/delete unpaid accounts.'}
                 </p>
               </div>
               <button
                 onClick={openAddModal}
                 className="pamphlet-green text-white px-5 py-3 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 shadow-lg"
               >
-                <Plus className="h-4 w-4" /> Add Paid Business
+                <Plus className="h-4 w-4" /> {isHi ? 'पेड बिज़नेस जोड़ें' : 'Add Paid Business'}
               </button>
             </div>
 
@@ -1112,12 +1148,34 @@ const AdminDashboard: React.FC = () => {
                 <input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search by business name, UTR payment ref, or ID..."
+                  placeholder={
+                    isHi
+                      ? 'बिज़नेस का नाम, UTR पेमेंट रेफ या ID खोजें...'
+                      : 'Search by business name, UTR payment ref, or ID...'
+                  }
                   className="w-full bg-transparent text-sm font-bold focus:outline-none"
                 />
               </div>
               <div className="flex flex-wrap gap-2">
-                {(['all', 'paid', 'free', 'pending', 'expiring', 'expired'] as const).map((f) => (
+                {(['all', 'paid', 'free', 'pending', 'expiring', 'expired'] as const).map((f) => {
+                  const filterLabels: Record<typeof f, string> = isHi
+                    ? {
+                        all: 'सभी',
+                        paid: 'पेड',
+                        free: 'फ्री',
+                        pending: 'लंबित',
+                        expiring: `समाप्त हो रहे (${expiringSoonCount})`,
+                        expired: 'समाप्त',
+                      }
+                    : {
+                        all: 'all',
+                        paid: 'paid',
+                        free: 'free',
+                        pending: 'pending',
+                        expiring: `Expiring (${expiringSoonCount})`,
+                        expired: 'expired',
+                      };
+                  return (
                   <button
                     key={f}
                     onClick={() => setStatusFilter(f)}
@@ -1129,9 +1187,10 @@ const AdminDashboard: React.FC = () => {
                           : 'bg-slate-100 text-slate-500'
                     }`}
                   >
-                    {f === 'expiring' ? `Expiring (${expiringSoonCount})` : f}
+                    {filterLabels[f]}
                   </button>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -1188,25 +1247,27 @@ const AdminDashboard: React.FC = () => {
                           )}
                         {bizExpired ? (
                           <span className="px-2 py-0.5 bg-red-50 text-red-700 rounded text-[10px] font-black uppercase">
-                            Expired / Paused
+                            {isHi ? 'समाप्त / रुका हुआ' : 'Expired / Paused'}
                           </span>
                         ) : bizExpiring ? (
                           <span className="px-2 py-0.5 bg-amber-100 text-amber-800 rounded text-[10px] font-black uppercase">
-                            {daysLeft}d left • Renew Soon
+                            {isHi ? `${daysLeft} दिन शेष • रिन्यू करें` : `${daysLeft}d left • Renew Soon`}
                           </span>
                         ) : biz.paymentStatus === 'paid' && biz.isActive ? (
                           biz.plan === 'free' ? (
                             <span className="px-2 py-0.5 bg-sky-50 text-sky-700 rounded text-[10px] font-black uppercase">
-                              Free Trial • Live
+                              {isHi ? 'फ्री ट्रायल • लाइव' : 'Free Trial • Live'}
                             </span>
                           ) : (
                             <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded text-[10px] font-black uppercase">
-                              Paid & Live
+                              {isHi ? 'पेड और लाइव' : 'Paid & Live'}
                             </span>
                           )
                         ) : (
                           <span className="px-2 py-0.5 bg-amber-50 text-amber-700 rounded text-[10px] font-black uppercase">
-                            {biz.plan === 'free' ? 'Trial Pending' : 'Payment Pending'}
+                            {biz.plan === 'free'
+                              ? isHi ? 'ट्रायल लंबित' : 'Trial Pending'
+                              : isHi ? 'पेमेंट लंबित' : 'Payment Pending'}
                           </span>
                         )}
                       </div>
@@ -1344,7 +1405,7 @@ const AdminDashboard: React.FC = () => {
                           onClick={() => void handleQuickPlanSave(biz)}
                           className="px-3 py-1.5 rounded-lg bg-brand-navy hover:bg-brand-navy/90 text-white text-[10px] font-black uppercase tracking-wider"
                         >
-                          Save Plan
+                          {isHi ? 'प्लान सेव करें' : 'Save Plan'}
                         </button>
                       </div>
                     </div>
@@ -1363,7 +1424,9 @@ const AdminDashboard: React.FC = () => {
                       }`}
                     >
                       <BadgeCheck className="h-3.5 w-3.5" />
-                      {biz.isVerified ? 'Verified ✓' : 'Approve Verified Badge'}
+                      {biz.isVerified
+                        ? isHi ? 'सत्यापित ✓' : 'Verified ✓'
+                        : isHi ? 'वेरिफ़ाइड बैज दें' : 'Approve Verified Badge'}
                     </button>
 
                     {biz.paymentStatus !== 'paid' || !biz.isActive ? (
@@ -1371,14 +1434,17 @@ const AdminDashboard: React.FC = () => {
                         onClick={() => handleApproveAndActivate(biz)}
                         className="px-3 py-2 bg-brand-green text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow"
                       >
-                        <BadgeCheck className="h-3.5 w-3.5" /> {biz.plan === 'free' ? 'Activate 30d Trial' : 'Verify & Activate'}
+                        <BadgeCheck className="h-3.5 w-3.5" />{' '}
+                        {biz.plan === 'free'
+                          ? isHi ? '30 दिन ट्रायल चालू करें' : 'Activate 30d Trial'
+                          : isHi ? 'सत्यापित व लाइव करें' : 'Verify & Activate'}
                       </button>
                     ) : (
                       <button
                         onClick={() => handleMarkExpired(biz)}
                         className="px-3 py-2 bg-amber-50 text-amber-700 border border-amber-200 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5"
                       >
-                        <EyeOff className="h-3.5 w-3.5" /> Expire / Pause
+                        <EyeOff className="h-3.5 w-3.5" /> {isHi ? 'समाप्त / रोकें' : 'Expire / Pause'}
                       </button>
                     )}
 
@@ -1402,7 +1468,11 @@ const AdminDashboard: React.FC = () => {
                       }`}
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
-                      {waMode === 'expired' ? 'Renew WA' : waMode === 'renewal' ? 'Remind WA' : 'Welcome WA'}
+                      {waMode === 'expired'
+                        ? isHi ? 'रिन्यू WA' : 'Renew WA'
+                        : waMode === 'renewal'
+                          ? isHi ? 'याद दिलाएं WA' : 'Remind WA'
+                          : isHi ? 'वेलकम WA' : 'Welcome WA'}
                     </a>
 
                     <button
@@ -1414,7 +1484,7 @@ const AdminDashboard: React.FC = () => {
                       }`}
                     >
                       {biz.isActive ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                      {biz.isActive ? 'Visible' : 'Hidden'}
+                      {biz.isActive ? (isHi ? 'दिख रहा है' : 'Visible') : (isHi ? 'छुपा है' : 'Hidden')}
                     </button>
 
                     <button
@@ -1425,7 +1495,7 @@ const AdminDashboard: React.FC = () => {
                           : 'bg-slate-50 text-slate-500 border-slate-200'
                       }`}
                     >
-                      <Star className="h-3.5 w-3.5" /> Featured
+                      <Star className="h-3.5 w-3.5" /> {isHi ? 'फ़ीचर्ड' : 'Featured'}
                     </button>
 
                     <button
@@ -1436,7 +1506,9 @@ const AdminDashboard: React.FC = () => {
                           : 'bg-slate-50 text-slate-500 border-slate-200'
                       }`}
                     >
-                      {biz.trustedOffers ? 'Trusted Offers' : 'Manual Offers'}
+                      {biz.trustedOffers
+                        ? isHi ? 'भरोसेमंद ऑफर' : 'Trusted Offers'
+                        : isHi ? 'मैनुअल ऑफर' : 'Manual Offers'}
                     </button>
 
                     <button
@@ -1447,7 +1519,7 @@ const AdminDashboard: React.FC = () => {
                           : 'bg-slate-50 text-slate-500 border-slate-200'
                       }`}
                     >
-                      {biz.isSuspended ? 'Suspended' : 'Suspend'}
+                      {biz.isSuspended ? (isHi ? 'निलंबित' : 'Suspended') : (isHi ? 'रोकें' : 'Suspend')}
                     </button>
 
                     <button
@@ -1461,13 +1533,13 @@ const AdminDashboard: React.FC = () => {
                       onClick={() => openEditModal(biz)}
                       className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-brand-navy rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5"
                     >
-                      <Edit3 className="h-3.5 w-3.5" /> Edit
+                      <Edit3 className="h-3.5 w-3.5" /> {isHi ? 'एडिट' : 'Edit'}
                     </button>
 
                     <button
                       onClick={() => setConfirmDeleteBiz(biz)}
                       className="p-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl"
-                      title="Delete Business"
+                      title={isHi ? 'बिज़नेस हटाएं' : 'Delete Business'}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -1507,12 +1579,12 @@ const AdminDashboard: React.FC = () => {
                   level="H"
                 />
                 <p className="text-[10px] font-black uppercase tracking-widest text-brand-green mt-3">
-                  Permanent Master QR
+                  {isHi ? 'स्थायी मास्टर QR' : 'Permanent Master QR'}
                 </p>
               </div>
               <div className="flex-1 space-y-4">
                 <h2 className="text-2xl font-black text-brand-navy uppercase italic">
-                  Master QR & Payment Collection
+                  {isHi ? 'मास्टर QR और पेमेंट कलेक्शन' : 'Master QR & Payment Collection'}
                 </h2>
                 <p className="text-sm text-slate-600 font-medium leading-relaxed">
                   Yeh aapka <strong>Permanent Master QR Code</strong> hai ({getPublicSiteOrigin()}/). Ismein abhi <strong>{activeCount}</strong> paid active businesses dikh rahe hain. Niche apni UPI ID aur Payment WhatsApp number set karein taaki naye businesses registration par aapko seedha pay kar sakein.
@@ -1528,13 +1600,15 @@ const AdminDashboard: React.FC = () => {
                     }
                     className="pamphlet-green text-white px-5 py-3 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 shadow-lg"
                   >
-                    <Download className="h-4 w-4" /> Download Master QR PNG
+                    <Download className="h-4 w-4" />{' '}
+                    {isHi ? 'मास्टर QR PNG डाउनलोड' : 'Download Master QR PNG'}
                   </button>
                   <Link
                     to="/"
                     className="bg-brand-navy text-white px-5 py-3 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2"
                   >
-                    <ExternalLink className="h-4 w-4" /> Open Master QR Page
+                    <ExternalLink className="h-4 w-4" />{' '}
+                    {isHi ? 'मास्टर QR पेज खोलें' : 'Open Master QR Page'}
                   </Link>
                 </div>
               </div>
@@ -1545,12 +1619,12 @@ const AdminDashboard: React.FC = () => {
               className="bg-white rounded-3xl p-8 border border-slate-200 shadow-lg space-y-5"
             >
               <h3 className="text-lg font-black text-brand-navy uppercase italic">
-                UPI Payment & Master QR Headlines
+                {isHi ? 'UPI पेमेंट और मास्टर QR हेडलाइन' : 'UPI Payment & Master QR Headlines'}
               </h3>
               <div className="grid sm:grid-cols-3 gap-4 bg-emerald-50/50 p-4 rounded-2xl border border-emerald-100">
                 <div>
                   <label className="text-[10px] font-black uppercase text-brand-navy tracking-widest">
-                    Payee Name (Shown in UPI App)
+                    {isHi ? 'भुगतान प्राप्तकर्ता नाम (UPI ऐप में दिखेगा)' : 'Payee Name (Shown in UPI App)'}
                   </label>
                   <input
                     required
@@ -1564,7 +1638,7 @@ const AdminDashboard: React.FC = () => {
                 </div>
                 <div>
                   <label className="text-[10px] font-black uppercase text-brand-navy tracking-widest">
-                    Your UPI ID (For Business Payments)
+                    {isHi ? 'आपकी UPI ID (बिज़नेस पेमेंट के लिए)' : 'Your UPI ID (For Business Payments)'}
                   </label>
                   <input
                     required
@@ -1578,7 +1652,7 @@ const AdminDashboard: React.FC = () => {
                 </div>
                 <div>
                   <label className="text-[10px] font-black uppercase text-brand-navy tracking-widest">
-                    Payment WhatsApp / Phone Number
+                    {isHi ? 'पेमेंट WhatsApp / फ़ोन नंबर' : 'Payment WhatsApp / Phone Number'}
                   </label>
                   <input
                     required
@@ -1595,7 +1669,7 @@ const AdminDashboard: React.FC = () => {
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-                    Master QR Title (English)
+                    {isHi ? 'मास्टर QR शीर्षक (अंग्रेजी)' : 'Master QR Title (English)'}
                   </label>
                   <input
                     value={masterForm.masterTitle}
@@ -1607,7 +1681,7 @@ const AdminDashboard: React.FC = () => {
                 </div>
                 <div>
                   <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-                    Master QR Title (Hindi)
+                    {isHi ? 'मास्टर QR शीर्षक (हिंदी)' : 'Master QR Title (Hindi)'}
                   </label>
                   <input
                     value={masterForm.masterTitleHi}
@@ -1621,7 +1695,7 @@ const AdminDashboard: React.FC = () => {
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-                    Master QR Description (English)
+                    {isHi ? 'मास्टर QR विवरण (अंग्रेजी)' : 'Master QR Description (English)'}
                   </label>
                   <textarea
                     rows={3}
@@ -1634,7 +1708,7 @@ const AdminDashboard: React.FC = () => {
                 </div>
                 <div>
                   <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-                    Master QR Description (Hindi)
+                    {isHi ? 'मास्टर QR विवरण (हिंदी)' : 'Master QR Description (Hindi)'}
                   </label>
                   <textarea
                     rows={3}
@@ -1651,7 +1725,9 @@ const AdminDashboard: React.FC = () => {
                 disabled={busyAction}
                 className="px-6 py-3.5 bg-brand-navy text-white rounded-xl font-black text-xs uppercase tracking-widest shadow-lg"
               >
-                {busyAction ? 'Saving...' : 'Save Payment & Master QR Settings'}
+                {busyAction
+                  ? isHi ? 'सेव हो रहा है...' : 'Saving...'
+                  : isHi ? 'पेमेंट व मास्टर QR सेटिंग्स सेव करें' : 'Save Payment & Master QR Settings'}
               </button>
             </form>
           </motion.div>
@@ -1665,7 +1741,9 @@ const AdminDashboard: React.FC = () => {
             <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
               <div>
                 <h3 className="text-xl font-black text-brand-navy uppercase italic">
-                  {editingBiz ? `Edit: ${editingBiz.name}` : 'Add Paid Permanent QR Business'}
+                  {editingBiz
+                    ? `${isHi ? 'एडिट:' : 'Edit:'} ${editingBiz.name}`
+                    : isHi ? 'नया पेड स्थायी QR बिज़नेस जोड़ें' : 'Add Paid Permanent QR Business'}
                 </h3>
                 <p className="text-xs font-bold text-brand-green mt-1">
                   {editingBiz
@@ -2052,7 +2130,7 @@ const AdminDashboard: React.FC = () => {
                     checked={form.isActive}
                     onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
                   />
-                  Show on Master QR Page
+                  {isHi ? 'मास्टर QR पेज पर दिखाएं' : 'Show on Master QR Page'}
                 </label>
                 <label className="flex items-center gap-2 text-xs font-black text-brand-navy cursor-pointer">
                   <input
@@ -2062,7 +2140,7 @@ const AdminDashboard: React.FC = () => {
                       setForm({ ...form, isVerified: e.target.checked })
                     }
                   />
-                  Verified Badge
+                  {isHi ? 'सत्यापित बैज' : 'Verified Badge'}
                 </label>
                 <label className="flex items-center gap-2 text-xs font-black text-brand-navy cursor-pointer">
                   <input
@@ -2072,7 +2150,7 @@ const AdminDashboard: React.FC = () => {
                       setForm({ ...form, isFeatured: e.target.checked })
                     }
                   />
-                  Featured Highlight
+                  {isHi ? 'फ़ीचर्ड हाइलाइट' : 'Featured Highlight'}
                 </label>
                 <label className="flex items-center gap-2 text-xs font-black text-emerald-800 cursor-pointer">
                   <input
@@ -2082,7 +2160,7 @@ const AdminDashboard: React.FC = () => {
                       setForm({ ...form, hidePhone: e.target.checked })
                     }
                   />
-                  Hide Phone (Chat Only)
+                  {isHi ? 'फ़ोन नंबर छुपाएं (सिर्फ चैट)' : 'Hide Phone (Chat Only)'}
                 </label>
               </div>
 
@@ -2092,14 +2170,18 @@ const AdminDashboard: React.FC = () => {
                   onClick={() => setShowModal(false)}
                   className="flex-1 py-3.5 bg-slate-100 text-slate-600 rounded-xl font-black text-xs uppercase tracking-widest"
                 >
-                  Cancel
+                  {isHi ? 'रद्द करें' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={busyAction}
                   className="flex-1 py-3.5 pamphlet-green text-white rounded-xl font-black text-xs uppercase tracking-widest shadow-lg"
                 >
-                  {busyAction ? 'Saving...' : editingBiz ? 'Update Live Profile' : 'Create Permanent QR'}
+                  {busyAction
+                    ? isHi ? 'सेव हो रहा है...' : 'Saving...'
+                    : editingBiz
+                      ? isHi ? 'लाइव प्रोफ़ाइल अपडेट करें' : 'Update Live Profile'
+                      : isHi ? 'स्थायी QR बनाएं' : 'Create Permanent QR'}
                 </button>
               </div>
             </form>
@@ -2124,7 +2206,7 @@ const AdminDashboard: React.FC = () => {
               <X className="h-5 w-5" />
             </button>
             <span className="inline-block bg-emerald-50 text-brand-green px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-3">
-              Permanent Business QR
+              {isHi ? 'स्थायी बिज़नेस QR' : 'Permanent Business QR'}
             </span>
             <h4 className="font-black text-xl text-brand-navy uppercase tracking-tight mb-4">
               {qrModalBiz.name}
@@ -2210,24 +2292,28 @@ const AdminDashboard: React.FC = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <h4 className="font-black text-lg text-brand-navy uppercase mb-2">
-              Delete Business?
+              {isHi ? 'बिज़नेस हटाएं?' : 'Delete Business?'}
             </h4>
             <p className="text-xs text-slate-500 font-bold mb-6">
-              Are you sure you want to delete <strong>{confirmDeleteBiz.name}</strong>? This removes it from the Master QR page and database.
+              {isHi
+                ? <>क्या आप वाकई <strong>{confirmDeleteBiz.name}</strong> को हटाना चाहते हैं? यह मास्टर QR पेज और डेटाबेस से हट जाएगा।</>
+                : <>Are you sure you want to delete <strong>{confirmDeleteBiz.name}</strong>? This removes it from the Master QR page and database.</>}
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => setConfirmDeleteBiz(null)}
                 className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-black text-xs uppercase"
               >
-                Cancel
+                {isHi ? 'रद्द करें' : 'Cancel'}
               </button>
               <button
                 onClick={handleDeleteConfirm}
                 disabled={busyAction}
                 className="flex-1 py-3 bg-red-600 text-white rounded-xl font-black text-xs uppercase"
               >
-                {busyAction ? 'Deleting...' : 'Delete'}
+                {busyAction
+                  ? isHi ? 'हटाया जा रहा है...' : 'Deleting...'
+                  : isHi ? 'हटाएं' : 'Delete'}
               </button>
             </div>
           </div>

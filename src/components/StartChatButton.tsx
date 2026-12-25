@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
+import { auth } from '../firebase';
 import { useBusinesses } from '../context/BusinessContext';
 import { useLanguage } from '../context/LanguageContext';
 import { ChatListingType } from '../types';
-import { createOrOpenChat } from '../utils/chatApi';
+import { createOrOpenChat, formatChatError } from '../utils/chatApi';
 
 interface StartChatButtonProps {
   listingType: ChatListingType;
@@ -38,6 +39,21 @@ const StartChatButton: React.FC<StartChatButtonProps> = ({
   const { language } = useLanguage();
   const isHi = language === 'hi';
   const [busy, setBusy] = useState(false);
+  const [toastMsg, setToastMsg] = useState('');
+
+  useEffect(() => {
+    if (!toastMsg) return;
+    const timer = window.setTimeout(() => setToastMsg(''), 4500);
+    return () => window.clearTimeout(timer);
+  }, [toastMsg]);
+
+  const showError = (msg: string) => {
+    if (onError) {
+      onError(msg);
+    } else {
+      setToastMsg(msg);
+    }
+  };
 
   const handleClick = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -48,21 +64,21 @@ const StartChatButton: React.FC<StartChatButtonProps> = ({
       const msg = isHi
         ? 'यह सैंपल डेमो प्रोफाइल है — असली रजिस्टर्ड बिजनेस पर लाइव चैट चालू रहती है।'
         : 'Sample demo profile — live in-app chat is active on real registered listings.';
-      if (onError) {
-        onError(msg);
-      } else {
-        navigate('/chat');
-      }
+      showError(msg);
       return;
     }
 
     setBusy(true);
     try {
-      let currentUser = user;
+      let currentUser = auth.currentUser || user;
       if (!currentUser) {
         currentUser = await signInWithGoogle();
         if (!currentUser) {
-          setBusy(false);
+          showError(
+            isHi
+              ? 'चैट शुरू करने के लिए कृपया Google से लॉगिन करें।'
+              : 'Please sign in with Google to start chatting.'
+          );
           return;
         }
       }
@@ -82,31 +98,38 @@ const StartChatButton: React.FC<StartChatButtonProps> = ({
       });
       navigate(`/chat/${chatId}`);
     } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : isHi
-            ? 'चैट शुरू करने में समस्या आई।'
-            : 'Could not start chat right now.';
-      if (onError) {
-        onError(msg);
-      }
+      showError(formatChatError(err, isHi));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <button
-      type="button"
-      onClick={(e) => void handleClick(e)}
-      disabled={busy}
-      aria-label={label || (isHi ? 'चैट करें' : 'Chat')}
-      className={className}
-    >
-      <MessageCircle className={iconClassName} />
-      <span>{busy ? (isHi ? '...' : '...') : label || (isHi ? 'चैट' : 'Chat')}</span>
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={(e) => void handleClick(e)}
+        disabled={busy}
+        aria-label={label || (isHi ? 'चैट करें' : 'Chat')}
+        className={className}
+      >
+        <MessageCircle className={iconClassName} />
+        <span>{busy ? '...' : label || (isHi ? 'चैट' : 'Chat')}</span>
+      </button>
+
+      {toastMsg && (
+        <div
+          role="status"
+          onClick={(e) => {
+            e.stopPropagation();
+            setToastMsg('');
+          }}
+          className="fixed bottom-24 lg:bottom-6 inset-x-4 sm:left-auto sm:right-6 sm:max-w-sm z-[1600] bg-brand-navy text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-2xl border border-amber-400/50 cursor-pointer"
+        >
+          {toastMsg}
+        </div>
+      )}
+    </>
   );
 };
 

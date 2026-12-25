@@ -13,15 +13,18 @@ import {
   CheckCheck,
   Inbox,
   Lock,
+  RefreshCw,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import { ChatListingType, ChatMessage, ChatThread } from '../types';
 import {
+  formatChatError,
   getTimestampMs,
   getUnreadCountForUser,
   markChatRead,
   sendChatMessage,
+  subscribeChatById,
   subscribeChatMessages,
   subscribeMyChats,
 } from '../utils/chatApi';
@@ -76,60 +79,97 @@ const Chat: React.FC = () => {
 
   const [chats, setChats] = useState<ChatThread[]>([]);
   const [chatsLoading, setChatsLoading] = useState(true);
+  const [chatsError, setChatsError] = useState('');
+  const [directChat, setDirectChat] = useState<ChatThread | null>(null);
+  const [directChatLoading, setDirectChatLoading] = useState(false);
   const [filterMode, setFilterMode] = useState<'all' | 'buying' | 'selling'>('all');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messagesError, setMessagesError] = useState('');
+  const [retryTick, setRetryTick] = useState(0);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const endOfMessagesRef = useRef<HTMLDivElement>(null);
+  const [authError, setAuthError] = useState('');
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!authReady) return;
     if (!user?.uid) {
       setChats([]);
       setChatsLoading(false);
+      setChatsError('');
       return;
     }
     setChatsLoading(true);
+    setChatsError('');
     const unsub = subscribeMyChats(
       user.uid,
       (list) => {
         setChats(list);
         setChatsLoading(false);
+        setChatsError('');
       },
-      () => {
+      (err) => {
         setChatsLoading(false);
+        setChatsError(formatChatError(err, isHi));
       }
     );
     return unsub;
-  }, [authReady, user?.uid]);
+  }, [authReady, user?.uid, retryTick, isHi]);
 
-  const activeChat = useMemo(
-    () => (chatId ? chats.find((c) => c.id === chatId) || null : null),
-    [chats, chatId]
-  );
+  // Direct single-thread fallback so /chat/:chatId always resolves immediately
+  useEffect(() => {
+    if (!authReady || !user?.uid || !chatId) {
+      setDirectChat(null);
+      setDirectChatLoading(false);
+      return;
+    }
+    setDirectChatLoading(true);
+    const unsub = subscribeChatById(
+      chatId,
+      (thread) => {
+        setDirectChat(thread);
+        setDirectChatLoading(false);
+      },
+      (err) => {
+        setDirectChatLoading(false);
+        setErrorMsg((prev) => prev || formatChatError(err, isHi));
+      }
+    );
+    return unsub;
+  }, [authReady, user?.uid, chatId, retryTick, isHi]);
+
+  const activeChat = useMemo(() => {
+    if (!chatId) return null;
+    if (directChat && directChat.id === chatId) return directChat;
+    return chats.find((c) => c.id === chatId) || null;
+  }, [chats, directChat, chatId]);
 
   useEffect(() => {
     if (!user?.uid || !chatId) {
       setMessages([]);
       setMessagesLoading(false);
+      setMessagesError('');
       return;
     }
     setMessagesLoading(true);
+    setMessagesError('');
     setErrorMsg('');
     const unsub = subscribeChatMessages(
       chatId,
       (list) => {
         setMessages(list);
         setMessagesLoading(false);
+        setMessagesError('');
       },
-      () => {
+      (err) => {
         setMessagesLoading(false);
+        setMessagesError(formatChatError(err, isHi));
       }
     );
     return unsub;
-  }, [user?.uid, chatId]);
+  }, [user?.uid, chatId, retryTick, isHi]);
 
   // Clear unread counter when viewing an active conversation
   useEffect(() => {
@@ -140,9 +180,11 @@ const Chat: React.FC = () => {
     }
   }, [user?.uid, activeChat?.id, activeChat?.unreadByBuyer, activeChat?.unreadBySeller]);
 
-  // Scroll to bottom when new messages arrive
+  // Scroll only the messages list container (keeps header pinned on mobile)
   useEffect(() => {
-    endOfMessagesRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   }, [messages.length, activeChat?.id]);
 
   const filteredChats = useMemo(() => {
@@ -166,6 +208,15 @@ const Chat: React.FC = () => {
         'Exact location & timings?',
       ];
 
+  const handleSignIn = async () => {
+    setAuthError('');
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setAuthError(formatChatError(err, isHi));
+    }
+  };
+
   const handleSend = async (textToSend?: string) => {
     const content = (textToSend ?? draft).trim();
     if (!content || !user?.uid || !activeChat || sending) return;
@@ -175,18 +226,11 @@ const Chat: React.FC = () => {
     try {
       await sendChatMessage(
         activeChat,
-        user.uid,
         user.displayName || user.email?.split('@')[0] || 'User',
         content
       );
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : isHi
-            ? 'मैसेज नहीं भेजा जा सका।'
-            : 'Failed to send message.'
-      );
+      setErrorMsg(formatChatError(err, isHi));
       if (!textToSend) setDraft(content);
     } finally {
       setSending(false);
@@ -226,9 +270,14 @@ const Chat: React.FC = () => {
                 : 'Your phone number stays 100% private'}
             </span>
           </div>
+          {authError && (
+            <p className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+              {authError}
+            </p>
+          )}
           <button
             type="button"
-            onClick={() => void signInWithGoogle()}
+            onClick={() => void handleSignIn()}
             className="w-full inline-flex items-center justify-center gap-2 bg-brand-navy hover:bg-slate-800 text-white py-3.5 px-5 rounded-2xl text-xs font-black uppercase tracking-widest shadow-md active:scale-95 transition-all"
           >
             <LogIn className="h-4 w-4 text-emerald-400" />
@@ -239,10 +288,22 @@ const Chat: React.FC = () => {
     );
   }
 
+  const isThreadResolving = Boolean(chatId && !activeChat && (chatsLoading || directChatLoading));
+
   return (
-    <main className="flex-1 bg-slate-100/80 py-3 sm:py-5 px-2 sm:px-4 lg:px-8">
-      <div className="max-w-6xl mx-auto">
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-lg overflow-hidden grid md:grid-cols-12 min-h-[72vh] md:h-[78vh]">
+    <main
+      className={`flex-1 flex flex-col min-h-0 bg-slate-100/80 ${
+        chatId ? 'p-0 sm:py-4 sm:px-4 lg:px-8' : 'py-3 sm:py-5 px-2 sm:px-4 lg:px-8'
+      }`}
+    >
+      <div className="max-w-6xl mx-auto w-full flex-1 flex flex-col min-h-0">
+        <div
+          className={`bg-white border border-slate-200 shadow-lg overflow-hidden grid md:grid-cols-12 min-h-0 ${
+            chatId
+              ? 'flex-1 h-[calc(100dvh-64px)] md:h-[78vh] rounded-none sm:rounded-3xl'
+              : 'min-h-[72vh] md:h-[78vh] rounded-2xl sm:rounded-3xl'
+          }`}
+        >
           {/* Left Sidebar: Chat Inbox */}
           <aside
             className={`md:col-span-4 border-r border-slate-200 flex flex-col min-h-0 ${
@@ -294,7 +355,21 @@ const Chat: React.FC = () => {
 
             {/* Threads list */}
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
-              {chatsLoading ? (
+              {chatsError ? (
+                <div className="p-6 text-center space-y-3">
+                  <p className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2.5">
+                    {chatsError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setRetryTick((t) => t + 1)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-navy text-white text-[11px] font-black uppercase tracking-wider"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    {isHi ? 'फिर प्रयास करें' : 'Retry'}
+                  </button>
+                </div>
+              ) : chatsLoading ? (
                 <div className="p-8 text-center text-xs font-bold text-slate-400">
                   {isHi ? 'चैट लोड हो रही है...' : 'Loading conversations...'}
                 </div>
@@ -329,7 +404,7 @@ const Chat: React.FC = () => {
                       key={c.id}
                       type="button"
                       onClick={() => navigate(`/chat/${c.id}`)}
-                      className={`w-full text-left p-3.5 flex items-start gap-3 transition-colors ${
+                      className={`w-full text-left p-3.5 flex items-start gap-3 transition-colors cursor-pointer active:bg-emerald-50 ${
                         isActive
                           ? 'bg-emerald-50 border-l-4 border-brand-green'
                           : 'hover:bg-slate-50 border-l-4 border-transparent'
@@ -361,7 +436,8 @@ const Chat: React.FC = () => {
                         </p>
                         <div className="flex items-center justify-between gap-2 mt-0.5">
                           <p className="text-[11px] text-slate-500 truncate">
-                            {c.lastMessage || (isHi ? 'बातचीत शुरू करें...' : 'Start chatting...')}
+                            {c.lastMessage ||
+                              (isHi ? 'मैसेज भेजने के लिए टैप करें...' : 'Tap to send a message...')}
                           </p>
                           {unread > 0 && (
                             <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-brand-green text-white text-[9px] font-black flex items-center justify-center flex-shrink-0">
@@ -379,18 +455,18 @@ const Chat: React.FC = () => {
 
           {/* Right Pane: Active Conversation */}
           <section
-            className={`md:col-span-8 flex flex-col min-h-0 bg-slate-50 ${
+            className={`md:col-span-8 flex flex-col min-h-0 h-full bg-slate-50 ${
               chatId ? 'flex' : 'hidden md:flex'
             }`}
           >
-            {!chatId || (!activeChat && !chatsLoading) ? (
+            {!chatId || (!activeChat && !isThreadResolving) ? (
               <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4">
                 <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 text-brand-green flex items-center justify-center">
                   <MessageCircle className="h-8 w-8" />
                 </div>
                 <div className="space-y-1 max-w-sm">
                   <h2 className="text-lg font-black text-brand-navy">
-                    {chatId && !chatsLoading
+                    {chatId
                       ? isHi
                         ? 'यह चैट उपलब्ध नहीं है'
                         : 'Conversation Not Found'
@@ -399,9 +475,10 @@ const Chat: React.FC = () => {
                         : 'Select a Chat to Message'}
                   </h2>
                   <p className="text-xs text-slate-500 leading-relaxed">
-                    {isHi
-                      ? 'अपने फोन नंबर की गोपनीयता बनाए रखते हुए सीधे वेबसाइट पर ग्राहकों व व्यापारियों से जुड़ें।'
-                      : 'Keep your phone number private and chat safely with Bhilai-Durg buyers and merchants.'}
+                    {errorMsg ||
+                      (isHi
+                        ? 'अपने फोन नंबर की गोपनीयता बनाए रखते हुए सीधे वेबसाइट पर ग्राहकों व व्यापारियों से जुड़ें।'
+                        : 'Keep your phone number private and chat safely with Bhilai-Durg buyers and merchants.')}
                   </p>
                 </div>
                 {chatId && (
@@ -421,13 +498,13 @@ const Chat: React.FC = () => {
             ) : (
               <>
                 {/* Conversation Top Header */}
-                <div className="p-3.5 sm:p-4 bg-white border-b border-slate-200 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="px-3 py-3 sm:p-4 bg-white border-b border-slate-200 flex items-center justify-between gap-2.5 flex-shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
                     <button
                       type="button"
                       onClick={() => navigate('/chat')}
-                      className="md:hidden p-2 -ml-1 rounded-xl text-brand-navy hover:bg-slate-100"
-                      aria-label="Back to inbox"
+                      className="md:hidden p-2 -ml-1 rounded-xl text-brand-navy hover:bg-slate-100 active:bg-slate-200"
+                      aria-label={isHi ? 'इनबॉक्स पर लौटें' : 'Back to inbox'}
                     >
                       <ArrowLeft className="h-5 w-5" />
                     </button>
@@ -475,18 +552,35 @@ const Chat: React.FC = () => {
                 </div>
 
                 {/* Safety Notice */}
-                <div className="px-3 sm:px-4 py-2 bg-amber-50 border-b border-amber-200 text-amber-900 flex items-center gap-2 text-[11px] font-bold">
-                  <ShieldAlert className="h-4 w-4 text-amber-600 flex-shrink-0" />
+                <div className="px-3 sm:px-4 py-1.5 bg-amber-50 border-b border-amber-200 text-amber-900 flex items-center gap-2 text-[10px] sm:text-[11px] font-bold flex-shrink-0">
+                  <ShieldAlert className="h-3.5 w-3.5 text-amber-600 flex-shrink-0" />
                   <span className="leading-snug">
                     {isHi
-                      ? 'सुरक्षा सूचना: कभी भी OTP/PIN शेयर न करें और बिना जांच किए एडवांस पेमेंट न भेजें।'
-                      : 'Safety tip: Never share OTP/PIN or send advance payments without verifying in person.'}
+                      ? 'सुरक्षा सूचना: OTP/PIN शेयर न करें और बिना जांच एडवांस पेमेंट न भेजें।'
+                      : 'Safety tip: Never share OTP/PIN or send advance payments without verifying.'}
                   </span>
                 </div>
 
                 {/* Messages Area */}
-                <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3">
-                  {messagesLoading ? (
+                <div
+                  ref={messagesContainerRef}
+                  className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-3"
+                >
+                  {messagesError ? (
+                    <div className="text-center py-6 space-y-3">
+                      <p className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-4 py-3 max-w-md mx-auto">
+                        {messagesError}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setRetryTick((t) => t + 1)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-navy text-white text-xs font-black uppercase tracking-wider"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        {isHi ? 'दोबारा लोड करें' : 'Reload Messages'}
+                      </button>
+                    </div>
+                  ) : messagesLoading ? (
                     <div className="text-center py-8 text-xs font-bold text-slate-400">
                       {isHi ? 'मैसेज लोड हो रहे हैं...' : 'Loading messages...'}
                     </div>
@@ -502,8 +596,9 @@ const Chat: React.FC = () => {
                           <button
                             key={chip}
                             type="button"
+                            disabled={sending}
                             onClick={() => void handleSend(chip)}
-                            className="px-3 py-1.5 rounded-full bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold shadow-sm transition-colors"
+                            className="px-3 py-1.5 rounded-full bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold shadow-sm transition-colors disabled:opacity-50"
                           >
                             {chip}
                           </button>
@@ -546,18 +641,18 @@ const Chat: React.FC = () => {
                       );
                     })
                   )}
-                  <div ref={endOfMessagesRef} />
                 </div>
 
                 {/* Quick chips when composer empty */}
                 {messages.length > 0 && !draft && (
-                  <div className="px-3 sm:px-4 pt-2 bg-white border-t border-slate-100 flex gap-1.5 overflow-x-auto scrollbar-hide">
+                  <div className="px-3 sm:px-4 pt-2 bg-white border-t border-slate-100 flex gap-1.5 overflow-x-auto scrollbar-hide flex-shrink-0">
                     {quickChips.map((chip) => (
                       <button
                         key={chip}
                         type="button"
+                        disabled={sending}
                         onClick={() => void handleSend(chip)}
-                        className="px-3 py-1 rounded-full bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 text-[11px] font-bold whitespace-nowrap transition-colors"
+                        className="px-3 py-1 rounded-full bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 text-[11px] font-bold whitespace-nowrap transition-colors disabled:opacity-50"
                       >
                         {chip}
                       </button>
@@ -566,7 +661,10 @@ const Chat: React.FC = () => {
                 )}
 
                 {errorMsg && (
-                  <div className="px-4 py-1.5 bg-rose-50 text-rose-700 text-[11px] font-bold border-t border-rose-200">
+                  <div
+                    role="alert"
+                    className="px-4 py-2 bg-rose-50 text-rose-700 text-[11px] font-bold border-t border-rose-200 flex-shrink-0"
+                  >
                     {errorMsg}
                   </div>
                 )}
@@ -577,7 +675,7 @@ const Chat: React.FC = () => {
                     e.preventDefault();
                     void handleSend();
                   }}
-                  className="p-2.5 sm:p-3.5 bg-white border-t border-slate-200 flex items-end gap-2"
+                  className="p-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] sm:p-3.5 bg-white border-t border-slate-200 flex items-end gap-2 flex-shrink-0"
                 >
                   <textarea
                     rows={1}
@@ -592,7 +690,7 @@ const Chat: React.FC = () => {
                     }}
                     placeholder={
                       isHi
-                        ? 'मैसेज लिखें... (फोन नंबर शेयर करना जरूरी नहीं)'
+                        ? 'मैसेज लिखें... (फोन नंबर जरूरी नहीं)'
                         : 'Type a message... (no phone needed)'
                     }
                     className="flex-1 resize-none rounded-2xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-brand-green focus:ring-2 focus:ring-emerald-100 px-4 py-2.5 text-sm font-medium text-brand-navy placeholder:text-slate-400 focus:outline-none max-h-28"
@@ -603,7 +701,11 @@ const Chat: React.FC = () => {
                     aria-label={isHi ? 'मैसेज भेजें' : 'Send message'}
                     className="h-11 w-11 rounded-2xl bg-brand-green hover:bg-emerald-600 disabled:bg-slate-200 disabled:text-slate-400 text-white flex items-center justify-center flex-shrink-0 shadow-md transition-all active:scale-95"
                   >
-                    <Send className="h-5 w-5" />
+                    {sending ? (
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <Send className="h-5 w-5" />
+                    )}
                   </button>
                 </form>
               </>

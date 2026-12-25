@@ -76,9 +76,9 @@ service cloud.firestore {
     function isSafeText(val, maxLen) {
       return val is string &&
         val.size() <= maxLen &&
-        !val.matches('(?i).*<\\s*script.*') &&
-        !val.matches('(?i).*javascript\\s*:.*') &&
-        !val.matches('(?i).*vbscript\\s*:.*');
+        !val.matches('(?is).*<\\s*script.*') &&
+        !val.matches('(?is).*javascript\\s*:.*') &&
+        !val.matches('(?is).*vbscript\\s*:.*');
     }
 
     function isSafeOptionalHttpUrl(val, maxLen) {
@@ -111,7 +111,7 @@ service cloud.firestore {
         'ownerId', 'gallery', 'galleryImages', 'coverImage', 'services', 'videoUrl', 'instagramUrl', 'facebookUrl',
         'youtubeUrl', 'bannerUrl', 'isDemo', 'isSuspended', 'trustedOffers',
         'verifiedBadgeRequested', 'verificationDocNumber', 'verificationDocImage',
-        'createdAt', 'updatedAt'
+        'hidePhone', 'createdAt', 'updatedAt'
       ]) &&
       data.id == expectedId &&
       isValidId(data.id) &&
@@ -154,6 +154,7 @@ service cloud.firestore {
       (!('verifiedBadgeRequested' in data) || data.verifiedBadgeRequested is bool) &&
       (!('verificationDocNumber' in data) || isSafeText(data.verificationDocNumber, 80)) &&
       (!('verificationDocImage' in data) || (data.verificationDocImage == '' || isValidImageValue(data.verificationDocImage))) &&
+      (!('hidePhone' in data) || data.hidePhone is bool) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }

@@ -15,6 +15,7 @@ import {
   Megaphone,
 } from 'lucide-react';
 import { useBusinesses } from '../context/BusinessContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   deleteJobListing,
   deleteLocalOffer,
@@ -65,6 +66,8 @@ type SubTab =
   | 'analytics';
 
 const AdminPlatformTabs: React.FC = () => {
+  const { language } = useLanguage();
+  const isHi = language === 'hi';
   const {
     adminBusinesses,
     masterSettings,
@@ -115,24 +118,26 @@ const AdminPlatformTabs: React.FC = () => {
   const totalReqCount = analytics.reduce((s, d) => s + (d.requests || 0), 0);
 
   const tabs: { id: SubTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'offers', label: `Offers (${offers.length})`, icon: <Tag className="h-3.5 w-3.5" /> },
-    { id: 'requests', label: `Requests (${requests.length})`, icon: <MessageSquarePlus className="h-3.5 w-3.5" /> },
-    { id: 'jobs', label: `Jobs (${jobs.length})`, icon: <Briefcase className="h-3.5 w-3.5" /> },
-    { id: 'properties', label: `Property (${properties.length})`, icon: <Building2 className="h-3.5 w-3.5" /> },
-    { id: 'opportunities', label: `Opportunities (${opps.length})`, icon: <Handshake className="h-3.5 w-3.5" /> },
-    { id: 'services', label: `Services & Orders (${orders.length})`, icon: <Code2 className="h-3.5 w-3.5" /> },
-    { id: 'reports', label: `Reports (${reports.filter((r) => r.status === 'open').length})`, icon: <Flag className="h-3.5 w-3.5" /> },
-    { id: 'analytics', label: 'Analytics & Demo', icon: <BarChart3 className="h-3.5 w-3.5" /> },
+    { id: 'offers', label: `${isHi ? 'ऑफर्स' : 'Offers'} (${offers.length})`, icon: <Tag className="h-3.5 w-3.5" /> },
+    { id: 'requests', label: `${isHi ? 'अनुरोध' : 'Requests'} (${requests.length})`, icon: <MessageSquarePlus className="h-3.5 w-3.5" /> },
+    { id: 'jobs', label: `${isHi ? 'नौकरियां' : 'Jobs'} (${jobs.length})`, icon: <Briefcase className="h-3.5 w-3.5" /> },
+    { id: 'properties', label: `${isHi ? 'प्रॉपर्टी' : 'Property'} (${properties.length})`, icon: <Building2 className="h-3.5 w-3.5" /> },
+    { id: 'opportunities', label: `${isHi ? 'व्यापार अवसर' : 'Opportunities'} (${opps.length})`, icon: <Handshake className="h-3.5 w-3.5" /> },
+    { id: 'services', label: `${isHi ? 'सर्विसेज व ऑर्डर' : 'Services & Orders'} (${orders.length})`, icon: <Code2 className="h-3.5 w-3.5" /> },
+    { id: 'reports', label: `${isHi ? 'रिपोर्ट्स' : 'Reports'} (${reports.filter((r) => r.status === 'open').length})`, icon: <Flag className="h-3.5 w-3.5" /> },
+    { id: 'analytics', label: isHi ? 'एनालिटिक्स व डेमो' : 'Analytics & Demo', icon: <BarChart3 className="h-3.5 w-3.5" /> },
   ];
 
   return (
     <div className="space-y-5">
       <div>
         <h2 className="text-2xl font-black text-brand-navy uppercase italic">
-          Platform Queues, Analytics & Controls
+          {isHi ? 'प्लेटफ़ॉर्म क्यू, एनालिटिक्स व कंट्रोल' : 'Platform Queues, Analytics & Controls'}
         </h2>
         <p className="text-xs font-bold text-slate-500">
-          Moderate offers, requests, jobs, properties, opportunities, digital services, reports, announcements & demo data.
+          {isHi
+            ? 'ऑफर्स, रिक्वेस्ट, जॉब्स, प्रॉपर्टी, व्यापार अवसर, डिजिटल सर्विसेज, रिपोर्ट्स, सूचनाएं और डेमो डेटा मैनेज करें।'
+            : 'Moderate offers, requests, jobs, properties, opportunities, digital services, reports, announcements & demo data.'}
         </p>
       </div>
 
@@ -163,7 +168,7 @@ const AdminPlatformTabs: React.FC = () => {
         <div className="space-y-3">
           {offers.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400 font-bold">
-              No submitted local offers yet.
+              {isHi ? 'अभी तक कोई लोकल ऑफर जमा नहीं हुआ है।' : 'No submitted local offers yet.'}
             </div>
           ) : (
             offers.map((o) => (
@@ -171,10 +176,10 @@ const AdminPlatformTabs: React.FC = () => {
                 <div>
                   <p className="font-black text-brand-navy text-sm">{o.title}</p>
                   <p className="text-xs text-slate-500">
-                    {o.businessName} • {o.area} • Valid {o.startDate} → {o.endDate}
+                    {o.businessName} • {o.area} • {isHi ? 'वैध' : 'Valid'} {o.startDate} → {o.endDate}
                   </p>
                   <p className="text-[11px] font-bold text-emerald-700 mt-0.5">
-                    Status: {o.approvalStatus} • Active: {o.isActive ? 'Yes' : 'No'}
+                    {isHi ? 'स्थिति:' : 'Status:'} {o.approvalStatus} • {isHi ? 'सक्रिय:' : 'Active:'} {o.isActive ? (isHi ? 'हाँ' : 'Yes') : (isHi ? 'नहीं' : 'No')}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -182,21 +187,21 @@ const AdminPlatformTabs: React.FC = () => {
                     onClick={async () => {
                       await updateOfferApproval(o.id, 'approved', true);
                       setOffers((prev) => prev.map((x) => (x.id === o.id ? { ...x, approvalStatus: 'approved', isActive: true } : x)));
-                      showToast('Offer approved!');
+                      showToast(isHi ? 'ऑफर मंज़ूर किया गया!' : 'Offer approved!');
                     }}
                     className="px-3 py-1.5 rounded-xl bg-brand-green text-white text-[10px] font-black uppercase"
                   >
-                    Approve
+                    {isHi ? 'मंज़ूर करें' : 'Approve'}
                   </button>
                   <button
                     onClick={async () => {
                       await updateOfferApproval(o.id, 'rejected', false);
                       setOffers((prev) => prev.map((x) => (x.id === o.id ? { ...x, approvalStatus: 'rejected', isActive: false } : x)));
-                      showToast('Offer rejected.');
+                      showToast(isHi ? 'ऑफर अस्वीकार किया गया।' : 'Offer rejected.');
                     }}
                     className="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 text-[10px] font-black uppercase"
                   >
-                    Reject
+                    {isHi ? 'अस्वीकार करें' : 'Reject'}
                   </button>
                   <button
                     onClick={async () => {
@@ -220,7 +225,7 @@ const AdminPlatformTabs: React.FC = () => {
         <div className="space-y-3">
           {requests.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400 font-bold">
-              No customer service requests yet.
+              {isHi ? 'अभी तक कोई ग्राहक सर्विस अनुरोध नहीं है।' : 'No customer service requests yet.'}
             </div>
           ) : (
             requests.map((r) => (
@@ -239,13 +244,13 @@ const AdminPlatformTabs: React.FC = () => {
                     }}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-brand-navy text-white text-[10px] font-black uppercase"
                   >
-                    <Lock className="h-3 w-3" /> View Private Contact
+                    <Lock className="h-3 w-3" /> {isHi ? 'निजी संपर्क देखें' : 'View Private Contact'}
                   </button>
                 </div>
                 <p className="text-xs text-slate-600">{r.description}</p>
                 {reqContacts[r.id] && (
                   <p className="text-xs font-bold text-emerald-700 bg-emerald-50 rounded-lg px-3 py-1.5">
-                    Phone: {reqContacts[r.id]?.phone} {reqContacts[r.id]?.email ? `• ${reqContacts[r.id]?.email}` : ''}
+                    {isHi ? 'फ़ोन:' : 'Phone:'} {reqContacts[r.id]?.phone} {reqContacts[r.id]?.email ? `• ${reqContacts[r.id]?.email}` : ''}
                   </p>
                 )}
               </div>
@@ -259,14 +264,14 @@ const AdminPlatformTabs: React.FC = () => {
         <div className="space-y-3">
           {jobs.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400 font-bold">
-              No job listings submitted yet.
+              {isHi ? 'अभी तक कोई नौकरी लिस्टिंग जमा नहीं हुई है।' : 'No job listings submitted yet.'}
             </div>
           ) : (
             jobs.map((j) => (
               <div key={j.id} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap justify-between gap-3">
                 <div>
                   <p className="font-black text-brand-navy text-sm">{j.title} — {j.companyName}</p>
-                  <p className="text-xs text-slate-500">{j.location} • Deadline: {j.deadline || 'Open'} • {j.approvalStatus}</p>
+                  <p className="text-xs text-slate-500">{j.location} • {isHi ? 'अंतिम तिथि:' : 'Deadline:'} {j.deadline || (isHi ? 'खुली है' : 'Open')} • {j.approvalStatus}</p>
                   <p className="text-[11px] font-bold text-slate-700">{j.contactMethod}</p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -274,21 +279,21 @@ const AdminPlatformTabs: React.FC = () => {
                     onClick={async () => {
                       await updateJobApproval(j.id, 'approved', true);
                       setJobs((prev) => prev.map((x) => (x.id === j.id ? { ...x, approvalStatus: 'approved', isActive: true } : x)));
-                      showToast('Job approved!');
+                      showToast(isHi ? 'नौकरी मंज़ूर की गई!' : 'Job approved!');
                     }}
                     className="px-3 py-1.5 rounded-xl bg-brand-green text-white text-[10px] font-black uppercase"
                   >
-                    Approve
+                    {isHi ? 'मंज़ूर करें' : 'Approve'}
                   </button>
                   <button
                     onClick={async () => {
                       await updateJobApproval(j.id, 'rejected', false);
                       setJobs((prev) => prev.map((x) => (x.id === j.id ? { ...x, approvalStatus: 'rejected', isActive: false } : x)));
-                      showToast('Job rejected.');
+                      showToast(isHi ? 'नौकरी अस्वीकार की गई।' : 'Job rejected.');
                     }}
                     className="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 text-[10px] font-black uppercase"
                   >
-                    Reject
+                    {isHi ? 'अस्वीकार करें' : 'Reject'}
                   </button>
                   <button
                     onClick={async () => {
@@ -311,7 +316,7 @@ const AdminPlatformTabs: React.FC = () => {
         <div className="space-y-3">
           {properties.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400 font-bold">
-              No property listings submitted yet.
+              {isHi ? 'अभी तक कोई प्रॉपर्टी लिस्टिंग जमा नहीं हुई है।' : 'No property listings submitted yet.'}
             </div>
           ) : (
             properties.map((p) => (
@@ -329,11 +334,11 @@ const AdminPlatformTabs: React.FC = () => {
                     onClick={async () => {
                       await updatePropertyApproval(p.id, 'approved', true);
                       setProperties((prev) => prev.map((x) => (x.id === p.id ? { ...x, approvalStatus: 'approved', isActive: true } : x)));
-                      showToast('Property approved!');
+                      showToast(isHi ? 'प्रॉपर्टी मंज़ूर की गई!' : 'Property approved!');
                     }}
                     className="px-3 py-1.5 rounded-xl bg-brand-green text-white text-[10px] font-black uppercase"
                   >
-                    Approve
+                    {isHi ? 'मंज़ूर करें' : 'Approve'}
                   </button>
                   <button
                     onClick={async () => {
@@ -342,7 +347,7 @@ const AdminPlatformTabs: React.FC = () => {
                     }}
                     className="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 text-[10px] font-black uppercase"
                   >
-                    Reject
+                    {isHi ? 'अस्वीकार करें' : 'Reject'}
                   </button>
                   <button
                     onClick={async () => {
@@ -365,7 +370,7 @@ const AdminPlatformTabs: React.FC = () => {
         <div className="space-y-3">
           {opps.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400 font-bold">
-              No business opportunity applications submitted yet.
+              {isHi ? 'अभी तक कोई व्यापार अवसर आवेदन नहीं है।' : 'No business opportunity applications submitted yet.'}
             </div>
           ) : (
             opps.map((o) => {
@@ -393,7 +398,7 @@ const AdminPlatformTabs: React.FC = () => {
                         }}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-brand-navy text-white text-[10px] font-black uppercase"
                       >
-                        <Lock className="h-3 w-3" /> Contact
+                        <Lock className="h-3 w-3" /> {isHi ? 'संपर्क' : 'Contact'}
                       </button>
                       <select
                         value={o.status}
@@ -403,15 +408,15 @@ const AdminPlatformTabs: React.FC = () => {
                           setOpps((prev) =>
                             prev.map((x) => (x.id === o.id ? { ...x, status: next, isVerified: next === 'verified' } : x))
                           );
-                          showToast(`Updated ${o.applicationId} → ${next}`);
+                          showToast(`${o.applicationId} → ${next}`);
                         }}
                         className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold"
                       >
-                        <option value="pending">pending</option>
-                        <option value="reviewing">reviewing</option>
-                        <option value="matched">matched</option>
-                        <option value="verified">verified (public)</option>
-                        <option value="closed">closed</option>
+                        <option value="pending">{isHi ? 'लंबित' : 'pending'}</option>
+                        <option value="reviewing">{isHi ? 'समीक्षा में' : 'reviewing'}</option>
+                        <option value="matched">{isHi ? 'मैच हुआ' : 'matched'}</option>
+                        <option value="verified">{isHi ? 'सत्यापित (पब्लिक)' : 'verified (public)'}</option>
+                        <option value="closed">{isHi ? 'बंद' : 'closed'}</option>
                       </select>
                     </div>
                   </div>
@@ -439,18 +444,20 @@ const AdminPlatformTabs: React.FC = () => {
         <div className="space-y-6">
           <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
             <div className="flex flex-wrap justify-between items-center gap-2">
-              <h3 className="font-black text-brand-navy uppercase text-sm">Digital Service Catalog</h3>
+              <h3 className="font-black text-brand-navy uppercase text-sm">
+                {isHi ? 'डिजिटल सर्विस कैटलॉग' : 'Digital Service Catalog'}
+              </h3>
               <button
                 onClick={async () => {
                   for (const s of DEFAULT_DIGITAL_SERVICES) {
                     await saveDigitalService(s);
                   }
                   setServices(DEFAULT_DIGITAL_SERVICES);
-                  showToast('Default catalog saved to Firestore!');
+                  showToast(isHi ? 'डिफ़ॉल्ट कैटलॉग सेव हो गया!' : 'Default catalog saved to Firestore!');
                 }}
                 className="px-3 py-1.5 rounded-xl bg-brand-navy text-white text-[10px] font-black uppercase"
               >
-                Sync Default Services
+                {isHi ? 'डिफ़ॉल्ट सर्विसेज सिंक करें' : 'Sync Default Services'}
               </button>
             </div>
             <div className="space-y-2">
@@ -487,16 +494,16 @@ const AdminPlatformTabs: React.FC = () => {
                         setServices(next);
                       }}
                     />
-                    Active
+                    {isHi ? 'सक्रिय' : 'Active'}
                   </label>
                   <button
                     onClick={async () => {
                       await saveDigitalService(srv);
-                      showToast(`Saved ${srv.title}`);
+                      showToast(isHi ? `${srv.title} सेव हो गया` : `Saved ${srv.title}`);
                     }}
                     className="px-3 py-1.5 rounded-lg bg-brand-green text-white text-[10px] font-black uppercase"
                   >
-                    Save
+                    {isHi ? 'सेव करें' : 'Save'}
                   </button>
                 </div>
               ))}
@@ -504,10 +511,12 @@ const AdminPlatformTabs: React.FC = () => {
           </div>
 
           <div className="space-y-3">
-            <h3 className="font-black text-brand-navy uppercase text-sm">Customer Service Orders</h3>
+            <h3 className="font-black text-brand-navy uppercase text-sm">
+              {isHi ? 'ग्राहक सर्विस ऑर्डर' : 'Customer Service Orders'}
+            </h3>
             {orders.length === 0 ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-6 text-xs text-slate-400 font-bold text-center">
-                No digital service orders yet.
+                {isHi ? 'अभी तक कोई डिजिटल सर्विस ऑर्डर नहीं है।' : 'No digital service orders yet.'}
               </div>
             ) : (
               orders.map((ord) => (
@@ -560,7 +569,7 @@ const AdminPlatformTabs: React.FC = () => {
         <div className="space-y-3">
           {reports.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400 font-bold">
-              No moderation reports submitted.
+              {isHi ? 'कोई मॉडरेशन रिपोर्ट प्राप्त नहीं हुई है।' : 'No moderation reports submitted.'}
             </div>
           ) : (
             reports.map((rep) => (
@@ -581,9 +590,9 @@ const AdminPlatformTabs: React.FC = () => {
                   }}
                   className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold h-fit"
                 >
-                  <option value="open">open</option>
-                  <option value="reviewed">reviewed</option>
-                  <option value="resolved">resolved</option>
+                  <option value="open">{isHi ? 'खुली है' : 'open'}</option>
+                  <option value="reviewed">{isHi ? 'समीक्षित' : 'reviewed'}</option>
+                  <option value="resolved">{isHi ? 'हल हो गई' : 'resolved'}</option>
                 </select>
               </div>
             ))
@@ -596,11 +605,11 @@ const AdminPlatformTabs: React.FC = () => {
         <div className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             {[
-              { label: 'Total Visits', val: totalVisits },
-              { label: 'Unique Visitors', val: totalUnique },
-              { label: 'Master QR Scans', val: totalQr },
-              { label: 'Offer Views', val: totalOfferViews },
-              { label: 'Requests Posted', val: totalReqCount },
+              { label: isHi ? 'कुल विज़िट' : 'Total Visits', val: totalVisits },
+              { label: isHi ? 'यूनिक विज़िटर' : 'Unique Visitors', val: totalUnique },
+              { label: isHi ? 'मास्टर QR स्कैन' : 'Master QR Scans', val: totalQr },
+              { label: isHi ? 'ऑफर व्यूज़' : 'Offer Views', val: totalOfferViews },
+              { label: isHi ? 'पोस्ट किए अनुरोध' : 'Requests Posted', val: totalReqCount },
             ].map((item) => (
               <div key={item.label} className="bg-white rounded-2xl border border-slate-200 p-4 text-center">
                 <p className="text-2xl font-black text-brand-navy">{item.val}</p>
@@ -612,13 +621,13 @@ const AdminPlatformTabs: React.FC = () => {
           <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
             <h3 className="font-black text-brand-navy uppercase text-sm flex items-center gap-2">
               <Megaphone className="h-4 w-4 text-brand-green" />
-              Website Announcement & Demo Data Separation
+              {isHi ? 'वेबसाइट सूचना व डेमो डेटा कंट्रोल' : 'Website Announcement & Demo Data Separation'}
             </h3>
             <div className="grid sm:grid-cols-2 gap-3">
               <input
                 value={announcement}
                 onChange={(e) => setAnnouncement(e.target.value)}
-                placeholder="Top banner announcement (English)"
+                placeholder={isHi ? 'टॉप बैनर संदेश (अंग्रेजी)' : 'Top banner announcement (English)'}
                 className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
               />
               <input
@@ -634,7 +643,9 @@ const AdminPlatformTabs: React.FC = () => {
                 checked={showDemo}
                 onChange={(e) => setShowDemo(e.target.checked)}
               />
-              Show demo-tagged sample profiles publicly (keep OFF for real launch)
+              {isHi
+                ? 'डेमो सैंपल प्रोफ़ाइल पब्लिकली दिखाएं'
+                : 'Show demo-tagged sample profiles publicly (keep OFF for real launch)'}
             </label>
             <div className="flex flex-wrap gap-3">
               <button
@@ -644,21 +655,27 @@ const AdminPlatformTabs: React.FC = () => {
                     announcementHi,
                     showDemoInPublic: showDemo,
                   });
-                  showToast('Announcement & demo visibility saved!');
+                  showToast(isHi ? 'सूचना व डेमो कंट्रोल सेव हो गए!' : 'Announcement & demo visibility saved!');
                 }}
                 className="px-5 py-2.5 rounded-xl bg-brand-navy text-white text-xs font-black uppercase"
               >
-                Save Controls
+                {isHi ? 'कंट्रोल सेव करें' : 'Save Controls'}
               </button>
               <button
                 onClick={async () => {
                   const removed = await clearDemoBusinesses();
-                  showToast(`Removed ${removed} demo-flagged record(s) from Firestore.`);
+                  showToast(
+                    isHi
+                      ? `${removed} डेमो रिकॉर्ड हटाए गए।`
+                      : `Removed ${removed} demo-flagged record(s) from Firestore.`
+                  );
                 }}
                 disabled={demoCount === 0}
                 className="px-5 py-2.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-black uppercase disabled:opacity-50"
               >
-                Safely Delete Demo Records ({demoCount})
+                {isHi
+                  ? `डेमो रिकॉर्ड सुरक्षित रूप से हटाएं (${demoCount})`
+                  : `Safely Delete Demo Records (${demoCount})`}
               </button>
             </div>
           </div>

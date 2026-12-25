@@ -69,9 +69,14 @@ const BottomNav: React.FC = () => {
 
   const isHome = location.pathname === '/';
   const isChat = location.pathname.startsWith('/chat');
+  const isChatThread = /^\/chat\/[^/]+/.test(location.pathname);
   const isMyAds = location.pathname === '/merchant';
   const isAccount =
     location.pathname === '/account' || location.pathname === '/admin';
+
+  if (isChatThread) {
+    return null;
+  }
 
   return (
     <>

@@ -11,6 +11,7 @@ import {
   XCircle,
   Bell,
 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import {
   BusinessLead,
   QuizEntry,
@@ -41,6 +42,8 @@ interface NotifyProps {
 }
 
 export const AdminLeadsTab: React.FC<NotifyProps> = ({ onNotify }) => {
+  const { language } = useLanguage();
+  const isHi = language === 'hi';
   const [leads, setLeads] = useState<BusinessLead[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -64,9 +67,14 @@ export const AdminLeadsTab: React.FC<NotifyProps> = ({ onNotify }) => {
       setLeads((prev) =>
         prev.map((l) => (l.id === lead.id ? { ...l, status: nextStatus } : l))
       );
-      onNotify('ok', `Lead for "${lead.businessName}" marked ${nextStatus}.`);
+      onNotify(
+        'ok',
+        isHi
+          ? `"${lead.businessName}" की लीड अब ${nextStatus === 'new' ? 'नई' : nextStatus === 'contacted' ? 'संपर्कित' : 'बंद'} हो गई।`
+          : `Lead for "${lead.businessName}" marked ${nextStatus}.`
+      );
     } catch (err) {
-      onNotify('err', err instanceof Error ? err.message : 'Status update failed.');
+      onNotify('err', err instanceof Error ? err.message : isHi ? 'स्टेटस अपडेट फेल।' : 'Status update failed.');
     }
   };
 
@@ -74,9 +82,9 @@ export const AdminLeadsTab: React.FC<NotifyProps> = ({ onNotify }) => {
     try {
       await deleteLead(lead.id);
       setLeads((prev) => prev.filter((l) => l.id !== lead.id));
-      onNotify('ok', 'Lead deleted.');
+      onNotify('ok', isHi ? 'लीड हटा दी गई।' : 'Lead deleted.');
     } catch (err) {
-      onNotify('err', err instanceof Error ? err.message : 'Delete failed.');
+      onNotify('err', err instanceof Error ? err.message : isHi ? 'हटाने में त्रुटि।' : 'Delete failed.');
     }
   };
 
@@ -85,10 +93,13 @@ export const AdminLeadsTab: React.FC<NotifyProps> = ({ onNotify }) => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-black text-brand-navy uppercase italic flex items-center gap-2">
-            <Inbox className="h-6 w-6 text-brand-green" /> VIP &amp; Premium Leads
+            <Inbox className="h-6 w-6 text-brand-green" />{' '}
+            {isHi ? 'VIP और प्रीमियम लीड्स' : 'VIP & Premium Leads'}
           </h2>
           <p className="text-xs font-bold text-slate-500">
-            Enquiries submitted from &ldquo;Get Free Quote / Send Enquiry&rdquo; forms. Forward leads to merchants in 1 click on WhatsApp.
+            {isHi
+              ? '“मुफ्त कोटेशन / पूछताछ भेजें” फॉर्म से आई हुई लीड्स। 1 क्लिक में व्यापारी को WhatsApp पर भेजें।'
+              : 'Enquiries submitted from “Get Free Quote / Send Enquiry” forms. Forward leads to merchants in 1 click on WhatsApp.'}
           </p>
         </div>
         <button
@@ -96,17 +107,17 @@ export const AdminLeadsTab: React.FC<NotifyProps> = ({ onNotify }) => {
           onClick={() => void loadLeads()}
           className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-black uppercase tracking-wider text-brand-navy inline-flex items-center gap-1.5 w-fit"
         >
-          <RefreshCw className="h-3.5 w-3.5" /> Refresh
+          <RefreshCw className="h-3.5 w-3.5" /> {isHi ? 'रिफ्रेश' : 'Refresh'}
         </button>
       </div>
 
       {loading ? (
         <div className="bg-white rounded-2xl p-10 text-center text-sm font-bold text-slate-400 border border-slate-200">
-          Loading leads...
+          {isHi ? 'लीड्स लोड हो रही हैं...' : 'Loading leads...'}
         </div>
       ) : leads.length === 0 ? (
         <div className="bg-white rounded-2xl p-10 text-center text-sm font-bold text-slate-500 border border-dashed border-slate-300">
-          No customer leads received yet.
+          {isHi ? 'अभी तक कोई ग्राहक लीड प्राप्त नहीं हुई है।' : 'No customer leads received yet.'}
         </div>
       ) : (
         <div className="space-y-3">
@@ -136,7 +147,11 @@ export const AdminLeadsTab: React.FC<NotifyProps> = ({ onNotify }) => {
                             : 'bg-emerald-100 text-emerald-800'
                       }`}
                     >
-                      {lead.status}
+                      {lead.status === 'new'
+                        ? isHi ? 'नई' : 'new'
+                        : lead.status === 'contacted'
+                          ? isHi ? 'संपर्कित' : 'contacted'
+                          : isHi ? 'बंद' : 'closed'}
                     </span>
                   </div>
                   <p className="text-sm font-black text-brand-navy">
@@ -163,11 +178,11 @@ export const AdminLeadsTab: React.FC<NotifyProps> = ({ onNotify }) => {
                       )
                     }
                     className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700"
-                    aria-label="Lead status"
+                    aria-label={isHi ? 'लीड स्थिति' : 'Lead status'}
                   >
-                    <option value="new">New</option>
-                    <option value="contacted">Contacted</option>
-                    <option value="closed">Closed</option>
+                    <option value="new">{isHi ? 'नई' : 'New'}</option>
+                    <option value="contacted">{isHi ? 'संपर्क किया गया' : 'Contacted'}</option>
+                    <option value="closed">{isHi ? 'बंद' : 'Closed'}</option>
                   </select>
 
                   {waMerchantHref && (
@@ -177,7 +192,8 @@ export const AdminLeadsTab: React.FC<NotifyProps> = ({ onNotify }) => {
                       rel="noopener noreferrer"
                       className="px-3 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5"
                     >
-                      <MessageCircle className="h-3.5 w-3.5" /> Send to Merchant WA
+                      <MessageCircle className="h-3.5 w-3.5" />{' '}
+                      {isHi ? 'व्यापारी को WhatsApp भेजें' : 'Send to Merchant WA'}
                     </a>
                   )}
 
@@ -185,7 +201,7 @@ export const AdminLeadsTab: React.FC<NotifyProps> = ({ onNotify }) => {
                     type="button"
                     onClick={() => void handleDelete(lead)}
                     className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600"
-                    title="Delete lead"
+                    title={isHi ? 'लीड हटाएं' : 'Delete lead'}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -200,6 +216,8 @@ export const AdminLeadsTab: React.FC<NotifyProps> = ({ onNotify }) => {
 };
 
 export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
+  const { language } = useLanguage();
+  const isHi = language === 'hi';
   const [settings, setSettings] = useState<QuizSettings>(DEFAULT_QUIZ_SETTINGS);
   const [entries, setEntries] = useState<QuizEntry[]>([]);
   const [contacts, setContacts] = useState<Record<string, QuizEntryContact>>({});
@@ -262,11 +280,14 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
           : nextMode === 'off'
             ? 'OFF (Hidden)'
             : 'COMING SOON (Default)';
-      onNotify('ok', `Quiz Contest mode switched to ${label}.`);
+      onNotify(
+        'ok',
+        isHi ? `क्विज़ मोड बदलकर ${label} कर दिया गया।` : `Quiz Contest mode switched to ${label}.`
+      );
     } catch (err) {
       onNotify(
         'err',
-        err instanceof Error ? err.message : 'Failed to update quiz mode.'
+        err instanceof Error ? err.message : isHi ? 'क्विज़ मोड अपडेट फेल।' : 'Failed to update quiz mode.'
       );
     } finally {
       setSaving(false);
@@ -329,7 +350,7 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
   if (loading) {
     return (
       <div className="bg-white rounded-2xl p-10 text-center text-sm font-bold text-slate-400 border border-slate-200">
-        Loading quiz &amp; winners...
+        {isHi ? 'क्विज़ और विजेता लोड हो रहे हैं...' : 'Loading quiz & winners...'}
       </div>
     );
   }
@@ -343,10 +364,13 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl font-black text-brand-navy uppercase italic flex items-center gap-2">
-              <Trophy className="h-6 w-6 text-amber-500" /> Weekly Quiz &amp; Sponsor Settings
+              <Trophy className="h-6 w-6 text-amber-500" />{' '}
+              {isHi ? 'साप्ताहिक क्विज़ और स्पॉन्सर सेटिंग्स' : 'Weekly Quiz & Sponsor Settings'}
             </h2>
             <p className="text-xs font-bold text-slate-500">
-              Update sponsor name, banner text/image, prize, and 3 weekly questions in 1 click.
+              {isHi
+                ? '1 क्लिक में स्पॉन्सर नाम, बैनर, इनाम और 3 साप्ताहिक सवाल अपडेट करें।'
+                : 'Update sponsor name, banner text/image, prize, and 3 weekly questions in 1 click.'}
             </p>
           </div>
           <button
@@ -355,7 +379,9 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
             className="px-5 py-3 rounded-xl bg-brand-green hover:bg-emerald-600 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow disabled:opacity-60"
           >
             <Save className="h-4 w-4" />
-            {saving ? 'Saving...' : 'Save Quiz Live'}
+            {saving
+              ? isHi ? 'सेव हो रहा है...' : 'Saving...'
+              : isHi ? 'क्विज़ लाइव सेव करें' : 'Save Quiz Live'}
           </button>
         </div>
 
@@ -363,10 +389,17 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
         <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-black uppercase tracking-wider text-brand-navy">
-              Homepage Contest Mode (Admin Control)
+              {isHi ? 'होमपेज कॉन्टेस्ट मोड (एडमिन कंट्रोल)' : 'Homepage Contest Mode (Admin Control)'}
             </p>
             <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-brand-navy text-white">
-              Current: {(settings.mode || 'coming_soon').replace('_', ' ')}
+              {isHi ? 'वर्तमान:' : 'Current:'}{' '}
+              {isHi
+                ? settings.mode === 'live'
+                  ? 'लाइव'
+                  : settings.mode === 'off'
+                    ? 'बंद'
+                    : 'जल्द आ रहा है'
+                : (settings.mode || 'coming_soon').replace('_', ' ')}
             </span>
           </div>
           <div className="grid sm:grid-cols-3 gap-2.5">
@@ -374,20 +407,26 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
               [
                 {
                   value: 'coming_soon' as QuizMode,
-                  title: 'COMING SOON',
-                  subtitle: 'Default • Banner + Notify Me + Sponsor CTA',
+                  title: isHi ? 'जल्द आ रहा है (COMING SOON)' : 'COMING SOON',
+                  subtitle: isHi
+                    ? 'डिफ़ॉल्ट • बैनर + नोटिफ़ाई मी + स्पॉन्सर CTA'
+                    : 'Default • Banner + Notify Me + Sponsor CTA',
                   activeCls: 'bg-amber-500 text-white border-amber-500 shadow',
                 },
                 {
                   value: 'live' as QuizMode,
-                  title: 'LIVE',
-                  subtitle: 'Full quiz, WhatsApp unlock & Wall of Winners',
+                  title: isHi ? 'लाइव (LIVE)' : 'LIVE',
+                  subtitle: isHi
+                    ? 'पूरा क्विज़, WhatsApp अनलॉक व विजेता दीवार'
+                    : 'Full quiz, WhatsApp unlock & Wall of Winners',
                   activeCls: 'bg-emerald-600 text-white border-emerald-600 shadow',
                 },
                 {
                   value: 'off' as QuizMode,
-                  title: 'OFF',
-                  subtitle: 'Completely hide section from homepage',
+                  title: isHi ? 'बंद (OFF)' : 'OFF',
+                  subtitle: isHi
+                    ? 'होमपेज से यह सेक्शन पूरी तरह छुपाएं'
+                    : 'Completely hide section from homepage',
                   activeCls: 'bg-rose-600 text-white border-rose-600 shadow',
                 },
               ]
@@ -424,7 +463,7 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-              Contest Title
+              {isHi ? 'कॉन्टेस्ट शीर्षक' : 'Contest Title'}
             </label>
             <input
               value={settings.weekTitle}
@@ -434,12 +473,12 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
           </div>
           <div>
             <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-              Sponsor Name (shows in &ldquo;Sponsored By&rdquo; slot)
+              {isHi ? 'स्पॉन्सर नाम (“Sponsored By” में दिखेगा)' : 'Sponsor Name (shows in “Sponsored By” slot)'}
             </label>
             <input
               value={settings.sponsorName}
               onChange={(e) => setSettings({ ...settings, sponsorName: e.target.value })}
-              placeholder="e.g. Royal Properties Bhilai"
+              placeholder={isHi ? 'जैसे: रॉयल प्रॉपर्टीज़ भिलाई' : 'e.g. Royal Properties Bhilai'}
               className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
             />
           </div>
@@ -448,7 +487,7 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-              Banner Text
+              {isHi ? 'बैनर टेक्स्ट' : 'Banner Text'}
             </label>
             <input
               value={settings.sponsorBannerText}
@@ -460,7 +499,7 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
           </div>
           <div>
             <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-              Prize Text
+              {isHi ? 'इनाम का विवरण' : 'Prize Text'}
             </label>
             <input
               value={settings.prizeText}
@@ -472,7 +511,7 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
 
         <div>
           <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-            Optional Sponsor Banner Image URL
+            {isHi ? 'स्पॉन्सर बैनर फोटो URL (वैकल्पिक)' : 'Optional Sponsor Banner Image URL'}
           </label>
           <input
             value={settings.sponsorBannerUrl || ''}
@@ -486,7 +525,7 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
 
         <div className="space-y-4 pt-2 border-t border-slate-100">
           <h3 className="text-xs font-black uppercase tracking-wider text-brand-navy">
-            3 Weekly Quiz Questions
+            {isHi ? '3 साप्ताहिक क्विज़ सवाल' : '3 Weekly Quiz Questions'}
           </h3>
           {settings.questions.map((q, qIdx) => (
             <div
@@ -519,7 +558,7 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
                 ))}
               </div>
               <p className="text-[10px] font-bold text-slate-400">
-                Select the radio button beside the correct answer.
+                {isHi ? 'सही उत्तर के पास वाला रेडियो बटन चुनें।' : 'Select the radio button beside the correct answer.'}
               </p>
             </div>
           ))}
@@ -531,10 +570,15 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
         <div className="flex items-center justify-between gap-3">
           <div>
             <h3 className="text-xl font-black text-brand-navy uppercase italic flex items-center gap-2">
-              <Award className="h-5 w-5 text-amber-500" /> Quiz Entries &amp; Wall of Winners ({entries.length})
+              <Award className="h-5 w-5 text-amber-500" />{' '}
+              {isHi
+                ? `क्विज़ एंट्री और विजेता दीवार (${entries.length})`
+                : `Quiz Entries & Wall of Winners (${entries.length})`}
             </h3>
             <p className="text-xs font-bold text-slate-500">
-              Participant mobile numbers are private (visible only to Admin). Approve winner photos in 1 click to publish them on the homepage.
+              {isHi
+                ? 'प्रतिभागियों के मोबाइल नंबर सुरक्षित हैं (सिर्फ एडमिन को दिखते हैं)। विजेता फोटो को 1 क्लिक में होमपेज पर लाइव करें।'
+                : 'Participant mobile numbers are private (visible only to Admin). Approve winner photos in 1 click to publish them on the homepage.'}
             </p>
           </div>
           <button
@@ -542,13 +586,13 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
             onClick={() => void loadAll()}
             className="px-3.5 py-2 bg-slate-100 rounded-xl text-[10px] font-black uppercase tracking-wider text-brand-navy inline-flex items-center gap-1.5"
           >
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            <RefreshCw className="h-3.5 w-3.5" /> {isHi ? 'रिफ्रेश' : 'Refresh'}
           </button>
         </div>
 
         {entries.length === 0 ? (
           <p className="text-sm font-bold text-slate-400 py-8 text-center">
-            No quiz entries submitted yet.
+            {isHi ? 'अभी तक कोई क्विज़ एंट्री नहीं आई है।' : 'No quiz entries submitted yet.'}
           </p>
         ) : (
           <div className="space-y-3">
@@ -613,14 +657,15 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
                         )}
                       </p>
                       <p className="text-xs font-bold text-slate-600">
-                        Private Mobile: <span className="text-brand-navy">{privatePhone}</span>
+                        {isHi ? 'निजी मोबाइल:' : 'Private Mobile:'}{' '}
+                        <span className="text-brand-navy">{privatePhone}</span>
                       </p>
                       <p className="text-[10px] font-bold text-slate-400">
                         {entry.winnerPhoto
                           ? entry.winnerPhotoApproved
-                            ? 'Live on Homepage Wall of Winners'
-                            : 'Winner photo awaiting approval'
-                          : 'No winner selfie uploaded'}
+                            ? isHi ? 'होमपेज विजेता दीवार पर लाइव' : 'Live on Homepage Wall of Winners'
+                            : isHi ? 'विजेता फोटो मंज़ूरी की प्रतीक्षा में' : 'Winner photo awaiting approval'
+                          : isHi ? 'कोई विजेता सेल्फी अपलोड नहीं की गई' : 'No winner selfie uploaded'}
                       </p>
                     </div>
                   </div>
@@ -638,11 +683,13 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
                       >
                         {entry.winnerPhotoApproved ? (
                           <>
-                            <XCircle className="h-3.5 w-3.5" /> Remove Winner Photo
+                            <XCircle className="h-3.5 w-3.5" />{' '}
+                            {isHi ? 'विजेता फोटो हटाएं' : 'Remove Winner Photo'}
                           </>
                         ) : (
                           <>
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Approve Winner Photo
+                            <CheckCircle2 className="h-3.5 w-3.5" />{' '}
+                            {isHi ? 'विजेता फोटो मंज़ूर करें' : 'Approve Winner Photo'}
                           </>
                         )}
                       </button>
@@ -651,7 +698,7 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
                       type="button"
                       onClick={() => void handleDeleteEntry(entry)}
                       className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600"
-                      title="Delete entry"
+                      title={isHi ? 'एंट्री हटाएं' : 'Delete entry'}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -669,10 +716,15 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-xl font-black text-brand-navy uppercase italic flex items-center gap-2">
-              <Bell className="h-5 w-5 text-brand-green" /> Quiz Launch Waitlist ({waitlist.length})
+              <Bell className="h-5 w-5 text-brand-green" />{' '}
+              {isHi
+                ? `क्विज़ लॉन्च वेटलिस्ट (${waitlist.length})`
+                : `Quiz Launch Waitlist (${waitlist.length})`}
             </h3>
             <p className="text-xs font-bold text-slate-500">
-              Users who clicked &ldquo;Notify Me&rdquo; in Coming Soon mode. Message them on WhatsApp in 1 click when the quiz goes live.
+              {isHi
+                ? 'जिन यूज़र्स ने “Notify Me” पर क्लिक किया। क्विज़ लाइव होने पर उन्हें 1 क्लिक में WhatsApp भेजें।'
+                : 'Users who clicked “Notify Me” in Coming Soon mode. Message them on WhatsApp in 1 click when the quiz goes live.'}
             </p>
           </div>
           <button
@@ -680,13 +732,13 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
             onClick={() => void loadAll()}
             className="px-3.5 py-2 bg-slate-100 rounded-xl text-[10px] font-black uppercase tracking-wider text-brand-navy inline-flex items-center gap-1.5 w-fit"
           >
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            <RefreshCw className="h-3.5 w-3.5" /> {isHi ? 'रिफ्रेश' : 'Refresh'}
           </button>
         </div>
 
         {waitlist.length === 0 ? (
           <p className="text-sm font-bold text-slate-400 py-8 text-center">
-            No waitlist signups yet.
+            {isHi ? 'अभी तक कोई वेटलिस्ट साइनअप नहीं है।' : 'No waitlist signups yet.'}
           </p>
         ) : (
           <div className="space-y-2.5">
@@ -721,14 +773,15 @@ export const AdminQuizTab: React.FC<NotifyProps> = ({ onNotify }) => {
                         rel="noopener noreferrer"
                         className="px-3.5 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5"
                       >
-                        <MessageCircle className="h-3.5 w-3.5" /> Notify on WhatsApp
+                        <MessageCircle className="h-3.5 w-3.5" />{' '}
+                        {isHi ? 'WhatsApp पर सूचित करें' : 'Notify on WhatsApp'}
                       </a>
                     )}
                     <button
                       type="button"
                       onClick={() => void handleDeleteWaitlist(item)}
                       className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600"
-                      title="Delete waitlist entry"
+                      title={isHi ? 'वेटलिस्ट एंट्री हटाएं' : 'Delete waitlist entry'}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

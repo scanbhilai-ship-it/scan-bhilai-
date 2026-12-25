@@ -57,6 +57,66 @@ const ScrollToTop = () => {
   return null;
 };
 
+const AppShell = () => {
+  const { pathname } = useLocation();
+  const isChatThread = /^\/chat\/[^/]+/.test(pathname);
+
+  return (
+    <div
+      className={`min-h-screen w-full max-w-full bg-slate-50 font-sans text-slate-900 flex flex-col overflow-x-hidden ${
+        isChatThread ? 'pb-0' : 'pb-24 lg:pb-0'
+      }`}
+    >
+      <Header />
+      <QrBackGuard />
+      <ScrollToTop />
+      <div className="flex-1 flex flex-col min-h-0">
+        <AnimatePresence mode="wait">
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/business/:id" element={<BusinessProfile />} />
+            <Route path="/register" element={<RegisterBusiness />} />
+            <Route path="/category/:id" element={<CategoryView />} />
+            <Route path="/categories" element={<Categories />} />
+            <Route path="/directory" element={<Directory />} />
+            <Route path="/offers" element={<Offers />} />
+            <Route path="/services" element={<Services />} />
+            <Route path="/requests" element={<Requests />} />
+            <Route path="/jobs" element={<Jobs />} />
+            <Route path="/properties" element={<Properties />} />
+            <Route path="/opportunities" element={<Opportunities />} />
+            <Route path="/merchant" element={<MerchantDashboard />} />
+            <Route path="/account" element={<CustomerAccount />} />
+            <Route path="/chat" element={<Chat />} />
+            <Route path="/chat/:chatId" element={<Chat />} />
+            <Route
+              path="/login"
+              element={
+                <div className="flex flex-col min-h-screen bg-slate-50">
+                  <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+                    <div className="bg-white rounded-3xl border border-slate-200 shadow-lg p-6 sm:p-10 max-w-2xl w-full">
+                      <RoleSelectionContent />
+                    </div>
+                  </main>
+                  <Footer />
+                </div>
+              }
+            />
+            <Route path="/about" element={<About />} />
+            <Route path="/pricing" element={<PricingPage />} />
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/refund-policy" element={<RefundPolicy />} />
+            <Route path="/admin" element={<AdminDashboard />} />
+          </Routes>
+        </AnimatePresence>
+      </div>
+      <BottomNav />
+    </div>
+  );
+};
+
 export default function App() {
   useEffect(() => {
     void trackSiteVisit();
@@ -67,54 +127,7 @@ export default function App() {
       <LanguageProvider>
         <BusinessProvider>
           <Router>
-            <div className="min-h-screen w-full max-w-full bg-slate-50 font-sans text-slate-900 flex flex-col overflow-x-hidden pb-24 lg:pb-0">
-              <Header />
-              <QrBackGuard />
-              <ScrollToTop />
-              <div className="flex-1">
-                <AnimatePresence mode="wait">
-                  <Routes>
-                    <Route path="/" element={<Home />} />
-                    <Route path="/business/:id" element={<BusinessProfile />} />
-                    <Route path="/register" element={<RegisterBusiness />} />
-                    <Route path="/category/:id" element={<CategoryView />} />
-                    <Route path="/categories" element={<Categories />} />
-                    <Route path="/directory" element={<Directory />} />
-                    <Route path="/offers" element={<Offers />} />
-                    <Route path="/services" element={<Services />} />
-                    <Route path="/requests" element={<Requests />} />
-                    <Route path="/jobs" element={<Jobs />} />
-                    <Route path="/properties" element={<Properties />} />
-                    <Route path="/opportunities" element={<Opportunities />} />
-                    <Route path="/merchant" element={<MerchantDashboard />} />
-                    <Route path="/account" element={<CustomerAccount />} />
-                    <Route path="/chat" element={<Chat />} />
-                    <Route path="/chat/:chatId" element={<Chat />} />
-                    <Route
-                      path="/login"
-                      element={
-                        <div className="flex flex-col min-h-screen bg-slate-50">
-                          <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
-                            <div className="bg-white rounded-3xl border border-slate-200 shadow-lg p-6 sm:p-10 max-w-2xl w-full">
-                              <RoleSelectionContent />
-                            </div>
-                          </main>
-                          <Footer />
-                        </div>
-                      }
-                    />
-                    <Route path="/about" element={<About />} />
-                    <Route path="/pricing" element={<PricingPage />} />
-                    <Route path="/contact" element={<Contact />} />
-                    <Route path="/terms" element={<Terms />} />
-                    <Route path="/privacy" element={<Privacy />} />
-                    <Route path="/refund-policy" element={<RefundPolicy />} />
-                    <Route path="/admin" element={<AdminDashboard />} />
-                  </Routes>
-                </AnimatePresence>
-              </div>
-              <BottomNav />
-            </div>
+            <AppShell />
           </Router>
         </BusinessProvider>
       </LanguageProvider>
