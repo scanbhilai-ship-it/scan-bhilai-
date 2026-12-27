@@ -763,21 +763,34 @@ const MerchantDashboard: React.FC = () => {
                 {language === 'hi' ? 'सब्सक्रिप्शन व सहायता' : 'Subscription & Support'}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600">
-                UPI ID: <strong>{masterSettings.upiId}</strong> • Support Phone:{' '}
-                <strong>+91 {masterSettings.paymentPhone}</strong>
+                {language === 'hi'
+                  ? 'प्लान एक्टिवेट या रिन्यू करने के लिए नीचे "WhatsApp पर एक्टिवेट करें" बटन दबाएं या सपोर्ट से संपर्क करें:'
+                  : 'To activate or renew your plan, tap "Activate via WhatsApp" below or contact support:'}{' '}
+                <strong>+91 {masterSettings.paymentPhone || '7047100343'}</strong>
               </p>
               <div className="flex flex-wrap gap-3">
+                <a
+                  href={`https://wa.me/91${(masterSettings.paymentPhone || '7047100343').replace(/\D/g, '')}?text=${encodeURIComponent(
+                    'Hello Scan Bhilai Team! I want to activate or renew a business plan via WhatsApp. Please share details.'
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-black uppercase"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  {language === 'hi' ? 'WhatsApp पर एक्टिवेट करें' : 'Activate via WhatsApp'}
+                </a>
                 <Link
                   to="/pricing"
                   className="px-4 py-2.5 rounded-xl bg-brand-navy text-white text-xs font-black uppercase"
                 >
-                  View Plans & Renewal Pricing
+                  {language === 'hi' ? 'सभी प्लान देखें' : 'View Plans & Renewal Pricing'}
                 </Link>
                 <Link
                   to="/services"
                   className="px-4 py-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-black uppercase"
                 >
-                  Order Digital Services
+                  {language === 'hi' ? 'डिजिटल सर्विसेज' : 'Order Digital Services'}
                 </Link>
               </div>
             </div>

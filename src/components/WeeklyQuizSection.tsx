@@ -11,7 +11,6 @@ import {
   MessageCircle,
   Award,
   X,
-  QrCode,
   Lock,
   Bell,
   FileText,
@@ -22,10 +21,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import ShareCopyButtons from './ShareCopyButtons';
-import UpiPaymentModal from './UpiPaymentModal';
 import {
-  DEFAULT_UPI_ID,
-  DEFAULT_UPI_PAYEE_NAME,
   QUIZ_MAX_TIME_MS,
   QUIZ_MAX_TIME_SECONDS,
   QUIZ_SPONSOR_PRICE_AMOUNT,
@@ -117,7 +113,6 @@ const WeeklyQuizSection: React.FC = () => {
   const [statusCardUrl, setStatusCardUrl] = useState('');
   const [cardBusy, setCardBusy] = useState(false);
   const [shareNote, setShareNote] = useState('');
-  const [showSponsorUpi, setShowSponsorUpi] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [quizUnlocked, setQuizUnlocked] = useState<boolean>(() => {
     try {
@@ -747,18 +742,6 @@ const WeeklyQuizSection: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 flex-shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowSponsorUpi(true)}
-                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-[11px] uppercase tracking-wider shadow-lg whitespace-nowrap transition-all"
-              >
-                <QrCode className="h-4 w-4" />
-                <span>
-                  {isHi
-                    ? `UPI से ₹${QUIZ_SPONSOR_PRICE_AMOUNT.toLocaleString('en-IN')} भुगतान करें`
-                    : `Pay ₹${QUIZ_SPONSOR_PRICE_AMOUNT.toLocaleString('en-IN')} via UPI`}
-                </span>
-              </button>
               <a
                 href={sponsorWhatsappHref}
                 target="_blank"
@@ -768,8 +751,8 @@ const WeeklyQuizSection: React.FC = () => {
                 <MessageCircle className="h-4 w-4 flex-shrink-0" />
                 <span>
                   {isHi
-                    ? 'अगले सप्ताह की क्विज़ प्रायोजित करें (Sponsor Launch Contest - ₹1,500 + 1 Gift Voucher)'
-                    : `Sponsor Launch Contest (${QUIZ_SPONSOR_PRICE_LABEL})`}
+                    ? 'WhatsApp पर प्रायोजित करें (₹1,500 + 1 Gift Voucher)'
+                    : `Activate via WhatsApp • Sponsor (${QUIZ_SPONSOR_PRICE_LABEL})`}
                 </span>
               </a>
             </div>
@@ -875,25 +858,6 @@ const WeeklyQuizSection: React.FC = () => {
           </div>
         </div>
 
-        <UpiPaymentModal
-          isOpen={showSponsorUpi}
-          onClose={() => setShowSponsorUpi(false)}
-          title={
-            isHi
-              ? `साप्ताहिक क्विज़ प्रायोजन (${sponsorPriceLabelLocalized})`
-              : `Weekly Quiz Contest Sponsorship (${QUIZ_SPONSOR_PRICE_LABEL})`
-          }
-          amount={QUIZ_SPONSOR_PRICE_AMOUNT}
-          note={
-            isHi
-              ? 'स्कैन भिलाई साप्ताहिक क्विज़ प्रायोजन'
-              : 'ScanBhilai Weekly Quiz Sponsor'
-          }
-          upiId={masterSettings.upiId || DEFAULT_UPI_ID}
-          payeeName={masterSettings.upiPayeeName || DEFAULT_UPI_PAYEE_NAME}
-          adminPhone={masterSettings.paymentPhone || '7047100343'}
-        />
-
         {showRulesModal && (
           <div
             className="fixed inset-0 z-[2250] bg-brand-navy/70 backdrop-blur-sm flex items-center justify-center p-4"
@@ -996,18 +960,6 @@ const WeeklyQuizSection: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowSponsorUpi(true)}
-              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-[11px] uppercase tracking-wider shadow-lg whitespace-nowrap transition-all"
-            >
-              <QrCode className="h-4 w-4" />
-              <span>
-                {isHi
-                  ? `UPI से ₹${QUIZ_SPONSOR_PRICE_AMOUNT.toLocaleString('en-IN')} भुगतान करें`
-                  : `Pay ₹${QUIZ_SPONSOR_PRICE_AMOUNT.toLocaleString('en-IN')} via UPI`}
-              </span>
-            </button>
             <a
               href={sponsorWhatsappHref}
               target="_blank"
@@ -1017,8 +969,8 @@ const WeeklyQuizSection: React.FC = () => {
               <MessageCircle className="h-4 w-4" />
               <span>
                 {isHi
-                  ? `अगले सप्ताह की क्विज़ प्रायोजित करें (${sponsorPriceLabelLocalized})`
-                  : `Sponsor Next Week Contest (${QUIZ_SPONSOR_PRICE_LABEL})`}
+                  ? `WhatsApp पर प्रायोजित करें (${sponsorPriceLabelLocalized})`
+                  : `Activate via WhatsApp • Sponsor (${QUIZ_SPONSOR_PRICE_LABEL})`}
               </span>
             </a>
           </div>
@@ -1703,25 +1655,6 @@ const WeeklyQuizSection: React.FC = () => {
           </button>
         </div>
       </div>
-      <UpiPaymentModal
-        isOpen={showSponsorUpi}
-        onClose={() => setShowSponsorUpi(false)}
-        title={
-          isHi
-            ? `साप्ताहिक क्विज़ प्रायोजन (${sponsorPriceLabelLocalized})`
-            : `Weekly Quiz Contest Sponsorship (${QUIZ_SPONSOR_PRICE_LABEL})`
-        }
-        amount={QUIZ_SPONSOR_PRICE_AMOUNT}
-        note={
-          isHi
-            ? 'स्कैन भिलाई साप्ताहिक क्विज़ प्रायोजन'
-            : 'ScanBhilai Weekly Quiz Sponsor'
-        }
-        upiId={masterSettings.upiId || DEFAULT_UPI_ID}
-        payeeName={masterSettings.upiPayeeName || DEFAULT_UPI_PAYEE_NAME}
-        adminPhone={masterSettings.paymentPhone || '7047100343'}
-      />
-
       {showRulesModal && (
         <div
           className="fixed inset-0 z-[2250] bg-brand-navy/70 backdrop-blur-sm flex items-center justify-center p-4"

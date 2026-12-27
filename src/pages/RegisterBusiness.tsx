@@ -14,8 +14,6 @@ import {
   PLAN_CYCLE_MRP,
   PLAN_CYCLE_MONTHLY,
   VERIFIED_BADGE_ADDON_PRICE,
-  DEFAULT_UPI_ID,
-  DEFAULT_UPI_PAYEE_NAME,
   getCycleLabel,
   getCycleShortLabel,
 } from '../types';
@@ -53,7 +51,6 @@ import {
   reverseGeocodeOsm,
 } from '../utils/locationHelpers';
 import MapLocationPickerModal from '../components/MapLocationPickerModal';
-import UpiPaymentModal from '../components/UpiPaymentModal';
 import {
   Building2,
   Phone,
@@ -128,7 +125,6 @@ const RegisterBusiness: React.FC = () => {
   const [createdBusiness, setCreatedBusiness] = useState<Business | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [showUpiModal, setShowUpiModal] = useState(false);
 
   useEffect(() => {
     if (
@@ -282,7 +278,7 @@ const RegisterBusiness: React.FC = () => {
   const totalPayable = planPrice + badgeAddonPrice;
   const adminPhoneDigits = (masterSettings.paymentPhone || '7047100343').replace(/\D/g, '');
   const checkoutWhatsappHref = `https://wa.me/91${adminPhoneDigits}?text=${encodeURIComponent(
-    `Hello Scan Bhilai Team! I want to activate my business via WhatsApp / UPI:\n` +
+    `Hello Scan Bhilai Team! I want to activate my business listing via WhatsApp:\n` +
       `Business: ${form.name.trim() || 'New Business'}\n` +
       `Category: ${form.category}\n` +
       `Phone: ${form.phone.trim() || '-'}\n` +
@@ -292,16 +288,9 @@ const RegisterBusiness: React.FC = () => {
           ? `\nGST/Reg No: ${verificationDocNumber.trim()}`
           : ''
       }\n` +
-      `Exact Total Amount: ₹${totalPayable.toLocaleString('en-IN')}\n` +
-      `${form.paymentRef.trim() ? `UTR/Ref: ${form.paymentRef.trim()}\n` : ''}` +
-      `Please verify & activate my listing.`
-  )}`;
-  const activeUpiId = masterSettings.upiId || DEFAULT_UPI_ID;
-  const activePayeeName = masterSettings.upiPayeeName || DEFAULT_UPI_PAYEE_NAME;
-  const upiUri = `upi://pay?pa=${encodeURIComponent(
-    activeUpiId
-  )}&pn=${encodeURIComponent(activePayeeName)}&am=${totalPayable}&cu=INR&tn=${encodeURIComponent(
-    `SmartQR ${selectedPlan.toUpperCase()} ${selectedCycle.toUpperCase()}${verifiedBadgeRequested ? '+VERIF' : ''} - ${form.name || 'Listing'}`
+      `Total Amount: ₹${totalPayable.toLocaleString('en-IN')}\n` +
+      `${form.paymentRef.trim() ? `Ref/Note: ${form.paymentRef.trim()}\n` : ''}` +
+      `Please guide me and activate my listing.`
   )}`;
 
   const handleVerifDocUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -557,15 +546,6 @@ const RegisterBusiness: React.FC = () => {
       );
       return;
     }
-    if (!isAdmin && !isFreePlan && !form.paymentRef.trim()) {
-      setErrorMsg(
-        language === 'hi'
-          ? 'कृपया पेमेंट करने के बाद UPI Transaction / UTR नंबर दर्ज करें (या ₹0 में शुरू करने के लिए Free Trial प्लान चुनें)।'
-          : 'Please complete the plan payment and enter your UPI Transaction / UTR reference number (or select the 30-Day Free Trial plan to start free).'
-      );
-      return;
-    }
-
     if (!isAdmin && !isFreePlan && isRealUtrRef(form.paymentRef)) {
       const utrCheck = await checkDuplicateUtr(form.paymentRef);
       if (utrCheck.duplicate) {
@@ -599,7 +579,9 @@ const RegisterBusiness: React.FC = () => {
           bannerUrl: selectedCaps.banner ? form.bannerUrl : '',
           plan: selectedPlan,
           billingCycle: isFreePlan ? '30d' : selectedCycle,
-          paymentRef: isFreePlan ? 'FREE-TRIAL-30D' : form.paymentRef.trim(),
+          paymentRef: isFreePlan
+            ? 'FREE-TRIAL-30D'
+            : form.paymentRef.trim() || 'WHATSAPP-PENDING',
           paymentStatus: isAdmin ? 'paid' : 'pending',
           isActive: isAdmin,
           isVerified: isAdmin,
@@ -2007,54 +1989,27 @@ const RegisterBusiness: React.FC = () => {
                     </span>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row items-center gap-6">
-                    <div className="bg-white p-3.5 rounded-2xl flex-shrink-0">
-                      <QRCodeSVG value={upiUri} size={120} level="M" />
-                    </div>
-                    <div className="space-y-2 text-xs text-white/85 flex-1">
-                      <p className="font-black text-white text-sm flex items-center gap-1.5">
-                        <IndianRupee className="h-4 w-4 text-brand-green" />
-                        {language === 'hi'
-                          ? `UPI से ₹${planPrice.toLocaleString('en-IN')} पेमेंट करें:`
-                          : `Scan UPI QR or Pay ₹${planPrice.toLocaleString('en-IN')} to activate:`}
-                      </p>
-                      <p className="font-bold">
-                        Payee Name:{' '}
-                        <span className="text-emerald-300">{activePayeeName}</span>
-                      </p>
-                      <p className="font-bold">
-                        UPI ID:{' '}
-                        <span className="text-emerald-300">{activeUpiId}</span>
-                      </p>
-                      <p className="font-bold">
-                        PhonePe / GPay / WhatsApp:{' '}
-                        <span className="text-emerald-300">
-                          +91 {masterSettings.paymentPhone || '7047100343'}
-                        </span>
-                      </p>
-                      <a
-                        href={upiUri}
-                        className="inline-flex items-center justify-center gap-2 mt-1 px-4 py-2.5 bg-brand-green hover:bg-emerald-600 text-white rounded-xl font-black text-[11px] uppercase tracking-wider shadow transition-all"
-                      >
-                        <QrCode className="h-4 w-4" />
-                        Pay via UPI App (GPay / PhonePe / Paytm)
-                      </a>
-                      <p className="text-[11px] text-white/60 leading-relaxed">
-                        {language === 'hi'
-                          ? 'पेमेंट करने के बाद नीचे Transaction ID / UTR नंबर डालें। एडमिन पेमेंट कन्फर्म करते ही आपका परमानेंट QR लाइव हो जाएगा।'
-                          : 'After paying, enter your UPI Transaction / UTR ID below. Admin will verify payment and activate your permanent QR.'}
-                      </p>
-                    </div>
+                  <div className="space-y-3 text-xs text-white/85">
+                    <p className="font-semibold text-white/90 leading-relaxed">
+                      {language === 'hi'
+                        ? 'नीचे दिए गए "WhatsApp पर एक्टिवेट करें" बटन पर क्लिक करके अपनी प्लान डिटेल्स सीधे हमारी टीम को भेजें। हमारी टीम WhatsApp पर वेरिफाई करके आपका प्लान और परमानेंट QR चालू कर देगी।'
+                        : 'Tap "Activate via WhatsApp" below to send your selected plan details to our team. We will coordinate with you on WhatsApp and activate your permanent QR listing.'}
+                    </p>
+                    <p className="font-bold text-white/80">
+                      {language === 'hi' ? 'सपोर्ट / WhatsApp:' : 'Support / WhatsApp:'}{' '}
+                      <span className="text-emerald-300">
+                        +91 {masterSettings.paymentPhone || '7047100343'}
+                      </span>
+                    </p>
                   </div>
 
                   <div>
                     <label className="text-[10px] font-black uppercase text-white/60 tracking-widest">
                       {language === 'hi'
-                        ? 'UPI Transaction ID / UTR नंबर *'
-                        : 'UPI Transaction ID / UTR Reference *'}
+                        ? 'रेफरेंस / नोट (वैकल्पिक — WhatsApp पर भी भेज सकते हैं)'
+                        : 'Reference / Note (Optional — can share on WhatsApp)'}
                     </label>
                     <input
-                      required={!isAdmin}
                       type="text"
                       value={form.paymentRef}
                       onChange={(e) =>
@@ -2063,8 +2018,8 @@ const RegisterBusiness: React.FC = () => {
                       className="w-full mt-2 px-4 py-3.5 bg-white/10 border border-white/20 rounded-xl font-bold text-sm text-white placeholder:text-white/40 focus:outline-none focus:border-brand-green"
                       placeholder={
                         language === 'hi'
-                          ? 'जैसे: UTR 432198765432 या WhatsApp पेमेंट'
-                          : 'e.g. UTR 432198765432'
+                          ? 'वैकल्पिक नोट या WhatsApp रेफरेंस'
+                          : 'Optional note or reference'
                       }
                     />
                   </div>
@@ -2072,25 +2027,19 @@ const RegisterBusiness: React.FC = () => {
               )}
 
               {(selectedPlan !== 'free' || verifiedBadgeRequested) && (
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowUpiModal(true)}
-                    className="w-full py-4 px-5 bg-brand-navy hover:bg-slate-800 active:scale-[0.99] text-white rounded-2xl font-black uppercase tracking-wider text-xs md:text-sm shadow-lg flex items-center justify-center gap-2 transition-all"
-                  >
-                    <QrCode className="h-5 w-5" />
-                    <span>Pay via UPI (Dynamic QR) • ₹{totalPayable.toLocaleString('en-IN')}</span>
-                  </button>
-                  <a
-                    href={checkoutWhatsappHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-4 px-5 bg-green-600 hover:bg-green-700 active:scale-[0.99] text-white rounded-2xl font-black uppercase tracking-wider text-xs md:text-sm shadow-lg flex items-center justify-center gap-2 transition-all"
-                  >
-                    <MessageCircle className="h-5 w-5" />
-                    <span>Activate via WhatsApp / UPI</span>
-                  </a>
-                </div>
+                <a
+                  href={checkoutWhatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-4 px-5 bg-green-600 hover:bg-green-700 active:scale-[0.99] text-white rounded-2xl font-black uppercase tracking-wider text-xs md:text-sm shadow-lg flex items-center justify-center gap-2 transition-all"
+                >
+                  <MessageCircle className="h-5 w-5" />
+                  <span>
+                    {language === 'hi'
+                      ? `WhatsApp पर एक्टिवेट करें • ₹${totalPayable.toLocaleString('en-IN')}`
+                      : `Activate via WhatsApp • ₹${totalPayable.toLocaleString('en-IN')}`}
+                  </span>
+                </a>
               )}
 
               <button
@@ -2150,25 +2099,6 @@ const RegisterBusiness: React.FC = () => {
         language={language}
         onClose={() => setIsMapPickerOpen(false)}
         onConfirm={handleMapLocationConfirm}
-      />
-
-      <UpiPaymentModal
-        isOpen={showUpiModal}
-        onClose={() => setShowUpiModal(false)}
-        title={`${selectedPlan === 'free' ? 'Free Trial' : `${selectedPlan.toUpperCase()} (${getCycleShortLabel(selectedCycle, 'en')})`}${
-          verifiedBadgeRequested ? ' + Verified Badge' : ''
-        }`}
-        amount={totalPayable}
-        note={`ScanBhilai ${selectedPlan.toUpperCase()} ${selectedCycle.toUpperCase()}${verifiedBadgeRequested ? '+VERIF' : ''}`}
-        upiId={activeUpiId}
-        payeeName={activePayeeName}
-        adminPhone={masterSettings.paymentPhone || '7047100343'}
-        businessName={form.name.trim() || undefined}
-        initialUtr={form.paymentRef}
-        onUtrConfirm={(utr) => {
-          setForm((prev) => ({ ...prev, paymentRef: utr }));
-          setShowUpiModal(false);
-        }}
       />
 
       <Footer />

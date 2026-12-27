@@ -1386,7 +1386,7 @@ const Home: React.FC = () => {
                       </div>
                     </div>
                     <span className="inline-flex items-center justify-center gap-1.5 bg-amber-400 group-hover:bg-amber-300 text-brand-navy px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider shadow whitespace-nowrap flex-shrink-0 w-full sm:w-auto transition-colors">
-                      Upgrade Now →
+                      {language === 'hi' ? 'प्लान देखें व एक्टिवेट करें →' : 'View Plans & Activate →'}
                     </span>
                   </div>
                 </Link>

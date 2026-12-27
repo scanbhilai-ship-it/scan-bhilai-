@@ -253,13 +253,20 @@ const FreeTrialRenewalCard: React.FC<FreeTrialRenewalCardProps> = ({
       ) : null}
 
       <div className="flex flex-wrap gap-2">
-        <Link
-          to="/register?plan=starter"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-green hover:bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider"
+        <a
+          href={buildWhatsAppLink(
+            masterSettings.paymentPhone || '7047100343',
+            isHi
+              ? `नमस्ते Scan Bhilai टीम! मैं अपने बिजनेस "${business.name}" (ID: ${business.id}) का प्लान (Starter / Premium / VIP) WhatsApp पर एक्टिवेट करना चाहता/चाहती हूँ। कृपया प्लान विकल्प और जानकारी साझा करें।`
+              : `Hello Scan Bhilai Team! I want to activate a paid plan (Starter / Premium / VIP) for my business "${business.name}" (ID: ${business.id}). Please share plan details.`
+          )}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-[10px] font-black uppercase tracking-wider"
         >
-          <Crown className="h-3.5 w-3.5" />
-          {isHi ? 'तुरंत अपग्रेड (Starter / Premium / VIP)' : 'Upgrade Now (Starter / Premium / VIP)'}
-        </Link>
+          <MessageCircle className="h-3.5 w-3.5" />
+          {isHi ? 'WhatsApp पर एक्टिवेट करें' : 'Activate via WhatsApp'}
+        </a>
         <Link
           to="/pricing"
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-brand-navy text-[10px] font-black uppercase tracking-wider hover:bg-slate-50"
