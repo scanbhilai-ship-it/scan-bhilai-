@@ -330,12 +330,14 @@ const Properties: React.FC = () => {
               {filtered.map((prop) => (
                 <div key={prop.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
                   {prop.photos[0] ? (
-                    <img
-                      src={prop.photos[0]}
-                      alt={prop.title}
-                      className="h-44 w-full object-cover"
-                      referrerPolicy="no-referrer"
-                    />
+                    <div className="w-full aspect-[16/10] bg-slate-950 flex items-center justify-center overflow-hidden">
+                      <img
+                        src={prop.photos[0]}
+                        alt={prop.title}
+                        className="w-full h-full object-contain block"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
                   ) : (
                     <div className="h-28 bg-slate-100 flex items-center justify-center text-slate-400">
                       <Building2 className="h-10 w-10" />

@@ -120,34 +120,43 @@ const CategoryView: React.FC = () => {
                           layout
                           className="bg-white rounded-[2.5rem] overflow-hidden shadow-sm border border-slate-200 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 relative flex flex-col h-full"
                         >
-                          <div className="relative h-56">
+                          {/* Pure Uncropped Ad Image (zero overlays) */}
+                          <div className="w-full aspect-[16/10] bg-slate-950 flex items-center justify-center overflow-hidden">
                             <img
                               src={bus.image}
                               alt={bus.name}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                              className="w-full h-full object-contain block"
                               referrerPolicy="no-referrer"
                             />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                          </div>
 
-                            <div className="absolute top-4 left-4 flex flex-col gap-2">
+                          {/* Clean Badge & Actions Strip Below Image */}
+                          <div className="px-4 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1 min-w-0">
                               {bus.isVerified && (
-                                <div className="bg-brand-green text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-widest">
+                                <div className="bg-brand-green text-white text-[9px] font-black px-2 py-0.5 rounded-full flex items-center gap-1 uppercase tracking-wider">
                                   <ShieldCheck className="h-3 w-3" /> {t.verified}
                                 </div>
                               )}
                               {bus.plan === 'vip' && (
-                                <div className="vip-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
+                                <div className="vip-plan text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider italic">
                                   VIP
                                 </div>
                               )}
                               {bus.plan === 'premium' && (
-                                <div className="premium-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
+                                <div className="premium-plan text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider italic">
                                   PREMIUM
                                 </div>
                               )}
+                              {(Boolean((bus.offerTitle || '').trim()) ||
+                                Boolean((bus.offerBadge || '').trim())) && (
+                                <span className="bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white text-[8.5px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap">
+                                  OFFER{bus.offerBadge ? ` • ${bus.offerBadge}` : ''}
+                                </span>
+                              )}
                             </div>
 
-                            <div className="absolute top-4 right-4 flex items-center gap-1.5">
+                            <div className="flex items-center gap-1 flex-shrink-0">
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -159,9 +168,9 @@ const CategoryView: React.FC = () => {
                                     ? 'इस बिजनेस का अलग QR देखें'
                                     : 'View unique business QR'
                                 }
-                                className="bg-white/95 hover:bg-white text-brand-navy px-2.5 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 shadow transition-transform hover:scale-105"
+                                className="bg-white hover:bg-emerald-50 border border-slate-200 text-brand-navy px-2 py-1 rounded-lg text-[9px] font-black flex items-center gap-1"
                               >
-                                <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
+                                <QrCode className="h-3 w-3 text-brand-green" /> QR
                               </button>
                               <button
                                 type="button"
@@ -170,9 +179,9 @@ const CategoryView: React.FC = () => {
                                   setReportBiz(bus);
                                 }}
                                 title={language === 'hi' ? 'रिपोर्ट करें' : 'Report'}
-                                className="bg-white/95 hover:bg-rose-50 text-rose-600 p-1.5 rounded-xl shadow transition-colors"
+                                className="bg-white hover:bg-rose-50 border border-slate-200 text-rose-600 p-1 rounded-lg transition-colors"
                               >
-                                <Flag className="h-3.5 w-3.5" />
+                                <Flag className="h-3 w-3" />
                               </button>
                               <button
                                 type="button"
@@ -192,18 +201,11 @@ const CategoryView: React.FC = () => {
                                   window.setTimeout(() => setBlockNotice(''), 3500);
                                 }}
                                 title={language === 'hi' ? 'ब्लॉक करें' : 'Block'}
-                                className="bg-white/95 hover:bg-rose-50 text-slate-600 hover:text-rose-700 p-1.5 rounded-xl shadow transition-colors"
+                                className="bg-white hover:bg-rose-50 border border-slate-200 text-slate-600 hover:text-rose-700 p-1 rounded-lg transition-colors"
                               >
-                                <Ban className="h-3.5 w-3.5" />
+                                <Ban className="h-3 w-3" />
                               </button>
                             </div>
-
-                            {(Boolean((bus.offerTitle || '').trim()) ||
-                              Boolean((bus.offerBadge || '').trim())) && (
-                              <span className="absolute bottom-3 right-3 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest shadow-lg shadow-amber-500/40 animate-pulse">
-                                OFFER{bus.offerBadge ? ` • ${bus.offerBadge}` : ''}
-                              </span>
-                            )}
                           </div>
 
                           <div className="p-6 flex-1 flex flex-col">
@@ -307,28 +309,37 @@ const CategoryView: React.FC = () => {
                           layout
                           className="bg-white rounded-[2.5rem] overflow-hidden shadow-sm border border-amber-200 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 relative flex flex-col h-full"
                         >
-                          <div className="relative h-56">
+                          {/* Pure Uncropped Ad Image (zero overlays) */}
+                          <div className="w-full aspect-[16/10] bg-slate-950 flex items-center justify-center overflow-hidden">
                             <img
                               src={bus.image}
                               alt={bus.name}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                              className="w-full h-full object-contain block"
                               referrerPolicy="no-referrer"
                             />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                          </div>
 
-                            <div className="absolute top-4 left-4 flex flex-col gap-2">
-                              <div className="bg-amber-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 shadow-lg uppercase tracking-wider">
-                                {language === 'hi' ? 'DEMO – सैंपल प्रोफाइल' : 'DEMO – SAMPLE PROFILE'}
+                          {/* Clean Badge & Actions Strip Below Image */}
+                          <div className="px-4 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1 min-w-0">
+                              <div className="bg-amber-500 text-white text-[8.5px] font-black px-2 py-0.5 rounded-full flex items-center gap-1 uppercase tracking-wider">
+                                DEMO
                               </div>
                               {bus.plan === 'vip' && (
-                                <div className="vip-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
+                                <div className="vip-plan text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider italic">
                                   VIP
                                 </div>
                               )}
                               {bus.plan === 'premium' && (
-                                <div className="premium-plan text-white text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 shadow-lg border border-white/20 uppercase tracking-widest italic">
+                                <div className="premium-plan text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider italic">
                                   PREMIUM
                                 </div>
+                              )}
+                              {(Boolean((bus.offerTitle || '').trim()) ||
+                                Boolean((bus.offerBadge || '').trim())) && (
+                                <span className="bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white text-[8.5px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap">
+                                  OFFER{bus.offerBadge ? ` • ${bus.offerBadge}` : ''}
+                                </span>
                               )}
                             </div>
 
@@ -343,17 +354,10 @@ const CategoryView: React.FC = () => {
                                   ? 'इस बिजनेस का अलग QR देखें'
                                   : 'View unique business QR'
                               }
-                              className="absolute top-4 right-4 bg-white/95 hover:bg-white text-brand-navy px-2.5 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 shadow transition-transform hover:scale-105"
+                              className="bg-white hover:bg-emerald-50 border border-slate-200 text-brand-navy px-2 py-1 rounded-lg text-[9px] font-black flex items-center gap-1 flex-shrink-0"
                             >
-                              <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
+                              <QrCode className="h-3 w-3 text-brand-green" /> QR
                             </button>
-
-                            {(Boolean((bus.offerTitle || '').trim()) ||
-                              Boolean((bus.offerBadge || '').trim())) && (
-                              <span className="absolute bottom-3 right-3 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest shadow-lg shadow-amber-500/40 animate-pulse">
-                                OFFER{bus.offerBadge ? ` • ${bus.offerBadge}` : ''}
-                              </span>
-                            )}
                           </div>
 
                           <div className="p-6 flex-1 flex flex-col">

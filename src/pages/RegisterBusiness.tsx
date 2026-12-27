@@ -1381,46 +1381,48 @@ const RegisterBusiness: React.FC = () => {
                   </button>
 
                   {form.image && (
-                    <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 aspect-video w-full">
-                      <img
-                        src={form.image}
-                        alt={language === 'hi' ? 'कवर फोटो प्रीव्यू' : 'Cover preview'}
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                      {uploadingImage && (
-                        <div className="absolute inset-0 bg-brand-navy/70 backdrop-blur-[2px] flex flex-col items-center justify-center gap-1.5 text-white">
-                          <Loader2 className="h-5 w-5 animate-spin" />
-                          <span className="text-[10px] font-black uppercase tracking-wider">
-                            {language === 'hi' ? 'फोटो चेक व सेट हो रही है...' : 'Checking & optimizing photo...'}
-                          </span>
-                        </div>
-                      )}
+                    <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 w-full">
+                      <div className="relative w-full bg-slate-950 flex items-center justify-center">
+                        <img
+                          src={form.image}
+                          alt={language === 'hi' ? 'कवर फोटो प्रीव्यू' : 'Cover preview'}
+                          className="w-full h-auto max-h-72 object-contain block mx-auto"
+                          referrerPolicy="no-referrer"
+                        />
+                        {uploadingImage && (
+                          <div className="absolute inset-0 bg-brand-navy/70 backdrop-blur-[2px] flex flex-col items-center justify-center gap-1.5 text-white">
+                            <Loader2 className="h-5 w-5 animate-spin" />
+                            <span className="text-[10px] font-black uppercase tracking-wider">
+                              {language === 'hi' ? 'फोटो चेक व सेट हो रही है...' : 'Checking & optimizing photo...'}
+                            </span>
+                          </div>
+                        )}
+                      </div>
                       {isDataImage && !uploadingImage && (
-                        <span className="absolute bottom-2 left-2 px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[9px] font-black uppercase tracking-wider flex items-center gap-1 shadow">
-                          <CheckCircle2 className="h-3 w-3" />
-                          {bannerFallback
-                            ? language === 'hi'
-                              ? `ऐड बैनर तैयार • 800×450 (~${uploadedInfo?.approxKb || 0} KB)`
-                              : `Ad Banner • 800×450 (~${uploadedInfo?.approxKb || 0} KB)`
-                            : uploadedInfo
+                        <div className="bg-brand-navy px-3 py-2 flex items-center justify-between gap-2 border-t border-white/10">
+                          <span className="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[9px] font-black uppercase tracking-wider flex items-center gap-1">
+                            <CheckCircle2 className="h-3 w-3" />
+                            {bannerFallback
                               ? language === 'hi'
-                                ? `तैयार • ${uploadedInfo.width}×${uploadedInfo.height} (~${uploadedInfo.approxKb} KB)`
-                                : `Ready • ${uploadedInfo.width}×${uploadedInfo.height} (~${uploadedInfo.approxKb} KB)`
-                              : language === 'hi'
-                                ? 'फोटो तैयार'
-                                : 'Photo Ready'}
-                        </span>
-                      )}
-                      {isDataImage && !uploadingImage && (
-                        <button
-                          type="button"
-                          onClick={handleClearUploadedCover}
-                          className="absolute top-2 right-2 h-7 w-7 rounded-full bg-white/90 text-slate-700 flex items-center justify-center shadow hover:bg-white"
-                          aria-label={language === 'hi' ? 'फोटो हटाएं' : 'Remove uploaded photo'}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
+                                ? `ऐड बैनर तैयार • 800×450 (~${uploadedInfo?.approxKb || 0} KB)`
+                                : `Ad Banner • 800×450 (~${uploadedInfo?.approxKb || 0} KB)`
+                              : uploadedInfo
+                                ? language === 'hi'
+                                  ? `तैयार • ${uploadedInfo.width}×${uploadedInfo.height} (~${uploadedInfo.approxKb} KB)`
+                                  : `Ready • ${uploadedInfo.width}×${uploadedInfo.height} (~${uploadedInfo.approxKb} KB)`
+                                : language === 'hi'
+                                  ? 'फोटो तैयार'
+                                  : 'Photo Ready'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleClearUploadedCover}
+                            className="h-7 w-7 rounded-full bg-white/90 text-slate-700 flex items-center justify-center hover:bg-white transition-colors"
+                            aria-label={language === 'hi' ? 'फोटो हटाएं' : 'Remove uploaded photo'}
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       )}
                     </div>
                   )}

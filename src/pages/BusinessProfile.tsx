@@ -713,18 +713,11 @@ const BusinessProfile: React.FC = () => {
       className="flex flex-col min-h-screen w-full max-w-full overflow-x-hidden pb-24 lg:pb-0"
     >
       <main className="flex-1 bg-[#f8fafc] w-full max-w-full overflow-x-hidden">
-        {/* Gallery/Hero */}
-        <div className="relative h-64 md:h-[400px] w-full">
-          <img
-            src={business.image}
-            alt={business.name}
-            className="w-full h-full object-cover"
-            referrerPolicy="no-referrer"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-brand-navy via-brand-navy/45 to-transparent" />
-
-          <div className="absolute top-6 left-6 right-6 flex items-center justify-between">
+        {/* Top Action Strip (kept completely off the ad image) */}
+        <div className="bg-brand-navy border-b border-white/10 w-full">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-2">
             <button
+              type="button"
               onClick={() => {
                 const state = window.history.state as { idx?: number } | null;
                 if (hasExternalQrEntryState()) {
@@ -735,78 +728,100 @@ const BusinessProfile: React.FC = () => {
                   navigate('/', { replace: true });
                 }
               }}
-              className="h-12 w-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center border border-white/30 hover:bg-white/40 transition-colors shadow-xl"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-white/15 hover:bg-white/25 text-white rounded-full text-xs font-black uppercase tracking-wider border border-white/20 transition-colors"
               aria-label="Go back"
             >
-              <ArrowLeft className="h-6 w-6 text-white" />
+              <ArrowLeft className="h-4 w-4 text-white" />
+              <span>{language === 'hi' ? 'वापस' : 'Back'}</span>
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               {canEdit && (
                 <button
+                  type="button"
                   onClick={openEditModal}
-                  className="px-4 py-2.5 bg-brand-gold text-brand-navy rounded-full font-black text-xs uppercase tracking-widest flex items-center gap-2 shadow-xl hover:scale-105 transition-transform"
+                  className="px-3 py-2 bg-brand-gold text-brand-navy rounded-full font-black text-[10px] sm:text-xs uppercase tracking-wider flex items-center gap-1.5 shadow hover:opacity-95 transition-opacity whitespace-nowrap"
                 >
-                  <Edit3 className="h-4 w-4" />
-                  {language === 'hi' ? 'प्रोफाइल एडिट करें' : 'Edit Profile'}
+                  <Edit3 className="h-3.5 w-3.5" />
+                  <span>{language === 'hi' ? 'एडिट करें' : 'Edit'}</span>
                 </button>
               )}
               <Link
                 to="/"
-                className="px-4 py-2.5 bg-white/20 backdrop-blur-md text-white rounded-full font-black text-xs uppercase tracking-widest flex items-center gap-2 border border-white/30 hover:bg-white/30 transition-colors shadow-xl"
+                className="px-3 py-2 bg-white/15 hover:bg-white/25 text-white rounded-full font-black text-[10px] sm:text-xs uppercase tracking-wider flex items-center gap-1.5 border border-white/20 transition-colors whitespace-nowrap"
               >
-                <Layers className="h-4 w-4" />
-                {language === 'hi' ? 'मास्टर QR नेटवर्क' : 'Master QR'}
+                <Layers className="h-3.5 w-3.5" />
+                <span>{language === 'hi' ? 'मास्टर QR' : 'Master QR'}</span>
               </Link>
             </div>
           </div>
+        </div>
 
-          <div className="absolute bottom-6 left-4 right-4 sm:bottom-8 sm:left-6 sm:right-6 text-white max-w-7xl mx-auto sm:px-2 lg:px-8 overflow-hidden">
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 mb-3">
-              <span className="pamphlet-green text-white text-[11px] font-black px-3.5 sm:px-4 py-1 rounded-full uppercase tracking-widest shadow-lg">
+        {/* Full Uncropped Advertisement Image (zero overlays, zero cropping) */}
+        <div className="w-full bg-slate-950 flex items-center justify-center">
+          <button
+            type="button"
+            onClick={() => setLightboxImage(business.image)}
+            aria-label={language === 'hi' ? 'विज्ञापन बड़ा करके देखें' : 'View full advertisement image'}
+            className="w-full max-w-7xl mx-auto flex items-center justify-center bg-slate-950 cursor-zoom-in"
+          >
+            <img
+              src={business.image}
+              alt={business.name}
+              className="w-full h-auto max-h-[75vh] object-contain block mx-auto"
+              referrerPolicy="no-referrer"
+            />
+          </button>
+        </div>
+
+        {/* Clean Info Strip Below the Ad Image */}
+        <div className="w-full bg-brand-navy text-white border-t border-white/10">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 overflow-hidden">
+            <div className="flex flex-wrap items-center gap-2 mb-2.5">
+              <span className="pamphlet-green text-white text-[10px] sm:text-[11px] font-black px-3 py-1 rounded-full uppercase tracking-widest shadow">
                 {t.categories[business.category as keyof typeof t.categories] ||
                   business.category}
               </span>
               {business.isDemo ? (
-                <span className="bg-amber-500 text-white text-[11px] font-black px-3.5 sm:px-4 py-1 rounded-full uppercase tracking-widest shadow-lg">
+                <span className="bg-amber-500 text-white text-[10px] sm:text-[11px] font-black px-3 py-1 rounded-full uppercase tracking-widest shadow">
                   {language === 'hi' ? 'DEMO – सैंपल प्रोफाइल' : 'DEMO – SAMPLE PROFILE'}
                 </span>
               ) : (
                 business.isVerified && (
-                  <span className="bg-white/15 backdrop-blur-md text-white text-[11px] font-black px-3.5 sm:px-4 py-1 rounded-full flex items-center gap-1.5 border border-white/20 shadow-lg">
+                  <span className="bg-white/15 text-white text-[10px] sm:text-[11px] font-black px-3 py-1 rounded-full flex items-center gap-1.5 border border-white/20 shadow">
                     <ShieldCheck className="h-3.5 w-3.5 text-brand-green" />{' '}
                     {t.verified}
                   </span>
                 )
               )}
               {!business.isActive && (
-                <span className="bg-amber-500 text-white text-[11px] font-black px-3.5 sm:px-4 py-1 rounded-full uppercase tracking-widest shadow-lg">
+                <span className="bg-amber-500 text-white text-[10px] sm:text-[11px] font-black px-3 py-1 rounded-full uppercase tracking-widest shadow">
                   {language === 'hi' ? 'पेंडिंग / छुपा हुआ' : 'Pending / Hidden'}
                 </span>
               )}
               {business.plan === 'free' && (
-                <span className="bg-sky-600 text-white text-[11px] font-black px-3.5 sm:px-4 py-1 rounded-full flex items-center gap-1.5 shadow-xl ring-2 ring-white/30 uppercase tracking-widest italic">
+                <span className="bg-sky-600 text-white text-[10px] sm:text-[11px] font-black px-3 py-1 rounded-full flex items-center gap-1.5 shadow ring-1 ring-white/30 uppercase tracking-widest italic">
                   {language === 'hi' ? 'फ्री ट्रायल' : 'Free Trial'}
                 </span>
               )}
               {business.plan === 'vip' && (
-                <span className="vip-plan text-white text-[11px] font-black px-3.5 sm:px-4 py-1 rounded-full flex items-center gap-1.5 shadow-xl ring-2 ring-white/30 uppercase tracking-widest italic">
+                <span className="vip-plan text-white text-[10px] sm:text-[11px] font-black px-3 py-1 rounded-full flex items-center gap-1.5 shadow ring-1 ring-white/30 uppercase tracking-widest italic">
                   VIP Member
                 </span>
               )}
               {business.plan === 'premium' && (
-                <span className="premium-plan text-white text-[11px] font-black px-3.5 sm:px-4 py-1 rounded-full flex items-center gap-1.5 shadow-xl ring-2 ring-white/30 uppercase tracking-widest italic">
+                <span className="premium-plan text-white text-[10px] sm:text-[11px] font-black px-3 py-1 rounded-full flex items-center gap-1.5 shadow ring-1 ring-white/30 uppercase tracking-widest italic">
                   Premium Member
                 </span>
               )}
             </div>
-            <h1 className="text-2xl sm:text-5xl md:text-6xl font-black tracking-tighter uppercase leading-tight break-words whitespace-normal">
+            <h1 className="text-2xl sm:text-4xl md:text-5xl font-black tracking-tight uppercase leading-tight break-words whitespace-normal">
               {business.name}
             </h1>
-            <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-3 text-sm">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2.5 text-sm">
               <div className="flex items-center gap-1.5 text-brand-gold">
-                <Star className="h-5 w-5 fill-brand-gold flex-shrink-0" />
-                <span className="font-black text-base">{business.rating}</span>
+                <Star className="h-4 w-4 sm:h-5 sm:w-5 fill-brand-gold flex-shrink-0" />
+                <span className="font-black text-sm sm:text-base">{business.rating}</span>
                 <span className="text-white/70 text-xs font-bold italic">
                   ({business.reviews} {t.reviewsLabel})
                 </span>
@@ -1560,12 +1575,12 @@ const BusinessProfile: React.FC = () => {
                       key={`${photoUrl}-${idx}`}
                       type="button"
                       onClick={() => setLightboxImage(photoUrl)}
-                      className="aspect-square rounded-2xl overflow-hidden bg-slate-100 border border-slate-100 group"
+                      className="aspect-square rounded-2xl overflow-hidden bg-slate-950/5 border border-slate-200 flex items-center justify-center group"
                     >
                       <img
                         src={photoUrl}
                         alt={`${business.name} ${idx + 1}`}
-                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                        className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
                         referrerPolicy="no-referrer"
                       />
                     </button>

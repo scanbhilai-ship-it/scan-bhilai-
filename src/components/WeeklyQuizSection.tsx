@@ -986,11 +986,11 @@ const WeeklyQuizSection: React.FC = () => {
 
         {/* Optional Sponsor Image Banner */}
         {settings.sponsorBannerUrl && (
-          <div className="bg-slate-900 border-b border-slate-200">
+          <div className="bg-slate-950 border-b border-slate-200 flex items-center justify-center">
             <img
               src={settings.sponsorBannerUrl}
               alt={settings.sponsorName || (isHi ? 'क्विज़ प्रायोजक' : 'Quiz Sponsor')}
-              className="w-full max-h-44 object-cover"
+              className="w-full h-auto max-h-72 object-contain block mx-auto"
               referrerPolicy="no-referrer"
             />
           </div>

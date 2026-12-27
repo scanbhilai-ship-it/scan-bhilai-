@@ -821,12 +821,14 @@ const Home: React.FC = () => {
                   className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col"
                 >
                   {off.image && (
-                    <img
-                      src={off.image}
-                      alt={off.title}
-                      className="h-36 w-full object-cover"
-                      referrerPolicy="no-referrer"
-                    />
+                    <div className="w-full aspect-[16/10] bg-slate-950 flex items-center justify-center overflow-hidden">
+                      <img
+                        src={off.image}
+                        alt={off.title}
+                        className="w-full h-full object-contain block"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
                   )}
                   <div className="p-4 flex-1 flex flex-col">
                     <div className="flex items-center justify-between gap-2 mb-1">
@@ -880,16 +882,13 @@ const Home: React.FC = () => {
                     className="bg-white rounded-2xl border border-amber-200 shadow-sm overflow-hidden flex flex-col"
                   >
                     {bus.image && (
-                      <div className="relative h-36 w-full overflow-hidden">
+                      <div className="w-full aspect-[16/10] bg-slate-950 flex items-center justify-center overflow-hidden">
                         <img
                           src={bus.image}
                           alt={bus.offerTitle}
-                          className="h-full w-full object-cover"
+                          className="w-full h-full object-contain block"
                           referrerPolicy="no-referrer"
                         />
-                        <span className="absolute top-2.5 right-2.5 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest shadow-lg shadow-amber-500/40 animate-pulse">
-                          OFFER{bus.offerBadge ? ` • ${bus.offerBadge}` : ''}
-                        </span>
                       </div>
                     )}
                     <div className="p-4 flex-1 flex flex-col">
@@ -897,11 +896,9 @@ const Home: React.FC = () => {
                         <span className="text-[10px] font-black uppercase text-brand-green tracking-wider truncate">
                           {bus.name}
                         </span>
-                        {bus.offerBadge && (
-                          <span className="bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-black px-2 py-0.5 rounded-full whitespace-nowrap">
-                            {bus.offerBadge}
-                          </span>
-                        )}
+                        <span className="bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap">
+                          OFFER{bus.offerBadge ? ` • ${bus.offerBadge}` : ''}
+                        </span>
                       </div>
                       <h4 className="font-black text-brand-navy text-sm line-clamp-2">
                         {bus.offerTitle}
@@ -1168,55 +1165,51 @@ const Home: React.FC = () => {
                         : 'border-emerald-300 ring-1 ring-emerald-100 hover:border-emerald-500 hover:shadow-lg'
                     }`}
                   >
-                    <div className="relative h-32 sm:h-44 overflow-hidden bg-brand-navy">
+                    {/* Pure Uncropped Ad Image (zero badges/text on image) */}
+                    <div className="w-full aspect-[16/10] sm:aspect-[16/9] bg-slate-950 flex items-center justify-center overflow-hidden">
                       <img
                         src={coverImg}
                         alt={bus.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        className="w-full h-full object-contain block"
                         referrerPolicy="no-referrer"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+                    </div>
 
-                      {/* Dynamic Badge: REAL LIVE AD vs DEMO PROFILE */}
-                      <div className="absolute top-2 left-2 right-11 flex flex-wrap gap-1">
+                    {/* Clean Badge & Save Bar Directly Below Image */}
+                    <div className="flex items-center justify-between gap-1.5 px-2.5 sm:px-3 py-1.5 bg-slate-50 border-b border-slate-100">
+                      <div className="flex flex-wrap items-center gap-1 min-w-0">
                         {bus.isDemo ? (
-                          <span className="inline-flex items-center bg-amber-400 text-brand-navy text-[7.5px] sm:text-[9px] font-black px-2 py-0.5 rounded-full shadow uppercase tracking-wide leading-tight">
-                            DEMO PROFILE • डेमो प्रोफ़ाइल
+                          <span className="inline-flex items-center bg-amber-400 text-brand-navy text-[7px] sm:text-[8.5px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wide leading-tight">
+                            DEMO
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-0.5 bg-gradient-to-r from-emerald-500 to-amber-400 text-brand-navy text-[7.5px] sm:text-[9px] font-black px-2 py-0.5 rounded-full shadow uppercase tracking-wide leading-tight">
+                          <span className="inline-flex items-center gap-0.5 bg-emerald-100 text-emerald-800 border border-emerald-200 text-[7px] sm:text-[8.5px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wide leading-tight">
                             <ShieldCheck className="h-2.5 w-2.5 flex-shrink-0" />
-                            <span>REAL LIVE AD • असली विज्ञापन</span>
+                            <span>LIVE</span>
                           </span>
                         )}
-                      </div>
-
-                      {/* Save (Heart) Icon Button */}
-                      <button
-                        type="button"
-                        onClick={(e) => void handleToggleSaveBiz(e, bus)}
-                        aria-label={isSaved ? 'Remove from saved' : 'Save shop'}
-                        className={`absolute top-2 right-2 w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shadow-md backdrop-blur-md transition-all active:scale-90 ${
-                          isSaved
-                            ? 'bg-rose-500 text-white'
-                            : 'bg-white/90 text-slate-600 hover:text-rose-500'
-                        }`}
-                      >
-                        <Heart className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isSaved ? 'fill-white' : ''}`} />
-                      </button>
-
-                      {/* Bottom Category & Offer Pill */}
-                      <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1">
-                        <span className="bg-white/90 backdrop-blur-md text-brand-navy text-[8px] sm:text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider truncate">
+                        <span className="bg-white border border-slate-200 text-brand-navy text-[7.5px] sm:text-[8.5px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider truncate max-w-[90px] sm:max-w-[130px]">
                           {t.categories[bus.category as keyof typeof t.categories] || bus.category}
                         </span>
                         {(Boolean((bus.offerTitle || '').trim()) ||
                           Boolean((bus.offerBadge || '').trim())) && (
-                          <span className="bg-gradient-to-r from-amber-400 to-rose-500 text-white text-[8px] sm:text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow whitespace-nowrap">
+                          <span className="bg-gradient-to-r from-amber-400 to-rose-500 text-white text-[7px] sm:text-[8px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap">
                             OFFER
                           </span>
                         )}
                       </div>
+                      <button
+                        type="button"
+                        onClick={(e) => void handleToggleSaveBiz(e, bus)}
+                        aria-label={isSaved ? 'Remove from saved' : 'Save shop'}
+                        className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center border flex-shrink-0 transition-all active:scale-90 ${
+                          isSaved
+                            ? 'bg-rose-500 border-rose-500 text-white'
+                            : 'bg-white border-slate-200 text-slate-500 hover:text-rose-500'
+                        }`}
+                      >
+                        <Heart className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${isSaved ? 'fill-white' : ''}`} />
+                      </button>
                     </div>
 
                     <div className="p-2.5 sm:p-4 flex-1 flex flex-col min-w-0">

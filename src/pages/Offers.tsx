@@ -212,12 +212,14 @@ const Offers: React.FC = () => {
                     className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col"
                   >
                     {offer.image ? (
-                      <img
-                        src={offer.image}
-                        alt={offer.title}
-                        className="h-44 w-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
+                      <div className="w-full aspect-[16/10] bg-slate-950 flex items-center justify-center overflow-hidden">
+                        <img
+                          src={offer.image}
+                          alt={offer.title}
+                          className="w-full h-full object-contain block"
+                          referrerPolicy="no-referrer"
+                        />
+                      </div>
                     ) : (
                       <div className="h-28 w-full bg-gradient-to-r from-brand-navy to-emerald-700 flex items-center justify-center text-white">
                         <Tag className="h-10 w-10 opacity-40" />

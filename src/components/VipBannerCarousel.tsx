@@ -93,125 +93,131 @@ const VipBannerCarousel: React.FC<VipBannerCarouselProps> = ({ businesses }) => 
       <div className="p-[2px] rounded-3xl bg-gradient-to-r from-amber-400 via-emerald-500 to-amber-400 shadow-lg shadow-emerald-900/10 w-full max-w-full overflow-hidden">
         <div
           onClick={() => navigate(`/business/${current.id}`)}
-          className="relative min-h-[15.5rem] sm:min-h-[17.5rem] md:min-h-[19rem] rounded-[22px] overflow-hidden cursor-pointer group bg-brand-navy w-full max-w-full flex flex-col"
+          className="relative rounded-[22px] overflow-hidden cursor-pointer group bg-brand-navy w-full max-w-full flex flex-col"
         >
           <AnimatePresence initial={false} mode="wait" custom={direction}>
             <motion.div
               key={current.id}
               custom={direction}
-              initial={{ x: direction >= 0 ? '18%' : '-18%', opacity: 0.25 }}
+              initial={{ x: direction >= 0 ? '14%' : '-14%', opacity: 0.35 }}
               animate={{ x: 0, opacity: 1 }}
-              exit={{ x: direction >= 0 ? '-18%' : '18%', opacity: 0.25 }}
-              transition={{ duration: 0.35, ease: 'easeInOut' }}
-              className="relative flex-1 w-full flex flex-col"
+              exit={{ x: direction >= 0 ? '-14%' : '14%', opacity: 0.35 }}
+              transition={{ duration: 0.3, ease: 'easeInOut' }}
+              className="w-full flex flex-col"
             >
-              <img
-                src={bannerImage}
-                alt={current.name}
-                className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                referrerPolicy="no-referrer"
-              />
-              <div className="absolute inset-0 bg-gradient-to-r from-brand-navy/95 via-brand-navy/80 to-brand-navy/35" />
+              {/* Pure Uncropped Banner Image */}
+              <div className="relative w-full h-48 sm:h-64 md:h-72 bg-slate-950 flex items-center justify-center overflow-hidden">
+                <img
+                  src={bannerImage}
+                  alt={current.name}
+                  className="w-full h-full object-contain block"
+                  referrerPolicy="no-referrer"
+                />
+                {count > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={goPrev}
+                      aria-label="Previous banner"
+                      className="absolute left-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/55 hover:bg-black/80 text-white border border-white/25 flex items-center justify-center shadow-lg transition-colors"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={goNext}
+                      aria-label="Next banner"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/55 hover:bg-black/80 text-white border border-white/25 flex items-center justify-center shadow-lg transition-colors"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </>
+                )}
+              </div>
 
-              <div className="relative z-[1] flex-1 p-4 pb-10 sm:p-8 sm:pb-10 md:p-10 flex flex-col justify-between gap-3 min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5 pr-8 sm:pr-0">
-                  {current.isDemo ? (
-                    <span className="inline-flex items-center bg-amber-500 text-brand-navy px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wide shadow">
-                      DEMO PROFILE • डेमो प्रोफ़ाइल
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 bg-gradient-to-r from-emerald-500 to-amber-400 text-brand-navy px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wide shadow">
-                      <ShieldCheck className="h-3 w-3" />
-                      REAL LIVE AD • असली विज्ञापन
-                    </span>
-                  )}
+              {/* Clean Info Strip Below Banner Image (zero overlap over the ad) */}
+              <div className="bg-brand-navy px-4 py-3.5 sm:px-6 sm:py-4 flex flex-col gap-2 min-w-0 border-t border-white/10">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    {current.isDemo ? (
+                      <span className="inline-flex items-center bg-amber-500 text-brand-navy px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wide shadow">
+                        DEMO PROFILE • डेमो प्रोफ़ाइल
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 bg-gradient-to-r from-emerald-500 to-amber-400 text-brand-navy px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wide shadow">
+                        <ShieldCheck className="h-3 w-3" />
+                        REAL LIVE AD • असली विज्ञापन
+                      </span>
+                    )}
 
-                  {current.plan === 'vip' && !current.isDemo && (
-                    <span className="inline-flex items-center gap-1 bg-amber-400 text-brand-navy px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-widest shadow">
-                      <Crown className="h-3 w-3" />
-                      VIP
-                    </span>
-                  )}
-                  {current.plan === 'premium' && !current.isDemo && (
-                    <span className="inline-flex items-center gap-1 bg-sky-500 text-white px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-widest shadow">
-                      PRO
-                    </span>
-                  )}
+                    {current.plan === 'vip' && !current.isDemo && (
+                      <span className="inline-flex items-center gap-1 bg-amber-400 text-brand-navy px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest">
+                        <Crown className="h-3 w-3" />
+                        VIP
+                      </span>
+                    )}
+                    {current.plan === 'premium' && !current.isDemo && (
+                      <span className="inline-flex items-center gap-1 bg-sky-500 text-white px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest">
+                        PRO
+                      </span>
+                    )}
+                    {current.offerBadge && (
+                      <span className="inline-flex items-center gap-1 bg-rose-600 text-white px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest">
+                        <Sparkles className="h-3 w-3" />
+                        {current.offerBadge}
+                      </span>
+                    )}
+                  </div>
 
-                  {current.offerBadge && (
-                    <span className="inline-flex items-center gap-1 bg-rose-600 text-white px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-widest shadow">
-                      <Sparkles className="h-3 w-3" />
-                      {current.offerBadge}
-                    </span>
+                  {count > 1 && (
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      {visibleDotIndices.map((idx) => (
+                        <button
+                          key={businesses[idx].id}
+                          type="button"
+                          aria-label={`Slide ${idx + 1}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDirection(idx > currentIdx ? 1 : -1);
+                            setActiveIndex(idx);
+                          }}
+                          className={`h-1.5 rounded-full transition-all ${
+                            idx === currentIdx
+                              ? 'w-5 bg-amber-400'
+                              : 'w-1.5 bg-white/40 hover:bg-white'
+                          }`}
+                        />
+                      ))}
+                    </div>
                   )}
                 </div>
 
-                <div className="max-w-2xl min-w-0 px-7 sm:px-10">
-                  <h4 className="text-lg sm:text-3xl font-black text-white uppercase tracking-tight leading-tight drop-shadow break-words whitespace-normal">
-                    {current.name}
-                  </h4>
-                  {current.offerTitle && (
-                    <p className="text-[11px] sm:text-sm text-amber-300 font-bold mt-1 break-words whitespace-normal leading-snug">
-                      {current.offerTitle}
-                    </p>
-                  )}
-                  {getDisplayAddress(current) && (
-                    <div className="mt-2 inline-flex items-start gap-1.5 bg-brand-navy/65 backdrop-blur-sm border border-emerald-400/40 rounded-xl px-2.5 py-1.5 max-w-full">
-                      <MapPin className="h-3.5 w-3.5 text-emerald-400 flex-shrink-0 mt-0.5" />
-                      <span className="text-[10px] sm:text-xs text-emerald-100 font-bold leading-snug break-words whitespace-normal min-w-0">
-                        {getDisplayAddress(current)}
-                      </span>
-                    </div>
-                  )}
-                  <div className="mt-3 sm:mt-4">
-                    <span className="inline-flex items-center gap-1.5 sm:gap-2 bg-white text-brand-navy px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[10px] font-black uppercase tracking-widest group-hover:bg-emerald-400 transition-colors shadow">
-                      {isHi ? 'पूरी जानकारी व पता देखें' : 'View Details & Address'}
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </span>
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 min-w-0">
+                  <div className="min-w-0">
+                    <h4 className="text-base sm:text-xl font-black text-white uppercase tracking-tight leading-snug break-words whitespace-normal">
+                      {current.name}
+                    </h4>
+                    {current.offerTitle && (
+                      <p className="text-[11px] sm:text-xs text-amber-300 font-bold mt-0.5 break-words whitespace-normal leading-snug">
+                        {current.offerTitle}
+                      </p>
+                    )}
+                    {getDisplayAddress(current) && (
+                      <p className="mt-1 flex items-start gap-1 text-[10px] sm:text-xs text-emerald-200 font-semibold leading-snug break-words whitespace-normal">
+                        <MapPin className="h-3.5 w-3.5 text-emerald-400 flex-shrink-0 mt-0.5" />
+                        <span>{getDisplayAddress(current)}</span>
+                      </p>
+                    )}
                   </div>
+
+                  <span className="inline-flex items-center justify-center gap-1.5 bg-white text-brand-navy px-3.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest group-hover:bg-emerald-400 transition-colors shadow whitespace-nowrap flex-shrink-0 w-fit">
+                    {isHi ? 'पूरी जानकारी देखें' : 'View Details'}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
                 </div>
               </div>
             </motion.div>
           </AnimatePresence>
-
-          {count > 1 && (
-            <>
-              <button
-                type="button"
-                onClick={goPrev}
-                aria-label="Previous banner"
-                className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 hover:bg-white text-brand-navy flex items-center justify-center shadow-lg transition-colors"
-              >
-                <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
-              </button>
-              <button
-                type="button"
-                onClick={goNext}
-                aria-label="Next banner"
-                className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 hover:bg-white text-brand-navy flex items-center justify-center shadow-lg transition-colors"
-              >
-                <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
-              </button>
-
-              <div className="absolute bottom-3 right-4 sm:bottom-4 sm:right-6 z-10 flex items-center gap-1.5">
-                {visibleDotIndices.map((idx) => (
-                  <button
-                    key={businesses[idx].id}
-                    type="button"
-                    aria-label={`Slide ${idx + 1}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDirection(idx > currentIdx ? 1 : -1);
-                      setActiveIndex(idx);
-                    }}
-                    className={`h-1.5 sm:h-2 rounded-full transition-all ${
-                      idx === currentIdx ? 'w-5 sm:w-6 bg-amber-400' : 'w-1.5 sm:w-2 bg-white/50 hover:bg-white'
-                    }`}
-                  />
-                ))}
-              </div>
-            </>
-          )}
         </div>
       </div>
     </section>

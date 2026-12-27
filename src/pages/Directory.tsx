@@ -219,40 +219,43 @@ const Directory: React.FC = () => {
                   layout
                   className="bg-white rounded-[2rem] overflow-hidden shadow-sm border border-slate-200 hover:shadow-xl transition-all duration-300 relative flex flex-col h-full"
                 >
-                  <div className="relative h-52">
+                  {/* Pure Uncropped Ad Image (zero overlays) */}
+                  <div className="w-full aspect-[16/10] bg-slate-950 flex items-center justify-center overflow-hidden">
                     <img
                       src={bus.image}
                       alt={bus.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      className="w-full h-full object-contain block"
                       referrerPolicy="no-referrer"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                  </div>
 
-                    <div className="absolute top-3 left-3 flex flex-col gap-1.5">
+                  {/* Clean Badge & Actions Strip Below Image */}
+                  <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1 min-w-0">
                       {bus.isDemo ? (
-                        <div className="bg-amber-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow">
-                          {language === 'hi' ? 'DEMO – सैंपल प्रोफाइल' : 'DEMO – SAMPLE PROFILE'}
+                        <div className="bg-amber-500 text-white text-[8.5px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
+                          {language === 'hi' ? 'DEMO' : 'DEMO'}
                         </div>
                       ) : (
                         bus.isVerified && (
-                          <div className="bg-brand-green text-white text-[9px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 shadow uppercase tracking-wider">
+                          <div className="bg-brand-green text-white text-[8.5px] font-black px-2 py-0.5 rounded-full flex items-center gap-1 uppercase tracking-wider">
                             <ShieldCheck className="h-3 w-3" /> {t.verified}
                           </div>
                         )
                       )}
                       {bus.plan === 'vip' && (
-                        <div className="vip-plan text-white text-[9px] font-black px-2.5 py-1 rounded-full shadow uppercase tracking-wider">
+                        <div className="vip-plan text-white text-[8.5px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
                           VIP
                         </div>
                       )}
                       {bus.plan === 'premium' && (
-                        <div className="premium-plan text-white text-[9px] font-black px-2.5 py-1 rounded-full shadow uppercase tracking-wider">
+                        <div className="premium-plan text-white text-[8.5px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
                           PREMIUM
                         </div>
                       )}
                     </div>
 
-                    <div className="absolute top-3 right-3 flex gap-1.5">
+                    <div className="flex items-center gap-1 flex-shrink-0">
                       <button
                         type="button"
                         onClick={(e) => {
@@ -260,9 +263,9 @@ const Directory: React.FC = () => {
                           setSelectedQrBiz(bus);
                         }}
                         title={language === 'hi' ? 'यूनिक QR देखें' : 'View unique QR'}
-                        className="bg-white/95 hover:bg-white text-brand-navy px-2.5 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 shadow"
+                        className="bg-white hover:bg-emerald-50 border border-slate-200 text-brand-navy px-2 py-1 rounded-lg text-[9px] font-black flex items-center gap-1"
                       >
-                        <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
+                        <QrCode className="h-3 w-3 text-brand-green" /> QR
                       </button>
                       <button
                         type="button"
@@ -271,9 +274,9 @@ const Directory: React.FC = () => {
                           setReportBiz(bus);
                         }}
                         title={language === 'hi' ? 'रिपोर्ट करें' : 'Report'}
-                        className="bg-white/90 hover:bg-white text-rose-600 p-1.5 rounded-xl shadow"
+                        className="bg-white hover:bg-rose-50 border border-slate-200 text-rose-600 p-1 rounded-lg"
                       >
-                        <Flag className="h-3.5 w-3.5" />
+                        <Flag className="h-3 w-3" />
                       </button>
                       <button
                         type="button"
@@ -293,9 +296,9 @@ const Directory: React.FC = () => {
                           window.setTimeout(() => setBlockNotice(''), 3500);
                         }}
                         title={language === 'hi' ? 'ब्लॉक करें' : 'Block'}
-                        className="bg-white/90 hover:bg-rose-50 text-slate-600 hover:text-rose-700 p-1.5 rounded-xl shadow"
+                        className="bg-white hover:bg-rose-50 border border-slate-200 text-slate-600 hover:text-rose-700 p-1 rounded-lg"
                       >
-                        <Ban className="h-3.5 w-3.5" />
+                        <Ban className="h-3 w-3" />
                       </button>
                     </div>
                   </div>
