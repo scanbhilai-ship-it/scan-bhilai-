@@ -131,7 +131,7 @@ const Header: React.FC = () => {
 
   return (
     <>
-      <header className="sticky top-0 z-[1000] w-full max-w-full overflow-x-clip bg-white/95 backdrop-blur-md shadow-sm border-b border-slate-200/80">
+      <header className="sticky top-0 z-[1000] flex-shrink-0 w-full max-w-full overflow-x-clip bg-white/95 backdrop-blur-md shadow-sm border-b border-slate-200/80">
         {/* Subtle brand accent top hairline */}
         <div className="h-[2px] w-full bg-gradient-to-r from-brand-navy via-brand-green to-brand-gold" />
 

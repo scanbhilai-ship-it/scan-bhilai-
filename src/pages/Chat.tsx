@@ -323,21 +323,21 @@ const Chat: React.FC = () => {
 
   return (
     <main
-      className={`flex-1 flex flex-col min-h-0 bg-slate-100/80 ${
+      className={`flex-1 flex flex-col min-h-0 min-w-0 w-full max-w-full overflow-x-hidden bg-slate-100/80 ${
         chatId ? 'p-0 sm:py-4 sm:px-4 lg:px-8' : 'py-3 sm:py-5 px-2 sm:px-4 lg:px-8'
       }`}
     >
-      <div className="max-w-6xl mx-auto w-full flex-1 flex flex-col min-h-0">
+      <div className="max-w-6xl mx-auto w-full min-w-0 flex-1 flex flex-col min-h-0 overflow-hidden">
         <div
-          className={`bg-white border border-slate-200 shadow-lg overflow-hidden grid md:grid-cols-12 min-h-0 ${
+          className={`w-full max-w-full min-w-0 bg-white border border-slate-200 shadow-lg overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-0 ${
             chatId
-              ? 'flex-1 h-[calc(100dvh-64px)] md:h-[78vh] rounded-none sm:rounded-3xl'
+              ? 'flex-1 h-full md:flex-none md:h-[78vh] rounded-none sm:rounded-3xl'
               : 'min-h-[72vh] md:h-[78vh] rounded-2xl sm:rounded-3xl'
           }`}
         >
           {/* Left Sidebar: Chat Inbox */}
           <aside
-            className={`md:col-span-4 border-r border-slate-200 flex flex-col min-h-0 ${
+            className={`w-full min-w-0 max-w-full overflow-hidden md:col-span-4 border-r border-slate-200 flex flex-col min-h-0 ${
               chatId ? 'hidden md:flex' : 'flex'
             }`}
           >
@@ -486,7 +486,7 @@ const Chat: React.FC = () => {
 
           {/* Right Pane: Active Conversation */}
           <section
-            className={`md:col-span-8 flex flex-col min-h-0 h-full bg-slate-50 ${
+            className={`w-full min-w-0 max-w-full overflow-hidden md:col-span-8 flex flex-col min-h-0 h-full bg-slate-50 ${
               chatId ? 'flex' : 'hidden md:flex'
             }`}
           >
@@ -529,12 +529,12 @@ const Chat: React.FC = () => {
             ) : (
               <>
                 {/* Conversation Top Header */}
-                <div className="px-3 py-3 sm:p-4 bg-white border-b border-slate-200 flex items-center justify-between gap-2.5 flex-shrink-0">
-                  <div className="flex items-center gap-2 min-w-0">
+                <div className="w-full max-w-full min-w-0 px-3 py-3 sm:p-4 bg-white border-b border-slate-200 flex items-center justify-between gap-2 flex-shrink-0">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
                     <button
                       type="button"
                       onClick={() => navigate('/chat')}
-                      className="md:hidden p-2 -ml-1 rounded-xl text-brand-navy hover:bg-slate-100 active:bg-slate-200"
+                      className="md:hidden p-2 -ml-1 rounded-xl text-brand-navy hover:bg-slate-100 active:bg-slate-200 flex-shrink-0"
                       aria-label={isHi ? 'इनबॉक्स पर लौटें' : 'Back to inbox'}
                     >
                       <ArrowLeft className="h-5 w-5" />
@@ -641,9 +641,9 @@ const Chat: React.FC = () => {
                 )}
 
                 {/* Safety Notice */}
-                <div className="px-3 sm:px-4 py-1.5 bg-amber-50 border-b border-amber-200 text-amber-900 flex items-center gap-2 text-[10px] sm:text-[11px] font-bold flex-shrink-0">
-                  <ShieldAlert className="h-3.5 w-3.5 text-amber-600 flex-shrink-0" />
-                  <span className="leading-snug">
+                <div className="w-full max-w-full min-w-0 px-3 sm:px-4 py-1.5 bg-amber-50 border-b border-amber-200 text-amber-900 flex items-start sm:items-center gap-2 text-[10px] sm:text-[11px] font-bold flex-shrink-0">
+                  <ShieldAlert className="h-3.5 w-3.5 text-amber-600 flex-shrink-0 mt-0.5 sm:mt-0" />
+                  <span className="leading-snug min-w-0 break-words">
                     {isHi
                       ? 'सुरक्षा सूचना: OTP/PIN शेयर न करें और बिना जांच एडवांस पेमेंट न भेजें।'
                       : 'Safety tip: Never share OTP/PIN or send advance payments without verifying.'}
@@ -653,7 +653,7 @@ const Chat: React.FC = () => {
                 {/* Messages Area */}
                 <div
                   ref={messagesContainerRef}
-                  className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-3"
+                  className="w-full max-w-full min-w-0 flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 space-y-3"
                 >
                   {messagesError ? (
                     <div className="text-center py-6 space-y-3">
@@ -700,21 +700,21 @@ const Chat: React.FC = () => {
                       return (
                         <div
                           key={msg.id}
-                          className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}
+                          className={`flex w-full min-w-0 ${isMine ? 'justify-end' : 'justify-start'}`}
                         >
                           <div
-                            className={`max-w-[82%] sm:max-w-[70%] rounded-2xl px-4 py-2.5 shadow-sm ${
+                            className={`max-w-[85%] sm:max-w-[70%] min-w-0 rounded-2xl px-3.5 py-2.5 shadow-sm ${
                               isMine
                                 ? 'bg-brand-green text-white rounded-br-sm'
                                 : 'bg-white text-slate-800 border border-slate-200 rounded-bl-sm'
                             }`}
                           >
                             {!isMine && (
-                              <p className="text-[10px] font-black text-emerald-700 mb-0.5">
+                              <p className="text-[10px] font-black text-emerald-700 mb-0.5 break-words">
                                 {msg.senderName}
                               </p>
                             )}
-                            <p className="text-xs sm:text-sm font-medium whitespace-pre-wrap break-words leading-relaxed">
+                            <p className="text-xs sm:text-sm font-medium whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed">
                               {msg.text}
                             </p>
                             <div
@@ -734,14 +734,14 @@ const Chat: React.FC = () => {
 
                 {/* Quick chips when composer empty */}
                 {messages.length > 0 && !draft && (
-                  <div className="px-3 sm:px-4 pt-2 bg-white border-t border-slate-100 flex gap-1.5 overflow-x-auto scrollbar-hide flex-shrink-0">
+                  <div className="w-full max-w-full min-w-0 px-3 sm:px-4 py-2 bg-white border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto scrollbar-hide flex-shrink-0">
                     {quickChips.map((chip) => (
                       <button
                         key={chip}
                         type="button"
                         disabled={sending}
                         onClick={() => void handleSend(chip)}
-                        className="px-3 py-1 rounded-full bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 text-[11px] font-bold whitespace-nowrap transition-colors disabled:opacity-50"
+                        className="flex-shrink-0 px-3 py-1 rounded-full bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 text-[11px] font-bold whitespace-nowrap transition-colors disabled:opacity-50"
                       >
                         {chip}
                       </button>
@@ -788,7 +788,7 @@ const Chat: React.FC = () => {
                       e.preventDefault();
                       void handleSend();
                     }}
-                    className="p-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] sm:p-3.5 bg-white border-t border-slate-200 flex items-end gap-2 flex-shrink-0"
+                    className="w-full max-w-full min-w-0 p-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] sm:p-3.5 bg-white border-t border-slate-200 flex items-end gap-2 flex-shrink-0"
                   >
                     <textarea
                       rows={1}
@@ -806,7 +806,7 @@ const Chat: React.FC = () => {
                           ? 'मैसेज लिखें... (फोन नंबर जरूरी नहीं)'
                           : 'Type a message... (no phone needed)'
                       }
-                      className="flex-1 resize-none rounded-2xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-brand-green focus:ring-2 focus:ring-emerald-100 px-4 py-2.5 text-sm font-medium text-brand-navy placeholder:text-slate-400 focus:outline-none max-h-28"
+                      className="flex-1 min-w-0 resize-none rounded-2xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-brand-green focus:ring-2 focus:ring-emerald-100 px-3.5 py-2.5 text-sm font-medium text-brand-navy placeholder:text-slate-400 focus:outline-none max-h-28"
                     />
                     <button
                       type="submit"

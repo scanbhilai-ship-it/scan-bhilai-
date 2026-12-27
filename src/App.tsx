@@ -63,14 +63,16 @@ const AppShell = () => {
 
   return (
     <div
-      className={`min-h-screen w-full max-w-full bg-slate-50 font-sans text-slate-900 flex flex-col overflow-x-hidden ${
-        isChatThread ? 'pb-0' : 'pb-24 lg:pb-0'
+      className={`w-full max-w-full bg-slate-50 font-sans text-slate-900 flex flex-col overflow-x-hidden ${
+        isChatThread
+          ? 'min-h-screen max-md:h-dvh max-md:min-h-0 max-md:overflow-hidden pb-0'
+          : 'min-h-screen pb-24 lg:pb-0'
       }`}
     >
       <Header />
       <QrBackGuard />
       <ScrollToTop />
-      <div className="flex-1 flex flex-col min-h-0">
+      <div className="flex-1 flex flex-col min-h-0 min-w-0 w-full max-w-full">
         <AnimatePresence mode="wait">
           <Routes>
             <Route path="/" element={<Home />} />
