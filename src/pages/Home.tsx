@@ -7,6 +7,8 @@ import VipBannerCarousel from '../components/VipBannerCarousel';
 import WeeklyQuizSection from '../components/WeeklyQuizSection';
 import ShareCopyButtons from '../components/ShareCopyButtons';
 import StartChatButton from '../components/StartChatButton';
+import ReportModal from '../components/ReportModal';
+import { blockUgcTarget, useBlockedUgc } from '../utils/moderationStorage';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import {
@@ -64,6 +66,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Trophy,
+  Flag,
+  Ban,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -84,10 +88,13 @@ import { getPublicSiteOrigin } from '../utils/siteUrl';
 const Home: React.FC = () => {
   const { t, language } = useLanguage();
   const { businesses, masterSettings, realBusinessCount, user } = useBusinesses();
+  const { blocked, isBlocked } = useBlockedUgc(user?.uid);
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [masterFilterCategory, setMasterFilterCategory] = useState<string>('all');
   const [previewQrBusiness, setPreviewQrBusiness] = useState<Business | null>(null);
+  const [reportBiz, setReportBiz] = useState<Business | null>(null);
+  const [blockNotice, setBlockNotice] = useState('');
   const [showCategoryQr, setShowCategoryQr] = useState(false);
   const categorySliderRef = useRef<HTMLDivElement>(null);
   const scrollCategorySlider = (dir: 'left' | 'right') => {
@@ -195,8 +202,13 @@ const Home: React.FC = () => {
   };
 
   const liveBusinesses = useMemo(
-    () => sortRealFirstThenDemos(businesses.filter(isBusinessPubliclyLive)),
-    [businesses]
+    () =>
+      sortRealFirstThenDemos(
+        businesses.filter(
+          (b) => isBusinessPubliclyLive(b) && !isBlocked('business', b.id, b.ownerId)
+        )
+      ),
+    [businesses, blocked]
   );
 
   // Top auto-sliding carousel: ALL real live businesses first + ALL 16 demo profiles
@@ -1284,6 +1296,43 @@ const Home: React.FC = () => {
                           </>
                         )}
                       </div>
+                      <div className="flex items-center justify-end gap-2 mt-1.5 pt-1.5 border-t border-slate-50">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setReportBiz(bus);
+                          }}
+                          title={language === 'hi' ? 'रिपोर्ट करें' : 'Report'}
+                          className="inline-flex items-center gap-0.5 text-[9px] font-bold text-slate-400 hover:text-rose-600 transition-colors"
+                        >
+                          <Flag className="h-2.5 w-2.5" />
+                          <span>{language === 'hi' ? 'रिपोर्ट' : 'Report'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            await blockUgcTarget({
+                              targetType: 'business',
+                              targetId: bus.id,
+                              sellerId: bus.ownerId,
+                              title: bus.name,
+                            });
+                            setBlockNotice(
+                              language === 'hi'
+                                ? 'लिस्टिंग / यूज़र को ब्लॉक कर दिया गया है।'
+                                : 'Blocked. This listing is now hidden from your feed.'
+                            );
+                            window.setTimeout(() => setBlockNotice(''), 3500);
+                          }}
+                          title={language === 'hi' ? 'ब्लॉक करें' : 'Block'}
+                          className="inline-flex items-center gap-0.5 text-[9px] font-bold text-slate-400 hover:text-rose-700 transition-colors"
+                        >
+                          <Ban className="h-2.5 w-2.5" />
+                          <span>{language === 'hi' ? 'ब्लॉक' : 'Block'}</span>
+                        </button>
+                      </div>
                     </div>
                   </motion.div>
                 </div>
@@ -2018,6 +2067,21 @@ const Home: React.FC = () => {
         }
         url={`${getPublicSiteOrigin()}/category/${masterFilterCategory}`}
         fileName={`category-${masterFilterCategory}-QR.png`}
+      />
+
+      {blockNotice && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[1500] bg-brand-navy text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl">
+          {blockNotice}
+        </div>
+      )}
+
+      <ReportModal
+        isOpen={Boolean(reportBiz)}
+        onClose={() => setReportBiz(null)}
+        targetType="business"
+        targetId={reportBiz?.id || ''}
+        sellerId={reportBiz?.ownerId}
+        targetTitle={reportBiz?.name || ''}
       />
 
       <Footer />

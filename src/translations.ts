@@ -212,12 +212,20 @@ export const translations = {
         "Weekly Quiz entries & Launch Waitlist contacts: retained up to 12 months (or removed earlier on request).",
         "Daily aggregate site analytics (views, calls, shares): non-personal counts retained indefinitely."
       ],
-      deletionTitle: "Data Deletion Request",
-      deletionText: "You have the right to request permanent deletion of your account profile, business listing, uploaded verification documents, enquiries, or waitlist phone number at any time:",
+      ugcSafetyTitle: "User-Generated Content, Reporting & Blocking",
+      ugcSafetyText: "Scan Bhilai allows local businesses and community members to post listings, offers, properties, jobs, service requests, and in-app chat messages. To keep the platform safe and respectful:",
+      ugcSafetyItems: [
+        "In-App Report Button: Every listing card, business profile, and chat thread includes a Report button to flag spam, fraud, harassment, wrong contact details, or objectionable content for Admin review.",
+        "In-App Block Button: Users can immediately block any abusive seller, user, or listing using the Block button (or inside the Report modal). Blocked content is instantly hidden from your feed and chats.",
+        "Manage Blocked List: You can view and unblock blocked users or listings anytime from the User Panel (/account) or Merchant Panel (/merchant).",
+        "Moderation Action: Reported content is reviewed by our Admin team (target review within 24–48 hours), and violators may have their listings removed or accounts suspended."
+      ],
+      deletionTitle: "Account & Data Deletion",
+      deletionText: "You can permanently delete your Scan Bhilai account and associated personal data at any time using either our instant in-app option or by emailing us:",
       deletionSteps: [
-        "Send an email to scanbhilai@gmail.com with the subject line \"Data Deletion Request\".",
-        "Email from your registered Gmail account (or mention your Business ID / registered phone number for ownership verification).",
-        "Our team will verify and permanently delete eligible personal records within 7–15 business days (excluding legally required hashed anti-fraud/tax records) and confirm via email."
+        "In-App Instant Deletion (Recommended): Sign in, open your User Panel (/account) or Merchant Panel (/merchant), scroll to \"Delete Account Permanently\", tick the confirmation box, type DELETE, and confirm. This permanently deletes your login account, saved shops, blocked list, sent enquiries, and your own listings.",
+        "Email Deletion Request: Alternatively, send an email to scanbhilai@gmail.com from your registered Gmail account with the subject \"Account & Data Deletion Request\" (mentioning your Business ID or phone if applicable).",
+        "Processing Time & Exceptions: In-app deletion takes effect immediately. Email requests are verified and permanently completed within 7–15 business days (excluding legally required hashed anti-fraud/tax records)."
       ],
       grievanceTitle: "Grievance Officer & Contact Details",
       grievanceText: "For any privacy concerns, data correction/deletion requests, or grievances, please reach out to our Grievance Contact Desk:"
@@ -436,12 +444,20 @@ export const translations = {
         "साप्ताहिक क्विज़ एंट्री और वेटलिस्ट नंबर: अधिकतम 12 महीने तक (या आपके अनुरोध पर पहले हटा दिए जाते हैं)।",
         "दैनिक एग्रीगेट एनालिटिक्स (व्यूज, कॉल्स, शेयर): बिना व्यक्तिगत पहचान वाले आंकड़े स्थायी रूप से।"
       ],
-      deletionTitle: "डेटा हटाने का अनुरोध (Data Deletion Request)",
-      deletionText: "आप किसी भी समय अपने अकाउंट, बिजनेस लिस्टिंग, अपलोड किए गए वेरिफिकेशन दस्तावेज़, या वेटलिस्ट नंबर को स्थायी रूप से हटाने का अनुरोध कर सकते हैं:",
+      ugcSafetyTitle: "यूज़र-जनित सामग्री, रिपोर्टिंग और ब्लॉकिंग (UGC Safety)",
+      ugcSafetyText: "स्कैन भिलाई पर स्थानीय व्यापारी और नागरिक लिस्टिंग, ऑफर्स, प्रॉपर्टी, जॉब्स, सर्विस रिक्वेस्ट और इन-ऐप चैट संदेश पोस्ट कर सकते हैं। प्लेटफॉर्म को सुरक्षित रखने के लिए:",
+      ugcSafetyItems: [
+        "इन-ऐप रिपोर्ट (Report) बटन: हर लिस्टिंग कार्ड, बिजनेस प्रोफाइल और चैट में स्पैम, फ्रॉड, गलत जानकारी या आपत्तिजनक सामग्री की एडमिन से शिकायत करने के लिए Report बटन दिया गया है।",
+        "इन-ऐप ब्लॉक (Block) बटन: किसी भी अनुचित यूज़र या विज्ञापन को Block बटन (या Report बॉक्स के अंदर) से तुरंत ब्लॉक किया जा सकता है। ब्लॉक किया गया कंटेंट आपकी फीड और चैट से तुरंत छिप जाता है।",
+        "ब्लॉक लिस्ट मैनेज करें: आप यूज़र पैनल (/account) या व्यापारी पैनल (/merchant) में जाकर कभी भी ब्लॉक किए गए यूज़र्स/लिस्टिंग्स को देख या अनब्लॉक कर सकते हैं।",
+        "मॉडरेशन कार्रवाई: एडमिन टीम रिपोर्ट किए गए कंटेंट की समीक्षा करती है (लक्ष्य 24–48 घंटे के भीतर) और नियमों का उल्लंघन होने पर लिस्टिंग हटाने या अकाउंट सस्पेंड करने का अधिकार रखती है।"
+      ],
+      deletionTitle: "अकाउंट और डेटा हटाना (Account & Data Deletion)",
+      deletionText: "आप किसी भी समय अपने स्कैन भिलाई अकाउंट और व्यक्तिगत डेटा को तुरंत इन-ऐप बटन से या ईमेल द्वारा स्थायी रूप से हटा सकते हैं:",
       deletionSteps: [
-        "scanbhilai@gmail.com पर \"Data Deletion Request\" विषय के साथ ईमेल भेजें।",
-        "कृपया अपने रजिस्टर्ड Gmail अकाउंट से ईमेल करें (या पहचान की पुष्टि के लिए अपना Business ID / रजिस्टर्ड मोबाइल नंबर लिखें)।",
-        "सत्यापन के बाद 7–15 कार्यदिवसों के भीतर आपका पात्र डेटा स्थायी रूप से हटाकर ईमेल द्वारा पुष्टि भेजी जाएगी (कानूनी रूप से आवश्यक हैश रिकॉर्ड को छोड़कर)।"
+        "इन-ऐप तुरंत डिलीट (सुझावित): लॉगिन करके यूज़र पैनल (/account) या व्यापारी पैनल (/merchant) खोलें, नीचे \"अकाउंट स्थायी रूप से हटाएं (Delete Account Permanently)\" सेक्शन पर क्लिक करें, बॉक्स टिक करें, DELETE टाइप करें और पुष्टि करें। इससे आपका लॉगिन अकाउंट, सेव की गई दुकानें, ब्लॉक लिस्ट, भेजी गई पूछताछ और आपकी लिस्टिंग्स स्थायी रूप से हट जाती हैं।",
+        "ईमेल द्वारा अनुरोध: वैकल्पिक रूप से अपने रजिस्टर्ड Gmail अकाउंट से scanbhilai@gmail.com पर \"Account & Data Deletion Request\" विषय के साथ ईमेल भेजें (जरूरत हो तो Business ID / मोबाइल नंबर लिखें)।",
+        "समय-सीमा और अपवाद: इन-ऐप डिलीट तुरंत लागू होता है। ईमेल अनुरोध 7–15 कार्यदिवसों के भीतर सत्यापित कर पूरा किया जाता है (कानूनी रूप से आवश्यक हैश किए गए एंटी-फ्रॉड/लेखा रिकॉर्ड को छोड़कर)।"
       ],
       grievanceTitle: "शिकायत निवारण अधिकारी एवं संपर्क (Grievance Contact)",
       grievanceText: "गोपनीयता से जुड़े किसी भी प्रश्न, डेटा सुधार/हटाने के अनुरोध या शिकायत के लिए सीधे हमसे संपर्क करें:"

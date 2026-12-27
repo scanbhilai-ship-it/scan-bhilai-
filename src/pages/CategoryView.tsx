@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import Footer from '../components/Footer';
 import QrShareModal from '../components/QrShareModal';
+import ReportModal from '../components/ReportModal';
 import ShareCopyButtons from '../components/ShareCopyButtons';
 import StartChatButton from '../components/StartChatButton';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
+import { blockUgcTarget, useBlockedUgc } from '../utils/moderationStorage';
 import { Business } from '../types';
 import { getPublicSiteOrigin } from '../utils/siteUrl';
 import {
@@ -24,23 +26,29 @@ import {
   Search,
   MapPin,
   QrCode,
+  Flag,
+  Ban,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
 const CategoryView: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { t, language } = useLanguage();
-  const { businesses } = useBusinesses();
+  const { businesses, user } = useBusinesses();
+  const { isBlocked } = useBlockedUgc(user?.uid);
   const navigate = useNavigate();
   const [showCategoryQr, setShowCategoryQr] = useState(false);
   const [selectedQrBiz, setSelectedQrBiz] = useState<Business | null>(null);
+  const [reportBiz, setReportBiz] = useState<Business | null>(null);
+  const [blockNotice, setBlockNotice] = useState('');
 
   const list = sortBusinessesByPlan(
     businesses.filter(
       (b) =>
         b.category === id &&
         isBusinessPubliclyLive(b) &&
-        getPlanCapabilities(b.plan).categoryListing
+        getPlanCapabilities(b.plan).categoryListing &&
+        !isBlocked('business', b.id, b.ownerId)
     )
   );
   const realList = list.filter((b) => !b.isDemo);
@@ -139,21 +147,56 @@ const CategoryView: React.FC = () => {
                               )}
                             </div>
 
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedQrBiz(bus);
-                              }}
-                              title={
-                                language === 'hi'
-                                  ? 'इस बिजनेस का अलग QR देखें'
-                                  : 'View unique business QR'
-                              }
-                              className="absolute top-4 right-4 bg-white/95 hover:bg-white text-brand-navy px-2.5 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 shadow transition-transform hover:scale-105"
-                            >
-                              <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
-                            </button>
+                            <div className="absolute top-4 right-4 flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedQrBiz(bus);
+                                }}
+                                title={
+                                  language === 'hi'
+                                    ? 'इस बिजनेस का अलग QR देखें'
+                                    : 'View unique business QR'
+                                }
+                                className="bg-white/95 hover:bg-white text-brand-navy px-2.5 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 shadow transition-transform hover:scale-105"
+                              >
+                                <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setReportBiz(bus);
+                                }}
+                                title={language === 'hi' ? 'रिपोर्ट करें' : 'Report'}
+                                className="bg-white/95 hover:bg-rose-50 text-rose-600 p-1.5 rounded-xl shadow transition-colors"
+                              >
+                                <Flag className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async (e) => {
+                                  e.stopPropagation();
+                                  await blockUgcTarget({
+                                    targetType: 'business',
+                                    targetId: bus.id,
+                                    sellerId: bus.ownerId,
+                                    title: bus.name,
+                                  });
+                                  setBlockNotice(
+                                    language === 'hi'
+                                      ? 'लिस्टिंग / यूज़र को ब्लॉक कर दिया गया है।'
+                                      : 'Blocked. This listing is now hidden from your feed.'
+                                  );
+                                  window.setTimeout(() => setBlockNotice(''), 3500);
+                                }}
+                                title={language === 'hi' ? 'ब्लॉक करें' : 'Block'}
+                                className="bg-white/95 hover:bg-rose-50 text-slate-600 hover:text-rose-700 p-1.5 rounded-xl shadow transition-colors"
+                              >
+                                <Ban className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
 
                             {(Boolean((bus.offerTitle || '').trim()) ||
                               Boolean((bus.offerBadge || '').trim())) && (
@@ -472,6 +515,21 @@ const CategoryView: React.FC = () => {
               }
             : undefined
         }
+      />
+
+      {blockNotice && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[1500] bg-brand-navy text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl">
+          {blockNotice}
+        </div>
+      )}
+
+      <ReportModal
+        isOpen={Boolean(reportBiz)}
+        onClose={() => setReportBiz(null)}
+        targetType="business"
+        targetId={reportBiz?.id || ''}
+        sellerId={reportBiz?.ownerId}
+        targetTitle={reportBiz?.name || ''}
       />
 
       <Footer />

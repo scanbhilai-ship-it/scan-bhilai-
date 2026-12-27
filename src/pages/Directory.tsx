@@ -16,6 +16,7 @@ import {
 } from '../utils/planFeatures';
 import { trackBusinessEvent } from '../utils/leadTracker';
 import { getDisplayAddress } from '../utils/locationHelpers';
+import { blockUgcTarget, useBlockedUgc } from '../utils/moderationStorage';
 import {
   Search,
   ShieldCheck,
@@ -24,6 +25,7 @@ import {
   QrCode,
   MapPin,
   Flag,
+  Ban,
   Tag,
   AlertTriangle,
 } from 'lucide-react';
@@ -32,7 +34,8 @@ import { motion } from 'motion/react';
 const Directory: React.FC = () => {
   const [searchParams] = useSearchParams();
   const { t, language } = useLanguage();
-  const { businesses, isUsingDemoData } = useBusinesses();
+  const { businesses, isUsingDemoData, user } = useBusinesses();
+  const { blocked, isBlocked } = useBlockedUgc(user?.uid);
   const navigate = useNavigate();
   const initialSearch = searchParams.get('search') || '';
   const initialCategory = searchParams.get('category') || 'all';
@@ -44,12 +47,18 @@ const Directory: React.FC = () => {
   const [onlyWithOffers, setOnlyWithOffers] = useState<boolean>(false);
   const [selectedQrBiz, setSelectedQrBiz] = useState<Business | null>(null);
   const [reportBiz, setReportBiz] = useState<Business | null>(null);
+  const [blockNotice, setBlockNotice] = useState('');
   const [showCategoryQr, setShowCategoryQr] = useState(false);
   const publicOrigin = getPublicSiteOrigin();
 
   const liveBusinesses = useMemo(
-    () => sortBusinessesByPlan(businesses.filter(isBusinessPubliclyLive)),
-    [businesses]
+    () =>
+      sortBusinessesByPlan(
+        businesses.filter(
+          (b) => isBusinessPubliclyLive(b) && !isBlocked('business', b.id, b.ownerId)
+        )
+      ),
+    [businesses, blocked]
   );
 
   const filteredBusinesses = useMemo(() => {
@@ -255,19 +264,39 @@ const Directory: React.FC = () => {
                       >
                         <QrCode className="h-3.5 w-3.5 text-brand-green" /> QR
                       </button>
-                      {!bus.isDemo && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setReportBiz(bus);
-                          }}
-                          title={language === 'hi' ? 'रिपोर्ट करें' : 'Report'}
-                          className="bg-white/90 hover:bg-white text-rose-600 p-1.5 rounded-xl shadow"
-                        >
-                          <Flag className="h-3.5 w-3.5" />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setReportBiz(bus);
+                        }}
+                        title={language === 'hi' ? 'रिपोर्ट करें' : 'Report'}
+                        className="bg-white/90 hover:bg-white text-rose-600 p-1.5 rounded-xl shadow"
+                      >
+                        <Flag className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          await blockUgcTarget({
+                            targetType: 'business',
+                            targetId: bus.id,
+                            sellerId: bus.ownerId,
+                            title: bus.name,
+                          });
+                          setBlockNotice(
+                            language === 'hi'
+                              ? 'लिस्टिंग / यूज़र को ब्लॉक कर दिया गया है।'
+                              : 'Blocked. This listing is now hidden from your feed.'
+                          );
+                          window.setTimeout(() => setBlockNotice(''), 3500);
+                        }}
+                        title={language === 'hi' ? 'ब्लॉक करें' : 'Block'}
+                        className="bg-white/90 hover:bg-rose-50 text-slate-600 hover:text-rose-700 p-1.5 rounded-xl shadow"
+                      >
+                        <Ban className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
 
@@ -421,11 +450,18 @@ const Directory: React.FC = () => {
         }
       />
 
+      {blockNotice && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[1500] bg-brand-navy text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl">
+          {blockNotice}
+        </div>
+      )}
+
       <ReportModal
         isOpen={Boolean(reportBiz)}
         onClose={() => setReportBiz(null)}
         targetType="business"
         targetId={reportBiz?.id || ''}
+        sellerId={reportBiz?.ownerId}
         targetTitle={reportBiz?.name || ''}
       />
 

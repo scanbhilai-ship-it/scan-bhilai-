@@ -14,7 +14,17 @@ import {
   Inbox,
   Lock,
   RefreshCw,
+  Flag,
+  Ban,
+  RotateCcw,
 } from 'lucide-react';
+import ReportModal from '../components/ReportModal';
+import {
+  blockUgcTarget,
+  buildBlockId,
+  unblockUgcEntry,
+  useBlockedUgc,
+} from '../utils/moderationStorage';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import { ChatListingType, ChatMessage, ChatThread } from '../types';
@@ -76,6 +86,7 @@ const Chat: React.FC = () => {
   const { language } = useLanguage();
   const isHi = language === 'hi';
   const { user, authReady, signInWithGoogle } = useBusinesses();
+  const { blocked, isBlocked } = useBlockedUgc(user?.uid);
 
   const [chats, setChats] = useState<ChatThread[]>([]);
   const [chatsLoading, setChatsLoading] = useState(true);
@@ -91,6 +102,8 @@ const Chat: React.FC = () => {
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [authError, setAuthError] = useState('');
+  const [showReportChat, setShowReportChat] = useState(false);
+  const [blockNotice, setBlockNotice] = useState('');
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -190,11 +203,29 @@ const Chat: React.FC = () => {
   const filteredChats = useMemo(() => {
     if (!user?.uid) return [];
     return chats.filter((c) => {
+      const otherUid = c.buyerId === user.uid ? c.sellerId : c.buyerId;
+      if (isBlocked('chat', c.id, otherUid)) return false;
       if (filterMode === 'buying') return c.buyerId === user.uid;
       if (filterMode === 'selling') return c.sellerId === user.uid;
       return true;
     });
-  }, [chats, filterMode, user?.uid]);
+  }, [chats, filterMode, user?.uid, blocked]);
+
+  const activeOtherUid =
+    activeChat && user?.uid
+      ? activeChat.buyerId === user.uid
+        ? activeChat.sellerId
+        : activeChat.buyerId
+      : '';
+  const activeOtherName =
+    activeChat && user?.uid
+      ? activeChat.buyerId === user.uid
+        ? activeChat.sellerName
+        : activeChat.buyerName
+      : '';
+  const isActiveChatBlocked = Boolean(
+    activeChat && isBlocked('chat', activeChat.id, activeOtherUid)
+  );
 
   const quickChips = isHi
     ? [
@@ -540,16 +571,74 @@ const Chat: React.FC = () => {
                       </div>
                     </div>
                   </div>
-                  <Link
-                    to={getListingHref(activeChat)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-50 text-brand-navy hover:text-emerald-700 text-[10px] font-black uppercase tracking-wider flex-shrink-0 transition-colors"
-                  >
-                    <span className="hidden sm:inline">
-                      {isHi ? 'विज्ञापन देखें' : 'View Ad'}
-                    </span>
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Link>
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <Link
+                      to={getListingHref(activeChat)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-50 text-brand-navy hover:text-emerald-700 text-[10px] font-black uppercase tracking-wider transition-colors"
+                    >
+                      <span className="hidden sm:inline">
+                        {isHi ? 'विज्ञापन देखें' : 'View Ad'}
+                      </span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setShowReportChat(true)}
+                      title={isHi ? 'रिपोर्ट करें' : 'Report'}
+                      className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition-colors"
+                    >
+                      <Flag className="h-3.5 w-3.5" />
+                    </button>
+                    {isActiveChatBlocked ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await unblockUgcEntry(
+                            buildBlockId('chat', activeChat.id, activeOtherUid)
+                          );
+                          setBlockNotice(
+                            isHi
+                              ? 'इस यूज़र को अनब्लॉक कर दिया गया है।'
+                              : 'Unblocked. You can message again.'
+                          );
+                          window.setTimeout(() => setBlockNotice(''), 3000);
+                        }}
+                        title={isHi ? 'अनब्लॉक करें' : 'Unblock'}
+                        className="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-colors"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await blockUgcTarget({
+                            targetType: 'chat',
+                            targetId: activeChat.id,
+                            sellerId: activeOtherUid,
+                            title: `${activeOtherName} • ${activeChat.listingTitle}`,
+                          });
+                          setBlockNotice(
+                            isHi
+                              ? 'यूज़र को ब्लॉक कर दिया गया है। उनकी लिस्टिंग और चैट छुप गए हैं।'
+                              : 'User blocked. Their listings and chats are now hidden.'
+                          );
+                          window.setTimeout(() => setBlockNotice(''), 4000);
+                        }}
+                        title={isHi ? 'ब्लॉक करें' : 'Block'}
+                        className="p-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 transition-colors"
+                      >
+                        <Ban className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {blockNotice && (
+                  <div className="px-3 sm:px-4 py-1.5 bg-emerald-50 border-b border-emerald-200 text-emerald-900 text-[11px] font-bold flex-shrink-0">
+                    {blockNotice}
+                  </div>
+                )}
 
                 {/* Safety Notice */}
                 <div className="px-3 sm:px-4 py-1.5 bg-amber-50 border-b border-amber-200 text-amber-900 flex items-center gap-2 text-[10px] sm:text-[11px] font-bold flex-shrink-0">
@@ -669,50 +758,86 @@ const Chat: React.FC = () => {
                   </div>
                 )}
 
-                {/* Composer */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void handleSend();
-                  }}
-                  className="p-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] sm:p-3.5 bg-white border-t border-slate-200 flex items-end gap-2 flex-shrink-0"
-                >
-                  <textarea
-                    rows={1}
-                    maxLength={1000}
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        void handleSend();
+                {/* Composer (or Blocked Notice) */}
+                {isActiveChatBlocked ? (
+                  <div className="p-3.5 pb-[max(0.85rem,env(safe-area-inset-bottom))] bg-rose-50 border-t border-rose-200 flex items-center justify-between gap-3 flex-shrink-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Ban className="h-4 w-4 text-rose-600 flex-shrink-0" />
+                      <p className="text-xs font-bold text-rose-800 truncate">
+                        {isHi
+                          ? 'आपने इस यूज़र को ब्लॉक किया है।'
+                          : 'You blocked this user.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void unblockUgcEntry(
+                          buildBlockId('chat', activeChat.id, activeOtherUid)
+                        )
                       }
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-rose-200 hover:border-emerald-300 text-[10px] font-black uppercase tracking-wider text-brand-navy flex-shrink-0"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      {isHi ? 'अनब्लॉक' : 'Unblock'}
+                    </button>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void handleSend();
                     }}
-                    placeholder={
-                      isHi
-                        ? 'मैसेज लिखें... (फोन नंबर जरूरी नहीं)'
-                        : 'Type a message... (no phone needed)'
-                    }
-                    className="flex-1 resize-none rounded-2xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-brand-green focus:ring-2 focus:ring-emerald-100 px-4 py-2.5 text-sm font-medium text-brand-navy placeholder:text-slate-400 focus:outline-none max-h-28"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!draft.trim() || sending}
-                    aria-label={isHi ? 'मैसेज भेजें' : 'Send message'}
-                    className="h-11 w-11 rounded-2xl bg-brand-green hover:bg-emerald-600 disabled:bg-slate-200 disabled:text-slate-400 text-white flex items-center justify-center flex-shrink-0 shadow-md transition-all active:scale-95"
+                    className="p-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] sm:p-3.5 bg-white border-t border-slate-200 flex items-end gap-2 flex-shrink-0"
                   >
-                    {sending ? (
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    ) : (
-                      <Send className="h-5 w-5" />
-                    )}
-                  </button>
-                </form>
+                    <textarea
+                      rows={1}
+                      maxLength={1000}
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          void handleSend();
+                        }
+                      }}
+                      placeholder={
+                        isHi
+                          ? 'मैसेज लिखें... (फोन नंबर जरूरी नहीं)'
+                          : 'Type a message... (no phone needed)'
+                      }
+                      className="flex-1 resize-none rounded-2xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-brand-green focus:ring-2 focus:ring-emerald-100 px-4 py-2.5 text-sm font-medium text-brand-navy placeholder:text-slate-400 focus:outline-none max-h-28"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!draft.trim() || sending}
+                      aria-label={isHi ? 'मैसेज भेजें' : 'Send message'}
+                      className="h-11 w-11 rounded-2xl bg-brand-green hover:bg-emerald-600 disabled:bg-slate-200 disabled:text-slate-400 text-white flex items-center justify-center flex-shrink-0 shadow-md transition-all active:scale-95"
+                    >
+                      {sending ? (
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <Send className="h-5 w-5" />
+                      )}
+                    </button>
+                  </form>
+                )}
               </>
             )}
           </section>
         </div>
       </div>
+
+      <ReportModal
+        isOpen={Boolean(showReportChat && activeChat)}
+        onClose={() => setShowReportChat(false)}
+        targetType="chat"
+        targetId={activeChat?.id || ''}
+        sellerId={activeOtherUid}
+        targetTitle={
+          activeChat ? `${activeOtherName} • ${activeChat.listingTitle}` : ''
+        }
+      />
     </main>
   );
 };

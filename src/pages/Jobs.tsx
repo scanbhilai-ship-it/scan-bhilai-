@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { Briefcase, MapPin, Clock, CheckCircle2, LogIn, Plus, Flag } from 'lucide-react';
+import { Briefcase, MapPin, Clock, CheckCircle2, LogIn, Plus, Flag, Ban } from 'lucide-react';
 import Footer from '../components/Footer';
 import ReportModal from '../components/ReportModal';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import { createJobListing, fetchPublicJobs } from '../utils/platformApi';
+import { blockUgcTarget, useBlockedUgc } from '../utils/moderationStorage';
 import { JobListing } from '../types';
 
 const Jobs: React.FC = () => {
   const { language } = useLanguage();
   const { user, isAdmin, signInWithGoogle } = useBusinesses();
+  const { isBlocked } = useBlockedUgc(user?.uid);
   const [jobs, setJobs] = useState<JobListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -81,11 +83,12 @@ const Jobs: React.FC = () => {
   const q = search.trim().toLowerCase();
   const filtered = jobs.filter(
     (j) =>
-      !q ||
-      j.title.toLowerCase().includes(q) ||
-      j.companyName.toLowerCase().includes(q) ||
-      j.location.toLowerCase().includes(q) ||
-      j.category.toLowerCase().includes(q)
+      !isBlocked('job', j.id, j.ownerId) &&
+      (!q ||
+        j.title.toLowerCase().includes(q) ||
+        j.companyName.toLowerCase().includes(q) ||
+        j.location.toLowerCase().includes(q) ||
+        j.category.toLowerCase().includes(q))
   );
 
   return (
@@ -263,13 +266,37 @@ const Jobs: React.FC = () => {
                 <div key={job.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-[10px] font-black uppercase text-brand-green">{job.category}</span>
-                    <button
-                      onClick={() => setReportJob(job)}
-                      className="text-slate-300 hover:text-rose-500"
-                      title="Report"
-                    >
-                      <Flag className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setReportJob(job)}
+                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                        title={language === 'hi' ? 'रिपोर्ट करें' : 'Report'}
+                      >
+                        <Flag className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await blockUgcTarget({
+                            targetType: 'job',
+                            targetId: job.id,
+                            sellerId: job.ownerId,
+                            title: job.title,
+                          });
+                          setNotice(
+                            language === 'hi'
+                              ? 'जॉब / यूज़र को ब्लॉक कर दिया गया है।'
+                              : 'Blocked. This listing is now hidden from your feed.'
+                          );
+                          window.setTimeout(() => setNotice(''), 3500);
+                        }}
+                        className="p-1 rounded-lg text-slate-400 hover:text-rose-700 hover:bg-rose-50 transition-colors"
+                        title={language === 'hi' ? 'ब्लॉक करें' : 'Block'}
+                      >
+                        <Ban className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                   <h3 className="font-black text-brand-navy text-base mt-1">{job.title}</h3>
                   <p className="text-xs font-bold text-slate-600">{job.companyName}</p>
@@ -308,6 +335,7 @@ const Jobs: React.FC = () => {
         onClose={() => setReportJob(null)}
         targetType="job"
         targetId={reportJob?.id || ''}
+        sellerId={reportJob?.ownerId}
         targetTitle={reportJob?.title || ''}
       />
 

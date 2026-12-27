@@ -14,12 +14,14 @@ import {
   Plus,
   Trophy,
   ArrowRight,
+  Ban,
 } from 'lucide-react';
 import Footer from '../components/Footer';
 import ReportModal from '../components/ReportModal';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import { fetchPublicOffers, fetchSavedItems, toggleSavedItem } from '../utils/platformApi';
+import { blockUgcTarget, useBlockedUgc } from '../utils/moderationStorage';
 import { trackOfferView } from '../utils/siteAnalytics';
 import { CITIES, LocalOffer } from '../types';
 import { getDisplayAddress } from '../utils/locationHelpers';
@@ -27,6 +29,7 @@ import { getDisplayAddress } from '../utils/locationHelpers';
 const Offers: React.FC = () => {
   const { language, t } = useLanguage();
   const { user, businesses } = useBusinesses();
+  const { blocked, isBlocked } = useBlockedUgc(user?.uid);
   const [offers, setOffers] = useState<LocalOffer[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -56,6 +59,7 @@ const Offers: React.FC = () => {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return offers.filter((o) => {
+      if (isBlocked('offer', o.id, o.ownerId)) return false;
       const okQ =
         !q ||
         o.title.toLowerCase().includes(q) ||
@@ -66,7 +70,7 @@ const Offers: React.FC = () => {
       const okArea = area === 'all' || o.area.toLowerCase().includes(area.toLowerCase());
       return okQ && okCat && okArea;
     });
-  }, [offers, search, category, area]);
+  }, [offers, search, category, area, blocked]);
 
   const handleSave = async (offer: LocalOffer) => {
     if (!user) {
@@ -317,9 +321,30 @@ const Offers: React.FC = () => {
                           type="button"
                           onClick={() => setReportOffer(offer)}
                           className="p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-600"
-                          title="Report"
+                          title={language === 'hi' ? 'रिपोर्ट करें' : 'Report'}
                         >
                           <Flag className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await blockUgcTarget({
+                              targetType: 'offer',
+                              targetId: offer.id,
+                              sellerId: offer.ownerId,
+                              title: offer.title,
+                            });
+                            setNotice(
+                              language === 'hi'
+                                ? 'ऑफर / यूज़र को ब्लॉक कर दिया गया है।'
+                                : 'Blocked. This offer is now hidden from your feed.'
+                            );
+                            window.setTimeout(() => setNotice(''), 3500);
+                          }}
+                          className="p-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-500 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700"
+                          title={language === 'hi' ? 'ब्लॉक करें' : 'Block'}
+                        >
+                          <Ban className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
@@ -380,6 +405,7 @@ const Offers: React.FC = () => {
         onClose={() => setReportOffer(null)}
         targetType="offer"
         targetId={reportOffer?.id || ''}
+        sellerId={reportOffer?.ownerId}
         targetTitle={reportOffer?.title || ''}
       />
 

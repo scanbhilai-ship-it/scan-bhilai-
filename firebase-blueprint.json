@@ -451,6 +451,7 @@
     "/siteAnalytics/{dateKey}": { "schema": { "$ref": "#/entities/SiteAnalyticsDay" }, "description": "Daily aggregate platform analytics." },
     "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Private user profiles." },
     "/users/{userId}/savedItems/{itemId}": { "schema": { "type": "object" }, "description": "Saved businesses and favorite offers per user." },
+    "/users/{userId}/blockedItems/{blockId}": { "schema": { "type": "object" }, "description": "Blocked users and listings per user for UGC safety filtering." },
     "/admins/{userId}": { "schema": { "$ref": "#/entities/AdminRole" }, "description": "Admin role grants." },
     "/quizSettings/{docId}": { "schema": { "$ref": "#/entities/QuizSettings" }, "description": "Weekly quiz mode, sponsor settings & questions." },
     "/quizWaitlist/{waitlistId}": { "schema": { "$ref": "#/entities/QuizWaitlist" }, "description": "Private quiz launch notification waitlist (Admin read only)." },

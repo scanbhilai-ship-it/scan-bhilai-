@@ -472,7 +472,7 @@ export interface ServiceOrder {
 export interface ListingReport {
   id: string;
   reporterId: string;
-  targetType: 'business' | 'offer' | 'request' | 'job' | 'property';
+  targetType: 'business' | 'offer' | 'request' | 'job' | 'property' | 'opportunity' | 'chat';
   targetId: string;
   reason: string;
   details: string;

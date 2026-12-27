@@ -17,6 +17,8 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import Footer from '../components/Footer';
+import BlockedUsersCard from '../components/BlockedUsersCard';
+import DeleteAccountSection from '../components/DeleteAccountSection';
 import QrShareModal from '../components/QrShareModal';
 import FreeTrialRenewalCard from '../components/FreeTrialRenewalCard';
 import { RoleSelectionContent } from '../components/RoleSelectionModal';
@@ -780,6 +782,11 @@ const MerchantDashboard: React.FC = () => {
               </div>
             </div>
           )}
+
+          <div className="space-y-4">
+            <BlockedUsersCard />
+            <DeleteAccountSection />
+          </div>
 
           {/* Subtle role switch link at the bottom only */}
           <div className="pt-6 text-center">

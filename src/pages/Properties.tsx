@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, MapPin, Plus, LogIn, CheckCircle2, Flag } from 'lucide-react';
+import { Building2, MapPin, Plus, LogIn, CheckCircle2, Flag, Ban } from 'lucide-react';
 import Footer from '../components/Footer';
 import ReportModal from '../components/ReportModal';
 import StartChatButton from '../components/StartChatButton';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import { createPropertyListing, fetchPublicProperties } from '../utils/platformApi';
+import { blockUgcTarget, useBlockedUgc } from '../utils/moderationStorage';
 import { CITIES, PropertyListing } from '../types';
 
 const Properties: React.FC = () => {
   const { language } = useLanguage();
   const { user, isAdmin, signInWithGoogle } = useBusinesses();
+  const { isBlocked } = useBlockedUgc(user?.uid);
   const [items, setItems] = useState<PropertyListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -99,6 +101,7 @@ const Properties: React.FC = () => {
   };
 
   const filtered = items.filter((p) => {
+    if (isBlocked('property', p.id, p.ownerId)) return false;
     const okT = filterType === 'all' || p.propertyType === filterType;
     const okL = filterListing === 'all' || p.listingType === filterListing;
     const okC = filterCity === 'all' || p.city.toLowerCase() === filterCity.toLowerCase();
@@ -354,13 +357,37 @@ const Properties: React.FC = () => {
                           {prop.posterRole}
                         </span>
                       </div>
-                      <button
-                        onClick={() => setReportProp(prop)}
-                        className="text-slate-300 hover:text-rose-500"
-                        title="Report"
-                      >
-                        <Flag className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setReportProp(prop)}
+                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                          title={language === 'hi' ? 'रिपोर्ट करें' : 'Report'}
+                        >
+                          <Flag className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await blockUgcTarget({
+                              targetType: 'property',
+                              targetId: prop.id,
+                              sellerId: prop.ownerId,
+                              title: prop.title,
+                            });
+                            setNotice(
+                              language === 'hi'
+                                ? 'प्रॉपर्टी / यूज़र को ब्लॉक कर दिया गया है।'
+                                : 'Blocked. This listing is now hidden from your feed.'
+                            );
+                            window.setTimeout(() => setNotice(''), 3500);
+                          }}
+                          className="p-1 rounded-lg text-slate-400 hover:text-rose-700 hover:bg-rose-50 transition-colors"
+                          title={language === 'hi' ? 'ब्लॉक करें' : 'Block'}
+                        >
+                          <Ban className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                     <h3 className="font-black text-brand-navy text-base">{prop.title}</h3>
                     <p className="text-lg font-black text-brand-green mt-1">
@@ -408,6 +435,7 @@ const Properties: React.FC = () => {
         onClose={() => setReportProp(null)}
         targetType="property"
         targetId={reportProp?.id || ''}
+        sellerId={reportProp?.ownerId}
         targetTitle={reportProp?.title || ''}
       />
 

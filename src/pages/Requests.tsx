@@ -9,6 +9,7 @@ import {
   Send,
   X,
   Flag,
+  Ban,
 } from 'lucide-react';
 import Footer from '../components/Footer';
 import ReportModal from '../components/ReportModal';
@@ -19,12 +20,14 @@ import {
   fetchOpenServiceRequests,
   submitServiceQuote,
 } from '../utils/platformApi';
+import { blockUgcTarget, useBlockedUgc } from '../utils/moderationStorage';
 import { trackServiceRequestCreated } from '../utils/siteAnalytics';
 import { CITIES, ServiceRequest } from '../types';
 
 const Requests: React.FC = () => {
   const { language, t } = useLanguage();
   const { user, myBusinesses, signInWithGoogle } = useBusinesses();
+  const { isBlocked } = useBlockedUgc(user?.uid);
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterCat, setFilterCat] = useState('all');
@@ -135,7 +138,9 @@ const Requests: React.FC = () => {
   };
 
   const catKeys = Object.keys(t.categories).filter((k) => k !== 'more');
-  const visible = requests.filter((r) => filterCat === 'all' || r.category === filterCat);
+  const visible = requests.filter(
+    (r) => !isBlocked('request', r.id, r.ownerId) && (filterCat === 'all' || r.category === filterCat)
+  );
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50">
@@ -366,14 +371,37 @@ const Requests: React.FC = () => {
                     <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-black uppercase">
                       {t.categories[req.category as keyof typeof t.categories] || req.category}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setReportReq(req)}
-                      className="text-slate-300 hover:text-rose-500"
-                      title="Report"
-                    >
-                      <Flag className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setReportReq(req)}
+                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                        title={language === 'hi' ? 'रिपोर्ट करें' : 'Report'}
+                      >
+                        <Flag className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await blockUgcTarget({
+                            targetType: 'request',
+                            targetId: req.id,
+                            sellerId: req.ownerId,
+                            title: req.serviceTitle,
+                          });
+                          setMsg(
+                            language === 'hi'
+                              ? 'रिक्वेस्ट / यूज़र को ब्लॉक कर दिया गया है।'
+                              : 'Blocked. This listing is now hidden from your feed.'
+                          );
+                          window.setTimeout(() => setMsg(''), 3500);
+                        }}
+                        className="p-1 rounded-lg text-slate-400 hover:text-rose-700 hover:bg-rose-50 transition-colors"
+                        title={language === 'hi' ? 'ब्लॉक करें' : 'Block'}
+                      >
+                        <Ban className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                   <h3 className="font-black text-brand-navy text-base leading-snug">{req.serviceTitle}</h3>
                   <p className="text-xs text-slate-600 mt-1.5 line-clamp-3">{req.description}</p>
@@ -472,6 +500,7 @@ const Requests: React.FC = () => {
         onClose={() => setReportReq(null)}
         targetType="request"
         targetId={reportReq?.id || ''}
+        sellerId={reportReq?.ownerId}
         targetTitle={reportReq?.serviceTitle || ''}
       />
 

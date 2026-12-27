@@ -431,7 +431,7 @@ service cloud.firestore {
       ]) &&
       data.id == expectedId && isValidId(data.id) &&
       data.reporterId is string && isValidId(data.reporterId) &&
-      data.targetType in ['business', 'offer', 'request', 'job', 'property'] &&
+      data.targetType in ['business', 'offer', 'request', 'job', 'property', 'opportunity', 'chat'] &&
       data.targetId is string && data.targetId.size() <= 128 &&
       data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 120 &&
       data.details is string && data.details.size() <= 1000 &&
@@ -617,7 +617,9 @@ service cloud.firestore {
           incoming().updatedAt == request.time &&
           exists(/databases/$(database)/documents/serviceRequests/$(requestId)) &&
           get(/databases/$(database)/documents/serviceRequests/$(requestId)).data.ownerId == request.auth.uid;
-        allow delete: if isValidId(requestId) && isAdmin();
+        allow delete: if isValidId(requestId) && (
+          isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid)
+        );
       }
 
       match /quotes/{quoteId} {
@@ -809,7 +811,9 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
           )
         );
-      allow delete: if isValidId(enquiryId) && isAdmin();
+      allow delete: if isValidId(enquiryId) && (
+        isAdmin() || (isSignedIn() && existing().senderId == request.auth.uid)
+      );
     }
 
     // Moderation Reports
@@ -876,6 +880,20 @@ service cloud.firestore {
           incoming().title is string && incoming().title.size() <= 140 &&
           incoming().subtitle is string && incoming().subtitle.size() <= 200 &&
           isValidImageValue(incoming().image) &&
+          incoming().createdAt == request.time;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      match /blockedItems/{blockId} {
+        allow get, list: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId) && isValidId(blockId) &&
+          incoming().keys().hasAll(['id', 'targetType', 'targetId', 'sellerId', 'title', 'createdAt']) &&
+          incoming().keys().hasOnly(['id', 'targetType', 'targetId', 'sellerId', 'title', 'createdAt']) &&
+          incoming().id == blockId &&
+          incoming().targetType in ['business', 'offer', 'property', 'job', 'request', 'opportunity', 'chat', 'user'] &&
+          incoming().targetId is string && incoming().targetId.size() >= 1 && incoming().targetId.size() <= 128 &&
+          incoming().sellerId is string && incoming().sellerId.size() <= 128 &&
+          isSafeText(incoming().title, 140) &&
           incoming().createdAt == request.time;
         allow delete: if isOwner(userId) || isAdmin();
       }

@@ -10,6 +10,7 @@ import {
   Mail,
   Phone,
   MapPin,
+  Flag,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import Footer from '../components/Footer';
@@ -85,7 +86,23 @@ const Privacy: React.FC = () => {
             </ul>
           </section>
 
-          {/* Data Deletion Request */}
+          {/* User-Generated Content, Reporting & Blocking */}
+          <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 md:p-6 space-y-3">
+            <div className="flex items-center gap-2 text-brand-navy">
+              <Flag className="h-5 w-5 text-amber-600 flex-shrink-0" />
+              <h2 className="text-lg md:text-xl font-black uppercase tracking-tight">
+                {t.privacy.ugcSafetyTitle}
+              </h2>
+            </div>
+            <p className="text-sm text-slate-700">{t.privacy.ugcSafetyText}</p>
+            <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-700">
+              {t.privacy.ugcSafetyItems.map((item, idx) => (
+                <li key={idx}>{item}</li>
+              ))}
+            </ul>
+          </section>
+
+          {/* Account & Data Deletion */}
           <section className="rounded-2xl border border-rose-200 bg-rose-50/60 p-5 md:p-6 space-y-3">
             <div className="flex items-center gap-2 text-brand-navy">
               <Trash2 className="h-5 w-5 text-rose-600 flex-shrink-0" />
@@ -99,6 +116,17 @@ const Privacy: React.FC = () => {
                 <li key={idx}>{step}</li>
               ))}
             </ol>
+            <div className="pt-2">
+              <Link
+                to="/account"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black uppercase tracking-wider shadow-sm transition-colors"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {isHi
+                  ? 'यूज़र पैनल में अकाउंट डिलीट करें →'
+                  : 'Open User Panel to Delete Account →'}
+              </Link>
+            </div>
           </section>
 
           {/* Grievance Officer & Contact Details */}

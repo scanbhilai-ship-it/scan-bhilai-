@@ -27,6 +27,7 @@ import {
 } from '../utils/leadTracker';
 import { downloadPromoPoster } from '../utils/promoPoster';
 import ReportModal from '../components/ReportModal';
+import { blockUgcTarget, unblockUgcEntry, buildBlockId, useBlockedUgc } from '../utils/moderationStorage';
 import ShareCopyButtons from '../components/ShareCopyButtons';
 import FreeTrialRenewalCard from '../components/FreeTrialRenewalCard';
 import StartChatButton from '../components/StartChatButton';
@@ -53,6 +54,8 @@ import {
   Bookmark,
   BookmarkCheck,
   Flag,
+  Ban,
+  RotateCcw,
   Send,
   Wrench,
   ArrowLeft,
@@ -98,6 +101,7 @@ const BusinessProfile: React.FC = () => {
     updateBusiness,
   } = useBusinesses();
 
+  const { isBlocked } = useBlockedUgc(user?.uid);
   const [business, setBusiness] = useState<Business | null>(() => {
     return businesses.find((b) => b.id === id) || null;
   });
@@ -999,6 +1003,48 @@ const BusinessProfile: React.FC = () => {
                         <Flag className="h-3.5 w-3.5" />
                         {language === 'hi' ? 'रिपोर्ट करें' : 'Report'}
                       </button>
+                      {isBlocked('business', business.id, business.ownerId) ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await unblockUgcEntry(
+                              buildBlockId('business', business.id, business.ownerId)
+                            );
+                            setChatNotice(
+                              language === 'hi'
+                                ? 'इस बिजनेस / यूज़र को अनब्लॉक कर दिया गया है।'
+                                : 'Unblocked. This listing is visible in your feed again.'
+                            );
+                            window.setTimeout(() => setChatNotice(''), 3500);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          {language === 'hi' ? 'अनब्लॉक करें' : 'Unblock'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await blockUgcTarget({
+                              targetType: 'business',
+                              targetId: business.id,
+                              sellerId: business.ownerId,
+                              title: business.name,
+                            });
+                            setChatNotice(
+                              language === 'hi'
+                                ? 'इस बिजनेस / यूज़र को ब्लॉक कर दिया गया है। अब यह आपकी लिस्ट में नहीं दिखेगा।'
+                                : 'Blocked. Listings and chats from this seller are now hidden from your feed.'
+                            );
+                            window.setTimeout(() => setChatNotice(''), 4000);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200"
+                        >
+                          <Ban className="h-3.5 w-3.5" />
+                          {language === 'hi' ? 'ब्लॉक करें' : 'Block'}
+                        </button>
+                      )}
                     </>
                   )}
                 </div>
@@ -1215,6 +1261,7 @@ const BusinessProfile: React.FC = () => {
               onClose={() => setShowReport(false)}
               targetType="business"
               targetId={business.id}
+              sellerId={business.ownerId}
               targetTitle={business.name}
             />
 

@@ -8,8 +8,11 @@ import {
   CheckCircle2,
   LogIn,
   ShieldCheck,
+  Flag,
+  Ban,
 } from 'lucide-react';
 import Footer from '../components/Footer';
+import ReportModal from '../components/ReportModal';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import {
@@ -17,14 +20,18 @@ import {
   fetchMyOpportunities,
   fetchVerifiedOpportunities,
 } from '../utils/platformApi';
+import { blockUgcTarget, useBlockedUgc } from '../utils/moderationStorage';
 import { BusinessOpportunity, CITIES, OpportunityType } from '../types';
 
 const Opportunities: React.FC = () => {
   const { language } = useLanguage();
   const { user, signInWithGoogle } = useBusinesses();
+  const { isBlocked } = useBlockedUgc(user?.uid);
   const [activeTab, setActiveTab] = useState<OpportunityType>('idea');
   const [verifiedOpps, setVerifiedOpps] = useState<BusinessOpportunity[]>([]);
   const [myOpps, setMyOpps] = useState<BusinessOpportunity[]>([]);
+  const [reportOpp, setReportOpp] = useState<BusinessOpportunity | null>(null);
+  const [blockNotice, setBlockNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submittedId, setSubmittedId] = useState('');
   const [error, setError] = useState('');
@@ -431,7 +438,12 @@ const Opportunities: React.FC = () => {
             <h2 className="text-xl font-black text-brand-navy uppercase">
               {language === 'hi' ? 'वेरिफाइड पब्लिक अवसर' : 'Admin-Verified Opportunities'}
             </h2>
-            {verifiedOpps.length === 0 ? (
+            {blockNotice && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs font-bold text-rose-800">
+                {blockNotice}
+              </div>
+            )}
+            {verifiedOpps.filter((o) => !isBlocked('opportunity', o.id, o.ownerId)).length === 0 ? (
               <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
                 {language === 'hi'
                   ? 'अभी कोई पब्लिक वेरिफाइड अवसर लाइव नहीं है। ऊपर दिए गए फॉर्म से अपना गोपनीय आवेदन भेजें।'
@@ -439,29 +451,62 @@ const Opportunities: React.FC = () => {
               </div>
             ) : (
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {verifiedOpps.map((opp) => (
-                  <div key={opp.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-black uppercase">
-                        {opp.type.replace('_', '/')}
-                      </span>
-                      <span className="text-[10px] font-mono text-slate-400">{opp.applicationId}</span>
+                {verifiedOpps
+                  .filter((o) => !isBlocked('opportunity', o.id, o.ownerId))
+                  .map((opp) => (
+                    <div key={opp.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-black uppercase">
+                          {opp.type.replace('_', '/')}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <span className="text-[10px] font-mono text-slate-400 mr-1">{opp.applicationId}</span>
+                          <button
+                            type="button"
+                            onClick={() => setReportOpp(opp)}
+                            className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                            title={language === 'hi' ? 'रिपोर्ट करें' : 'Report'}
+                          >
+                            <Flag className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await blockUgcTarget({
+                                targetType: 'opportunity',
+                                targetId: opp.id,
+                                sellerId: opp.ownerId,
+                                title: opp.title,
+                              });
+                              setBlockNotice(
+                                language === 'hi'
+                                  ? 'अवसर / यूज़र को ब्लॉक कर दिया गया है।'
+                                  : 'Blocked. This listing is now hidden from your feed.'
+                              );
+                              window.setTimeout(() => setBlockNotice(''), 3500);
+                            }}
+                            className="p-1 rounded-lg text-slate-400 hover:text-rose-700 hover:bg-rose-50 transition-colors"
+                            title={language === 'hi' ? 'ब्लॉक करें' : 'Block'}
+                          >
+                            <Ban className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <h3 className="font-black text-brand-navy text-base">{opp.title}</h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {opp.category} • {opp.city}
+                      </p>
+                      <p className="text-xs text-slate-600 mt-2 line-clamp-3">{opp.description}</p>
+                      {opp.budgetRange && (
+                        <p className="text-xs font-bold text-brand-green mt-3">Range: {opp.budgetRange}</p>
+                      )}
+                      <p className="text-[10px] text-slate-400 mt-3 pt-3 border-t border-slate-100">
+                        {language === 'hi'
+                          ? 'संपर्क के लिए Admin टीम (+91 7047100343) से Application ID बताएं।'
+                          : 'Contact Admin (+91 7047100343) with Application ID for manual introduction.'}
+                      </p>
                     </div>
-                    <h3 className="font-black text-brand-navy text-base">{opp.title}</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {opp.category} • {opp.city}
-                    </p>
-                    <p className="text-xs text-slate-600 mt-2 line-clamp-3">{opp.description}</p>
-                    {opp.budgetRange && (
-                      <p className="text-xs font-bold text-brand-green mt-3">Range: {opp.budgetRange}</p>
-                    )}
-                    <p className="text-[10px] text-slate-400 mt-3 pt-3 border-t border-slate-100">
-                      {language === 'hi'
-                        ? 'संपर्क के लिए Admin टीम (+91 7047100343) से Application ID बताएं।'
-                        : 'Contact Admin (+91 7047100343) with Application ID for manual introduction.'}
-                    </p>
-                  </div>
-                ))}
+                  ))}
               </div>
             )}
           </section>
@@ -494,6 +539,14 @@ const Opportunities: React.FC = () => {
           )}
         </div>
       </main>
+      <ReportModal
+        isOpen={Boolean(reportOpp)}
+        onClose={() => setReportOpp(null)}
+        targetType="opportunity"
+        targetId={reportOpp?.id || ''}
+        sellerId={reportOpp?.ownerId}
+        targetTitle={reportOpp?.title || ''}
+      />
       <Footer />
     </div>
   );

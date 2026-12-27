@@ -19,6 +19,8 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import Footer from '../components/Footer';
+import BlockedUsersCard from '../components/BlockedUsersCard';
+import DeleteAccountSection from '../components/DeleteAccountSection';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import {
@@ -725,6 +727,11 @@ const CustomerAccount: React.FC = () => {
               )}
             </div>
           )}
+
+          <div className="space-y-4">
+            <BlockedUsersCard />
+            <DeleteAccountSection />
+          </div>
 
           {/* Subtle role switch link at the bottom only */}
           <div className="pt-6 text-center">
