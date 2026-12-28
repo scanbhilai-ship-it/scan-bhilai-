@@ -239,7 +239,7 @@ export async function downloadPromoPoster(
 
   ctx.fillStyle = '#64748b';
   ctx.font = '600 22px Inter, sans-serif';
-  ctx.fillText(`Timings: ${(biz.timings || 'Open Daily').slice(0, 30)}`, 446, 1172);
+  ctx.fillText(`Timings: ${(biz.timings || 'Open Daily').replace(/\s+/g, ' ').trim().slice(0, 34)}`, 446, 1172);
 
   ctx.fillStyle = '#0f766e';
   ctx.font = 'bold 22px Inter, sans-serif';

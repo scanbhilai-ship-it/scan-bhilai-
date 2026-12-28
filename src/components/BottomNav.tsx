@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import RoleSelectionModal from './RoleSelectionModal';
 import { countTotalUnread, subscribeMyChats } from '../utils/chatApi';
+import { fetchOwnerLikesSummaryMap } from '../utils/likesApi';
 import {
   ACCOUNT_ROLE_EVENT,
   AccountRole,
@@ -14,7 +15,7 @@ import {
 const BottomNav: React.FC = () => {
   const { language } = useLanguage();
   const isHi = language === 'hi';
-  const { user, isAdmin } = useBusinesses();
+  const { user, isAdmin, businesses } = useBusinesses();
   const location = useLocation();
   const navigate = useNavigate();
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
@@ -22,6 +23,7 @@ const BottomNav: React.FC = () => {
     readAccountRole(user?.uid)
   );
   const [unreadChats, setUnreadChats] = useState(0);
+  const [unseenLikesTotal, setUnseenLikesTotal] = useState(0);
 
   useEffect(() => {
     setAccountRole(readAccountRole(user?.uid));
@@ -30,6 +32,7 @@ const BottomNav: React.FC = () => {
   useEffect(() => {
     if (!user?.uid) {
       setUnreadChats(0);
+      setUnseenLikesTotal(0);
       return;
     }
     const unsub = subscribeMyChats(
@@ -39,6 +42,27 @@ const BottomNav: React.FC = () => {
     );
     return () => unsub();
   }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setUnseenLikesTotal(0);
+      return;
+    }
+    const owned = businesses.filter((b) => isAdmin || b.ownerId === user.uid);
+    if (owned.length === 0) {
+      setUnseenLikesTotal(0);
+      return;
+    }
+    let active = true;
+    void fetchOwnerLikesSummaryMap(owned.slice(0, 20).map((b) => b.id)).then((map) => {
+      if (!active) return;
+      const sum = Object.values(map).reduce((acc, x) => acc + x.unseen, 0);
+      setUnseenLikesTotal(sum);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.uid, isAdmin, businesses.length, location.pathname]);
 
   useEffect(() => {
     const syncRole = () => setAccountRole(readAccountRole(user?.uid));
@@ -99,7 +123,7 @@ const BottomNav: React.FC = () => {
             </span>
           </Link>
 
-          {/* b. Chats (OLX-Style Buyer/Seller Messaging) */}
+          {/* b. Chats (Private Buyer/Seller Messaging) */}
           <Link
             to="/chat"
             className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors ${
@@ -133,14 +157,21 @@ const BottomNav: React.FC = () => {
             </span>
           </div>
 
-          {/* d. My Ads (Merchant Panel: registered listings, QR code & leads) */}
+          {/* d. My Ads (Merchant Panel: registered listings, QR code, likes & leads) */}
           <Link
             to="/merchant"
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors ${
               isMyAds ? 'text-emerald-600' : 'text-slate-500 hover:text-brand-navy'
             }`}
           >
-            <LayoutGrid className={`h-5 w-5 ${isMyAds ? 'stroke-[2.5]' : ''}`} />
+            <span className="relative inline-flex">
+              <LayoutGrid className={`h-5 w-5 ${isMyAds ? 'stroke-[2.5]' : ''}`} />
+              {unseenLikesTotal > 0 && (
+                <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-black flex items-center justify-center shadow-sm leading-none animate-pulse">
+                  {unseenLikesTotal > 9 ? '9+' : unseenLikesTotal}
+                </span>
+              )}
+            </span>
             <span className="text-[10px] font-black leading-tight whitespace-nowrap">
               {isHi ? 'मेरे विज्ञापन' : 'My Ads'}
             </span>

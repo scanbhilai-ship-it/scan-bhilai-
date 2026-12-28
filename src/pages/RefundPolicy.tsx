@@ -72,13 +72,13 @@ const RefundPolicy: React.FC = () => {
                 <>
                   <li>30-दिन के फ्री ट्रायल के लिए कोई शुल्क (₹0) नहीं लिया जाता है, इसलिए इसमें कोई रिफंड लागू नहीं होता।</li>
                   <li>30 दिन पूरे होने पर आपकी लिस्टिंग अपने-आप <strong>Expired / Paused</strong> हो जाती है और कोई ऑटो-पेमेंट या छिपा शुल्क नहीं कटता।</li>
-                  <li>अगला फ्री ट्रायल केवल 90 दिन (3 महीने) का कूलडाउन पूरा होने के बाद ही उपलब्ध होता है।</li>
+                  <li>30 दिन का फ्री ट्रायल प्रति अकाउंट / मोबाइल नंबर केवल <strong>1 विज्ञापन</strong> के लिए है; इसके बाद जारी रखने या दूसरा विज्ञापन लगाने के लिए Starter, Premium या VIP प्लान चुनना होगा।</li>
                 </>
               ) : (
                 <>
                   <li>No payment (₹0) is charged for the 30-Day Free Trial, so no refund applies.</li>
                   <li>There is no auto-debit or hidden charge. When the trial ends, your listing automatically changes to <strong>Expired / Paused</strong>.</li>
-                  <li>A new Free Trial can only be requested again after completing the 90-day (3-month) cooldown period.</li>
+                  <li>The 30-day Free Trial is strictly limited to <strong>1 advertisement</strong> per account / mobile number; upgrade to a Starter, Premium, or VIP plan to continue or post additional ads.</li>
                 </>
               )}
             </ul>

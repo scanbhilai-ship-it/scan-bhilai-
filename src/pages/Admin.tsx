@@ -464,7 +464,7 @@ const AdminDashboard: React.FC = () => {
       notify(
         'ok',
         biz.plan === 'free'
-          ? `30-Day Free Trial activated! "${biz.name}" is LIVE until ${nextValidUntil} (90-day cooldown updated).`
+          ? `30-Day Free Trial activated! "${biz.name}" is LIVE until ${nextValidUntil} (1-ad Free Trial lock recorded).`
           : `Payment verified (${getCycleShortLabel(cycle, 'en')})! "${biz.name}" is LIVE until ${nextValidUntil}.`
       );
     } catch (err) {
@@ -1928,12 +1928,19 @@ const AdminDashboard: React.FC = () => {
                 </div>
                 <div>
                   <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-                    Timings
+                    {isHi ? 'खुलने का समय (Enter से नया समय)' : 'Timings (Press Enter for new slot)'}
                   </label>
-                  <input
+                  <textarea
+                    rows={3}
+                    maxLength={100}
                     value={form.timings}
                     onChange={(e) => setForm({ ...form, timings: e.target.value })}
-                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                    placeholder={
+                      isHi
+                        ? 'सुबह 5:00 से 10:00\nशाम 5:00 से 10:00'
+                        : 'Morning: 5:00 AM - 10:00 AM\nEvening: 5:00 PM - 10:00 PM'
+                    }
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm focus:outline-none focus:border-brand-green whitespace-pre-wrap resize-y"
                   />
                 </div>
               </div>

@@ -30,8 +30,15 @@ import ReportModal from '../components/ReportModal';
 import { blockUgcTarget, unblockUgcEntry, buildBlockId, useBlockedUgc } from '../utils/moderationStorage';
 import ShareCopyButtons from '../components/ShareCopyButtons';
 import FreeTrialRenewalCard from '../components/FreeTrialRenewalCard';
+import BusinessLikesModal from '../components/BusinessLikesModal';
 import StartChatButton from '../components/StartChatButton';
 import { hasExternalQrEntryState } from '../components/QrBackGuard';
+import {
+  fetchBusinessLikeCount,
+  fetchBusinessLikesForOwner,
+  hasUserLikedBusiness,
+  toggleBusinessLike,
+} from '../utils/likesApi';
 import {
   createBusinessEnquiry,
   fetchSavedItems,
@@ -53,6 +60,7 @@ import {
 import {
   Bookmark,
   BookmarkCheck,
+  Heart,
   Flag,
   Ban,
   RotateCcw,
@@ -94,11 +102,11 @@ const BusinessProfile: React.FC = () => {
   const navigate = useNavigate();
   const {
     businesses,
-    isCloudInitialized,
     user,
     isAdmin,
     masterSettings,
     updateBusiness,
+    signInWithGoogle,
   } = useBusinesses();
 
   const { isBlocked } = useBlockedUgc(user?.uid);
@@ -122,8 +130,13 @@ const BusinessProfile: React.FC = () => {
   const [editForm, setEditForm] = useState<Partial<Business>>({});
   const [galleryText, setGalleryText] = useState('');
 
-  // Customer Save / Enquiry / Report state
+  // Customer Save / Like / Enquiry / Report state
   const [isSaved, setIsSaved] = useState(false);
+  const [isLiked, setIsLiked] = useState(false);
+  const [likeCount, setLikeCount] = useState(0);
+  const [unseenLikes, setUnseenLikes] = useState(0);
+  const [likeBusy, setLikeBusy] = useState(false);
+  const [showLikesModal, setShowLikesModal] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [showEnquiry, setShowEnquiry] = useState(false);
   const [enqForm, setEnqForm] = useState({ customerName: '', customerPhone: '', message: '' });
@@ -161,6 +174,12 @@ const BusinessProfile: React.FC = () => {
     setLoading(true);
     setNotFoundError(false);
 
+    const resolveDemoFallback = () => {
+      const fallback = mockBusinesses.find((b) => b.id === id) || null;
+      setBusiness(fallback ? { ...fallback, isDemo: true, isVerified: false } : null);
+      setNotFoundError(!fallback);
+    };
+
     const ref = doc(db, 'businesses', id);
     const unsubscribe = onSnapshot(
       ref,
@@ -169,32 +188,21 @@ const BusinessProfile: React.FC = () => {
           const data = { ...(snap.data() as Business), id: snap.id };
           setBusiness(data);
           setNotFoundError(false);
-        } else if (!isCloudInitialized) {
-          const fallback = mockBusinesses.find((b) => b.id === id) || null;
-          setBusiness(fallback ? { ...fallback, isDemo: true, isVerified: false } : null);
-          setNotFoundError(!fallback);
         } else {
-          setBusiness(null);
-          setNotFoundError(true);
+          // Always show bundled DEMO sample profiles even after cloud initialization
+          resolveDemoFallback();
         }
         setLoading(false);
       },
       () => {
-        // Inactive or inaccessible listing
-        if (!isCloudInitialized) {
-          const fallback = mockBusinesses.find((b) => b.id === id) || null;
-          setBusiness(fallback ? { ...fallback, isDemo: true, isVerified: false } : null);
-          setNotFoundError(!fallback);
-        } else {
-          setBusiness(null);
-          setNotFoundError(true);
-        }
+        // Inactive/inaccessible listing or demo profile — fall back to sample profile if matched
+        resolveDemoFallback();
         setLoading(false);
       }
     );
 
     return unsubscribe;
-  }, [id, isCloudInitialized]);
+  }, [id]);
 
   const permanentUrl = `${getPublicSiteOrigin()}/business/${id || ''}`;
   const isOwner = Boolean(user && business && business.ownerId === user.uid);
@@ -215,9 +223,9 @@ const BusinessProfile: React.FC = () => {
   const caps = getPlanCapabilities(business?.plan);
 
   useEffect(() => {
-    if (!business?.id || isExpired) return;
+    if (!business?.id || business.isDemo || isExpired) return;
     trackBusinessEvent(business.id, 'views');
-  }, [business?.id, isExpired]);
+  }, [business?.id, business?.isDemo, isExpired]);
 
   useEffect(() => {
     if (!business?.id || (!isAdmin && !isOwner)) {
@@ -300,6 +308,85 @@ const BusinessProfile: React.FC = () => {
           ? 'पसंदीदा दुकानों से हटाया गया।'
           : 'Removed from Saved Shops.'
     );
+  };
+
+  useEffect(() => {
+    if (!business?.id) return;
+    let active = true;
+    void fetchBusinessLikeCount(business.id).then((c) => {
+      if (active) setLikeCount(c);
+    });
+    if (user?.uid) {
+      void hasUserLikedBusiness(business.id, user.uid).then((liked) => {
+        if (active) setIsLiked(liked);
+      });
+      if (isAdmin || business.ownerId === user.uid) {
+        void fetchBusinessLikesForOwner(business.id).then((rows) => {
+          if (!active) return;
+          setLikeCount((prev) => Math.max(prev, rows.length));
+          setUnseenLikes(rows.filter((r) => !r.seenByOwner).length);
+        });
+      } else {
+        setUnseenLikes(0);
+      }
+    } else {
+      setIsLiked(false);
+      setUnseenLikes(0);
+    }
+    return () => {
+      active = false;
+    };
+  }, [business?.id, business?.ownerId, user?.uid, isAdmin]);
+
+  const handleToggleLike = async () => {
+    if (!business || likeBusy) return;
+    if (business.isDemo) {
+      setSaveMessage(
+        language === 'hi'
+          ? 'यह डेमो सैंपल प्रोफाइल है — लाइक और पूछताछ असली रजिस्टर्ड विज्ञापनों पर लाइव सेव होते हैं।'
+          : 'This is a demo sample profile — likes and enquiries save live on real registered ads.'
+      );
+      return;
+    }
+    if (!user?.uid) {
+      setSaveMessage(
+        language === 'hi'
+          ? 'लाइक करने के लिए कृपया Google से लॉगिन करें।'
+          : 'Please sign in with Google to like this ad.'
+      );
+      try {
+        await signInWithGoogle();
+      } catch {
+        // User cancelled
+      }
+      return;
+    }
+    setLikeBusy(true);
+    try {
+      const res = await toggleBusinessLike({
+        businessId: business.id,
+        businessOwnerId: business.ownerId || 'system',
+      });
+      setIsLiked(res.liked);
+      setLikeCount(res.count);
+      setSaveMessage(
+        res.liked
+          ? language === 'hi'
+            ? 'आपने इस विज्ञापन को लाइक किया!'
+            : 'You liked this ad!'
+          : language === 'hi'
+            ? 'लाइक हटाया गया।'
+            : 'Like removed.'
+      );
+    } catch {
+      setSaveMessage(
+        language === 'hi'
+          ? 'लाइक अपडेट नहीं हो सका। कृपया दोबारा प्रयास करें।'
+          : 'Could not update like. Please try again.'
+      );
+    } finally {
+      setLikeBusy(false);
+    }
   };
 
   const handleSendEnquiry = async (e: React.FormEvent) => {
@@ -833,9 +920,9 @@ const BusinessProfile: React.FC = () => {
                 </div>
               )}
               {business.timings && (
-                <div className="flex items-center gap-1.5 text-white/85 font-bold text-xs min-w-0 max-w-full">
-                  <Clock className="h-4 w-4 text-brand-gold flex-shrink-0" />
-                  <span className="break-words whitespace-normal min-w-0">{business.timings}</span>
+                <div className="flex items-start gap-1.5 text-white/85 font-bold text-xs min-w-0 max-w-full">
+                  <Clock className="h-4 w-4 text-brand-gold flex-shrink-0 mt-0.5" />
+                  <span className="break-words whitespace-pre-line min-w-0">{business.timings}</span>
                 </div>
               )}
             </div>
@@ -940,7 +1027,7 @@ const BusinessProfile: React.FC = () => {
                   </div>
                   <div className="flex items-start gap-2.5 sm:gap-3 bg-slate-50 p-3.5 rounded-2xl min-w-0 w-full max-w-full overflow-hidden">
                     <Clock className="h-4 w-4 text-brand-navy flex-shrink-0 mt-0.5" />
-                    <span className="break-words whitespace-normal min-w-0 flex-1">{business.timings || '10:00 AM - 9:00 PM'}</span>
+                    <span className="break-words whitespace-pre-line min-w-0 flex-1">{business.timings || '10:00 AM - 9:00 PM'}</span>
                   </div>
                 </div>
 
@@ -964,6 +1051,42 @@ const BusinessProfile: React.FC = () => {
                 )}
 
                 <div className="mt-6 pt-5 border-t border-slate-100 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={likeBusy}
+                    onClick={() => void handleToggleLike()}
+                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition-all active:scale-95 disabled:opacity-60 ${
+                      isLiked
+                        ? 'bg-rose-500 text-white border-rose-500 shadow-sm'
+                        : 'bg-white text-rose-600 border-rose-200 hover:bg-rose-50'
+                    }`}
+                  >
+                    <Heart className={`h-3.5 w-3.5 ${isLiked ? 'fill-white' : ''}`} />
+                    {language === 'hi' ? 'लाइक' : 'Like'} ({likeCount})
+                  </button>
+                  {(isOwner || isAdmin) && (
+                    <button
+                      type="button"
+                      onClick={() => setShowLikesModal(true)}
+                      className={`relative inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition-all active:scale-95 ${
+                        unseenLikes > 0
+                          ? 'bg-gradient-to-r from-rose-600 to-pink-600 text-white border-rose-500 shadow-md ring-2 ring-amber-300'
+                          : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                      }`}
+                    >
+                      <Heart className={`h-3.5 w-3.5 ${unseenLikes > 0 ? 'fill-amber-300 text-amber-300' : 'fill-rose-500'}`} />
+                      {language === 'hi'
+                        ? unseenLikes > 0
+                          ? `${unseenLikes} नए लाइक देखें`
+                          : `किसने लाइक किया (${likeCount})`
+                        : unseenLikes > 0
+                          ? `${unseenLikes} New Likes`
+                          : `Who Liked (${likeCount})`}
+                      {unseenLikes > 0 && (
+                        <span className="w-2 h-2 rounded-full bg-amber-300 animate-ping absolute -top-1 -right-1" />
+                      )}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleToggleSave}
@@ -1126,7 +1249,7 @@ const BusinessProfile: React.FC = () => {
                       <span className="block text-[9px] font-black uppercase tracking-wider text-slate-500">
                         {language === 'hi' ? 'खुलने का समय' : 'Visiting Hours'}
                       </span>
-                      <span className="break-words whitespace-normal">
+                      <span className="break-words whitespace-pre-line">
                         {business.timings || '10:00 AM - 9:00 PM'}
                       </span>
                     </div>
@@ -1310,7 +1433,7 @@ const BusinessProfile: React.FC = () => {
               </section>
             )}
 
-            {/* Contact Actions (Plan-wise Locks + OLX-Style Chat Privacy Mode) */}
+            {/* Contact Actions (Plan-wise Locks + Chat-Only Privacy Mode) */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {business.hidePhone ? (
                 <StartChatButton
@@ -1950,8 +2073,8 @@ const BusinessProfile: React.FC = () => {
                 <span className="text-xs font-bold text-emerald-950 leading-snug">
                   <span className="block font-black">
                     {language === 'hi'
-                      ? 'मेरा मोबाइल नंबर छुपाएं — सिर्फ चैट ऑप्शन रखें (OLX Style)'
-                      : 'Hide my phone number — Chat Only (OLX Style)'}
+                      ? 'मेरा मोबाइल नंबर छुपाएं — सिर्फ चैट ऑप्शन रखें'
+                      : 'Hide my phone number — Chat Only'}
                   </span>
                   <span className="text-[11px] font-medium text-emerald-800">
                     {language === 'hi'
@@ -1985,14 +2108,21 @@ const BusinessProfile: React.FC = () => {
                 </div>
                 <div>
                   <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
-                    {language === 'hi' ? 'खुलने का समय (Timings)' : 'Timings'}
+                    {language === 'hi' ? 'खुलने का समय (Enter से नया समय जोड़ें)' : 'Timings (Press Enter for new slot)'}
                   </label>
-                  <input
+                  <textarea
+                    rows={3}
+                    maxLength={100}
                     value={editForm.timings || ''}
                     onChange={(e) =>
                       setEditForm({ ...editForm, timings: e.target.value })
                     }
-                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
+                    placeholder={
+                      language === 'hi'
+                        ? 'सुबह 5:00 से 10:00\nशाम 5:00 से 10:00'
+                        : 'Morning: 5:00 AM - 10:00 AM\nEvening: 5:00 PM - 10:00 PM'
+                    }
+                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm focus:outline-none focus:border-brand-green whitespace-pre-wrap resize-y"
                   />
                 </div>
               </div>
@@ -2241,6 +2371,19 @@ const BusinessProfile: React.FC = () => {
             referrerPolicy="no-referrer"
           />
         </div>
+      )}
+
+      {business && (
+        <BusinessLikesModal
+          isOpen={showLikesModal}
+          onClose={() => setShowLikesModal(false)}
+          businessId={business.id}
+          businessName={business.name}
+          onSeenCleared={(_bizId, totalCount) => {
+            setUnseenLikes(0);
+            setLikeCount(totalCount);
+          }}
+        />
       )}
 
       <Footer />

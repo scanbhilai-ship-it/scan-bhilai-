@@ -480,13 +480,101 @@ service cloud.firestore {
 
       allow create: if isSignedIn() &&
         isValidId(businessId) &&
-        incoming().keys().size() <= 45;
+        isValidBusiness(incoming(), businessId) && (
+          isAdmin() || (
+            incoming().ownerId == request.auth.uid &&
+            incoming().isActive == false &&
+            incoming().isVerified == false &&
+            incoming().isFeatured == false &&
+            incoming().paymentStatus == 'pending' &&
+            incoming().get('isSuspended', false) == false &&
+            incoming().get('trustedOffers', false) == false &&
+            incoming().get('isDemo', false) == false
+          )
+        );
 
-      allow update, delete: if isSignedIn() &&
+      allow update: if isSignedIn() &&
+        isValidId(businessId) && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().isActive == existing().isActive &&
+            incoming().isVerified == existing().isVerified &&
+            incoming().isFeatured == existing().isFeatured &&
+            incoming().get('isSuspended', false) == existing().get('isSuspended', false) &&
+            incoming().get('trustedOffers', false) == existing().get('trustedOffers', false) &&
+            (incoming().paymentStatus == existing().paymentStatus || incoming().paymentStatus == 'pending')
+          )
+        );
+
+      allow delete: if isSignedIn() &&
         isValidId(businessId) && (
           existing().ownerId == request.auth.uid ||
           isAdmin()
         );
+
+      // Persistent per-user likes (owner & admin can list who liked + mark seen)
+      match /likes/{userId} {
+        allow get: if isSignedIn() && isValidId(businessId) && isValidId(userId) && (
+          userId == request.auth.uid ||
+          isAdmin() ||
+          (exists(/databases/$(database)/documents/businesses/$(businessId)) &&
+            get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid)
+        );
+        allow list: if isSignedIn() && isValidId(businessId) && (
+          isAdmin() ||
+          (exists(/databases/$(database)/documents/businesses/$(businessId)) &&
+            get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid)
+        );
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(userId) &&
+          userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'businessId', 'businessOwnerId', 'userName', 'userPhoto', 'seenByOwner', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'businessId', 'businessOwnerId', 'userName', 'userPhoto', 'seenByOwner', 'createdAt', 'updatedAt']) &&
+          incoming().userId == userId &&
+          incoming().businessId == businessId &&
+          isValidId(incoming().businessOwnerId) &&
+          exists(/databases/$(database)/documents/businesses/$(businessId)) &&
+          incoming().businessOwnerId == get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId &&
+          incoming().userName is string && incoming().userName.size() >= 1 && incoming().userName.size() <= 100 &&
+          incoming().userPhoto is string && (incoming().userPhoto == '' || (incoming().userPhoto.size() <= 500 && incoming().userPhoto.matches('^https?://[^\\s<>"]+$'))) &&
+          incoming().seenByOwner == false &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isSignedIn() && isValidId(businessId) && isValidId(userId) &&
+          incoming().keys().hasAll(['userId', 'businessId', 'businessOwnerId', 'userName', 'userPhoto', 'seenByOwner', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'businessId', 'businessOwnerId', 'userName', 'userPhoto', 'seenByOwner', 'createdAt', 'updatedAt']) &&
+          incoming().userId == existing().userId &&
+          incoming().businessId == existing().businessId &&
+          incoming().businessOwnerId == existing().businessOwnerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().seenByOwner is bool &&
+          (isAdmin() || existing().businessOwnerId == request.auth.uid) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['seenByOwner', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(userId) && (
+          userId == request.auth.uid ||
+          isAdmin()
+        );
+      }
+    }
+
+    // Public numeric like counters (zero PII)
+    match /businessLikeCounts/{businessId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidId(businessId) &&
+        incoming().keys().hasAll(['businessId', 'count', 'updatedAt']) &&
+        incoming().keys().hasOnly(['businessId', 'count', 'updatedAt']) &&
+        incoming().businessId == businessId &&
+        incoming().count is number && incoming().count >= 0 && incoming().count <= 1 &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(businessId) &&
+        incoming().keys().hasAll(['businessId', 'count', 'updatedAt']) &&
+        incoming().keys().hasOnly(['businessId', 'count', 'updatedAt']) &&
+        incoming().businessId == existing().businessId &&
+        incoming().count is number && incoming().count >= 0 && incoming().count <= 1000000 &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (incoming().count <= existing().count + 1 && incoming().count >= existing().count - 1));
+      allow delete: if isValidId(businessId) && isAdmin();
     }
 
     // Per-business interaction counters

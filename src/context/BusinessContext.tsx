@@ -58,8 +58,10 @@ import { mockBusinesses } from '../data';
 import { getPlanCapabilities, isBusinessPubliclyLive } from '../utils/planFeatures';
 import {
   FREE_TRIAL_DAYS,
+  FREE_TRIAL_LIFETIME_UNLOCK,
   FREE_TRIAL_RENEW_REF,
   addDaysToIso,
+  buildFreeTrialCooldownKeys,
   checkFreeTrialCooldown,
   getFreeTrialActiveCooldownBlockMessage,
   getFreeTrialUnlockDate,
@@ -210,7 +212,10 @@ export function sanitizeBusinessInput(
     whatsapp: validWhatsapp,
     location: sanitizeMapUrl(raw.location, 500),
     address: sanitizeText(raw.address || 'Bhilai - Durg, CG', 250) || 'Bhilai - Durg, CG',
-    timings: sanitizeText(raw.timings || '10:00 AM - 9:00 PM', 100) || '10:00 AM - 9:00 PM',
+    timings:
+      sanitizeText(raw.timings || '10:00 AM - 9:00 PM', 100, {
+        allowNewlines: true,
+      }) || '10:00 AM - 9:00 PM',
     description: sanitizeText(raw.description, 1500, { allowNewlines: true }),
     descriptionHi: sanitizeText(raw.descriptionHi || raw.description, 1500, {
       allowNewlines: true,
@@ -600,7 +605,7 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         ? input.plan
         : 'starter';
 
-    // Enforce 90-day Free Trial cooldown for same Gmail account or same mobile number
+    // Strictly enforce ONE 30-day Free Trial ad per Gmail account or mobile number
     if (chosenPlan === 'free' && !adminCreate) {
       const cd = await checkFreeTrialCooldown({
         uid: currentUid,
@@ -608,6 +613,7 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         phone: input.phone,
         whatsapp: input.whatsapp,
         myBusinesses,
+        strictOneAd: true,
       });
       if (cd.blocked && cd.unlockDate) {
         throw new Error(
@@ -687,6 +693,26 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
           createdAt: serverTimestamp(),
         });
       }
+      if (chosenPlan === 'free' && !adminCreate) {
+        const trialEndDate =
+          sanitized.validUntil || addDaysToIso(getTodayIsoLocal(), FREE_TRIAL_DAYS);
+        const lockKeys = await buildFreeTrialCooldownKeys({
+          uid: currentUid,
+          email: auth.currentUser?.email,
+          phone: sanitized.phone,
+          whatsapp: sanitized.whatsapp,
+        });
+        for (const lk of lockKeys) {
+          batch.set(doc(db, 'freeTrialCooldowns', lk.id), {
+            id: lk.id,
+            keyType: lk.keyType,
+            trialEndDate,
+            unlockDate: FREE_TRIAL_LIFETIME_UNLOCK,
+            lastBusinessId: sanitized.id.slice(0, 128),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
       await batch.commit();
       if (hasRealUtr && adminCreate) {
         const totalPaid =
@@ -702,16 +728,17 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
           businessId: sanitized.id,
         });
       }
-      if (chosenPlan === 'free') {
+      if (chosenPlan === 'free' && adminCreate) {
         const trialEndDate =
           sanitized.validUntil || addDaysToIso(getTodayIsoLocal(), FREE_TRIAL_DAYS);
         await recordFreeTrialCooldown({
           uid: currentUid,
-          email: adminCreate ? '' : auth.currentUser?.email,
+          email: '',
           phone: sanitized.phone,
           whatsapp: sanitized.whatsapp,
           businessId: sanitized.id,
           trialEndDate,
+          permanent: true,
         });
       }
       if (adminCreate) {

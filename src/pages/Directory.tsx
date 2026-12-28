@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Footer from '../components/Footer';
 import QrShareModal from '../components/QrShareModal';
@@ -18,6 +18,16 @@ import { trackBusinessEvent } from '../utils/leadTracker';
 import { getDisplayAddress } from '../utils/locationHelpers';
 import { blockUgcTarget, useBlockedUgc } from '../utils/moderationStorage';
 import {
+  fetchAllBusinessLikeCounts,
+  fetchBusinessLikesForOwner,
+  toggleBusinessLike,
+} from '../utils/likesApi';
+import {
+  readLocalSavedShops,
+  toggleLocalSavedShop,
+} from '../utils/customerStorage';
+import { fetchSavedItems, toggleSavedItem } from '../utils/platformApi';
+import {
   Search,
   ShieldCheck,
   Phone,
@@ -28,13 +38,14 @@ import {
   Ban,
   Tag,
   AlertTriangle,
+  Heart,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
 const Directory: React.FC = () => {
   const [searchParams] = useSearchParams();
   const { t, language } = useLanguage();
-  const { businesses, isUsingDemoData, user } = useBusinesses();
+  const { businesses, isUsingDemoData, user, isAdmin, signInWithGoogle } = useBusinesses();
   const { blocked, isBlocked } = useBlockedUgc(user?.uid);
   const navigate = useNavigate();
   const initialSearch = searchParams.get('search') || '';
@@ -49,7 +60,111 @@ const Directory: React.FC = () => {
   const [reportBiz, setReportBiz] = useState<Business | null>(null);
   const [blockNotice, setBlockNotice] = useState('');
   const [showCategoryQr, setShowCategoryQr] = useState(false);
+  const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
+  const [unseenLikeCounts, setUnseenLikeCounts] = useState<Record<string, number>>({});
+  const [likedBizIds, setLikedBizIds] = useState<string[]>(() =>
+    readLocalSavedShops()
+      .filter((s) => s.itemType === 'business')
+      .map((s) => s.itemId)
+  );
   const publicOrigin = getPublicSiteOrigin();
+
+  useEffect(() => {
+    void fetchAllBusinessLikeCounts().then(setLikeCounts);
+  }, []);
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    void fetchSavedItems(user.uid)
+      .then((items) => {
+        const cloudIds = items
+          .filter((i) => i.itemType === 'business')
+          .map((i) => i.itemId);
+        const localIds = readLocalSavedShops()
+          .filter((s) => s.itemType === 'business')
+          .map((s) => s.itemId);
+        setLikedBizIds(Array.from(new Set([...localIds, ...cloudIds])));
+      })
+      .catch(() => {});
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setUnseenLikeCounts({});
+      return;
+    }
+    const ownedIds = businesses
+      .filter((b) => !b.isDemo && (isAdmin || b.ownerId === user.uid))
+      .map((b) => b.id);
+    if (ownedIds.length === 0) return;
+    let active = true;
+    void Promise.all(
+      ownedIds.map(async (bizId) => {
+        const list = await fetchBusinessLikesForOwner(bizId);
+        return [bizId, list.filter((l) => !l.seenByOwner).length] as const;
+      })
+    ).then((pairs) => {
+      if (!active) return;
+      const map: Record<string, number> = {};
+      pairs.forEach(([id, count]) => {
+        if (count > 0) map[id] = count;
+      });
+      setUnseenLikeCounts(map);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.uid, isAdmin, businesses.length]);
+
+  const handleToggleLike = async (e: React.MouseEvent, bus: Business) => {
+    e.stopPropagation();
+    if (bus.isDemo) return;
+    if (!user?.uid) {
+      setBlockNotice(
+        language === 'hi'
+          ? 'लाइक करने के लिए कृपया पहले Google से लॉगिन करें।'
+          : 'Please sign in with Google to like this ad.'
+      );
+      window.setTimeout(() => setBlockNotice(''), 3000);
+      try {
+        await signInWithGoogle();
+      } catch {
+        // User cancelled sign-in
+      }
+      return;
+    }
+    const payload = {
+      itemType: 'business' as const,
+      itemId: bus.id,
+      title: bus.name,
+      subtitle: bus.address || bus.category,
+      image: bus.bannerUrl || bus.image || '',
+    };
+    try {
+      const result = await toggleBusinessLike({
+        businessId: bus.id,
+        businessOwnerId: bus.ownerId || 'system',
+      });
+      setLikeCounts((prev) => ({ ...prev, [bus.id]: result.count }));
+      setLikedBizIds((prev) =>
+        result.liked
+          ? Array.from(new Set([...prev, bus.id]))
+          : prev.filter((id) => id !== bus.id)
+      );
+      const localNow = toggleLocalSavedShop(payload);
+      if (localNow !== result.liked) {
+        toggleLocalSavedShop(payload);
+      }
+      void toggleSavedItem(user.uid, payload).catch(() => {});
+    } catch {
+      setBlockNotice(
+        language === 'hi'
+          ? 'लाइक अपडेट नहीं हो सका। कृपया दोबारा प्रयास करें।'
+          : 'Could not update like. Please try again.'
+      );
+      window.setTimeout(() => setBlockNotice(''), 3000);
+    }
+  };
 
   const liveBusinesses = useMemo(
     () =>
@@ -256,6 +371,47 @@ const Directory: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-1 flex-shrink-0">
+                      {!bus.isDemo && (() => {
+                        const isLiked = likedBizIds.includes(bus.id);
+                        const count = likeCounts[bus.id] || 0;
+                        const unseen = unseenLikeCounts[bus.id] || 0;
+                        return (
+                          <button
+                            type="button"
+                            onClick={(e) => void handleToggleLike(e, bus)}
+                            title={
+                              unseen > 0
+                                ? language === 'hi'
+                                  ? `${unseen} नए लाइक!`
+                                  : `${unseen} new likes!`
+                                : language === 'hi'
+                                  ? 'लाइक करें'
+                                  : 'Like'
+                            }
+                            className={`relative px-2 py-1 rounded-lg border text-[9px] font-black inline-flex items-center gap-1 transition-all ${
+                              unseen > 0
+                                ? 'bg-rose-600 border-rose-500 text-white shadow ring-2 ring-amber-300'
+                                : isLiked
+                                  ? 'bg-rose-50 border-rose-200 text-rose-600'
+                                  : 'bg-white border-slate-200 text-slate-600 hover:text-rose-600 hover:bg-rose-50'
+                            }`}
+                          >
+                            <Heart
+                              className={`h-3 w-3 ${
+                                unseen > 0
+                                  ? 'fill-amber-300 text-amber-300'
+                                  : isLiked
+                                    ? 'fill-rose-500 text-rose-500'
+                                    : ''
+                              }`}
+                            />
+                            {count > 0 && <span>{count}</span>}
+                            {unseen > 0 && (
+                              <span className="w-2 h-2 rounded-full bg-amber-300 animate-ping absolute -top-0.5 -right-0.5" />
+                            )}
+                          </button>
+                        );
+                      })()}
                       <button
                         type="button"
                         onClick={(e) => {

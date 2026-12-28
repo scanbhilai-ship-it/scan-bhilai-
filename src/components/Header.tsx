@@ -16,6 +16,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import RoleSelectionModal from './RoleSelectionModal';
+import PWAInstallButton from './PWAInstallButton';
 import {
   ACCOUNT_ROLE_EVENT,
   AccountRole,
@@ -196,6 +197,10 @@ const Header: React.FC = () => {
               </Link>
             )}
 
+            <div className="hidden sm:flex">
+              <PWAInstallButton compact />
+            </div>
+
             {/* Language Toggle (EN/हिं) */}
             <button
               type="button"
@@ -319,7 +324,7 @@ const Header: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="mt-5 pt-4 border-t border-slate-100 space-y-2">
+                <div className="mt-5 pt-4 border-t border-slate-100 space-y-2.5">
                   <Link
                     to="/register"
                     onClick={closeMenu}
@@ -328,6 +333,7 @@ const Header: React.FC = () => {
                     <MapPin className="h-3.5 w-3.5 text-brand-gold" />
                     {t.nav.register}
                   </Link>
+                  <PWAInstallButton className="w-full justify-center py-3 rounded-xl text-[10px]" />
                 </div>
               </div>
 

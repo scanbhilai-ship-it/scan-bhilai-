@@ -19,6 +19,11 @@ import {
 import { trackBusinessEvent } from '../utils/leadTracker';
 import { getDisplayAddress } from '../utils/locationHelpers';
 import { fetchPublicOffers, fetchPublicJobs, fetchSavedItems, toggleSavedItem } from '../utils/platformApi';
+import {
+  fetchAllBusinessLikeCounts,
+  fetchBusinessLikesForOwner,
+  toggleBusinessLike,
+} from '../utils/likesApi';
 import { DEFAULT_QUIZ_SETTINGS, fetchQuizSettings } from '../utils/monetizationApi';
 import {
   ACCOUNT_ROLE_EVENT,
@@ -87,7 +92,7 @@ import { getPublicSiteOrigin } from '../utils/siteUrl';
 
 const Home: React.FC = () => {
   const { t, language } = useLanguage();
-  const { businesses, masterSettings, realBusinessCount, user } = useBusinesses();
+  const { businesses, masterSettings, realBusinessCount, user, isAdmin, signInWithGoogle } = useBusinesses();
   const { blocked, isBlocked } = useBlockedUgc(user?.uid);
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
@@ -106,6 +111,8 @@ const Home: React.FC = () => {
   const [liveOffers, setLiveOffers] = useState<LocalOffer[]>([]);
   const [liveJobs, setLiveJobs] = useState<JobListing[]>([]);
   const [quizSettings, setQuizSettings] = useState<QuizSettings>(DEFAULT_QUIZ_SETTINGS);
+  const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
+  const [unseenLikeCounts, setUnseenLikeCounts] = useState<Record<string, number>>({});
   const [savedBizIds, setSavedBizIds] = useState<string[]>(() =>
     readLocalSavedShops()
       .filter((s) => s.itemType === 'business')
@@ -116,7 +123,34 @@ const Home: React.FC = () => {
     void fetchPublicOffers(6).then(setLiveOffers);
     void fetchPublicJobs(4).then(setLiveJobs);
     void fetchQuizSettings().then(setQuizSettings);
+    void fetchAllBusinessLikeCounts().then(setLikeCounts);
   }, []);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setUnseenLikeCounts({});
+      return;
+    }
+    const owned = businesses.filter((b) => isAdmin || b.ownerId === user.uid);
+    if (owned.length === 0) return;
+    let active = true;
+    void Promise.all(
+      owned.slice(0, 20).map(async (b) => {
+        const list = await fetchBusinessLikesForOwner(b.id);
+        return [b.id, list.filter((x) => !x.seenByOwner).length] as const;
+      })
+    ).then((pairs) => {
+      if (!active) return;
+      const map: Record<string, number> = {};
+      for (const [id, unseen] of pairs) {
+        if (unseen > 0) map[id] = unseen;
+      }
+      setUnseenLikeCounts(map);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.uid, isAdmin, businesses.length]);
 
   useEffect(() => {
     const syncLocal = () => {
@@ -154,6 +188,20 @@ const Home: React.FC = () => {
     bus: Business
   ) => {
     e.stopPropagation();
+    if (!user?.uid) {
+      setBlockNotice(
+        language === 'hi'
+          ? 'लाइक करने के लिए कृपया पहले Google से लॉगिन करें।'
+          : 'Please sign in with Google to like this ad.'
+      );
+      window.setTimeout(() => setBlockNotice(''), 3000);
+      try {
+        await signInWithGoogle();
+      } catch {
+        // User cancelled sign-in
+      }
+      return;
+    }
     const payload = {
       itemType: 'business' as const,
       itemId: bus.id,
@@ -161,18 +209,29 @@ const Home: React.FC = () => {
       subtitle: bus.address || bus.category,
       image: bus.bannerUrl || bus.image || '',
     };
-    const nowSavedLocal = toggleLocalSavedShop(payload);
-    setSavedBizIds((prev) =>
-      nowSavedLocal
-        ? Array.from(new Set([...prev, bus.id]))
-        : prev.filter((id) => id !== bus.id)
-    );
-    if (user?.uid) {
-      try {
-        await toggleSavedItem(user.uid, payload);
-      } catch {
-        // Local save already succeeded
+    try {
+      const result = await toggleBusinessLike({
+        businessId: bus.id,
+        businessOwnerId: bus.ownerId || 'system',
+      });
+      setLikeCounts((prev) => ({ ...prev, [bus.id]: result.count }));
+      setSavedBizIds((prev) =>
+        result.liked
+          ? Array.from(new Set([...prev, bus.id]))
+          : prev.filter((id) => id !== bus.id)
+      );
+      const localNow = toggleLocalSavedShop(payload);
+      if (localNow !== result.liked) {
+        toggleLocalSavedShop(payload);
       }
+      void toggleSavedItem(user.uid, payload).catch(() => {});
+    } catch {
+      setBlockNotice(
+        language === 'hi'
+          ? 'लाइक अपडेट नहीं हो सका। कृपया दोबारा प्रयास करें।'
+          : 'Could not update like. Please try again.'
+      );
+      window.setTimeout(() => setBlockNotice(''), 3000);
     }
   };
 
@@ -1201,14 +1260,20 @@ const Home: React.FC = () => {
                       <button
                         type="button"
                         onClick={(e) => void handleToggleSaveBiz(e, bus)}
-                        aria-label={isSaved ? 'Remove from saved' : 'Save shop'}
-                        className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center border flex-shrink-0 transition-all active:scale-90 ${
-                          isSaved
-                            ? 'bg-rose-500 border-rose-500 text-white'
-                            : 'bg-white border-slate-200 text-slate-500 hover:text-rose-500'
+                        aria-label={isSaved ? 'Unlike ad' : 'Like ad'}
+                        className={`relative h-6 sm:h-7 px-2 rounded-full inline-flex items-center justify-center gap-1 border flex-shrink-0 text-[9px] sm:text-[10px] font-black transition-all active:scale-90 ${
+                          (unseenLikeCounts[bus.id] || 0) > 0
+                            ? 'bg-gradient-to-r from-rose-600 to-pink-600 border-rose-500 text-white shadow-md ring-2 ring-rose-300'
+                            : isSaved
+                              ? 'bg-rose-500 border-rose-500 text-white'
+                              : 'bg-white border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-300'
                         }`}
                       >
-                        <Heart className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${isSaved ? 'fill-white' : ''}`} />
+                        <Heart className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${isSaved || (unseenLikeCounts[bus.id] || 0) > 0 ? 'fill-white' : ''}`} />
+                        <span>{likeCounts[bus.id] || 0}</span>
+                        {(unseenLikeCounts[bus.id] || 0) > 0 && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-300 animate-ping absolute -top-0.5 -right-0.5" />
+                        )}
                       </button>
                     </div>
 

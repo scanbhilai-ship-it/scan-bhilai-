@@ -15,17 +15,24 @@ import {
   ExternalLink,
   Send,
   MessageCircle,
+  Heart,
+  Phone,
 } from 'lucide-react';
 import Footer from '../components/Footer';
 import BlockedUsersCard from '../components/BlockedUsersCard';
 import DeleteAccountSection from '../components/DeleteAccountSection';
 import QrShareModal from '../components/QrShareModal';
 import FreeTrialRenewalCard from '../components/FreeTrialRenewalCard';
+import BusinessLikesModal from '../components/BusinessLikesModal';
 import { RoleSelectionContent } from '../components/RoleSelectionModal';
 import { isBusinessExpired } from '../utils/planFeatures';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import { fetchBusinessStats } from '../utils/leadTracker';
+import {
+  BusinessLikeSummary,
+  fetchOwnerLikesSummaryMap,
+} from '../utils/likesApi';
 import {
   clearActiveAccountRole,
   readAccountRole,
@@ -41,10 +48,15 @@ import {
   todayIsoDate,
   updateEnquiryStatus,
 } from '../utils/platformApi';
+import {
+  fetchOwnerLeads,
+  updateLeadStatus,
+} from '../utils/monetizationApi';
 import { getPublicSiteOrigin } from '../utils/siteUrl';
 import {
   Business,
   BusinessEnquiry,
+  BusinessLead,
   BusinessStats,
   LocalOffer,
   ServiceRequest,
@@ -74,8 +86,11 @@ const MerchantDashboard: React.FC = () => {
     navigate('/account');
   };
   const [statsMap, setStatsMap] = useState<Record<string, BusinessStats>>({});
+  const [likesMap, setLikesMap] = useState<Record<string, BusinessLikeSummary>>({});
+  const [likesBiz, setLikesBiz] = useState<Business | null>(null);
   const [offers, setOffers] = useState<LocalOffer[]>([]);
   const [enquiries, setEnquiries] = useState<BusinessEnquiry[]>([]);
+  const [quoteLeads, setQuoteLeads] = useState<BusinessLead[]>([]);
   const [openRequests, setOpenRequests] = useState<ServiceRequest[]>([]);
   const [qrBiz, setQrBiz] = useState<Business | null>(null);
   const [statusMsg, setStatusMsg] = useState('');
@@ -116,6 +131,9 @@ const MerchantDashboard: React.FC = () => {
     void fetchMerchantEnquiries(user.uid)
       .then(setEnquiries)
       .catch(() => {});
+    void fetchOwnerLeads(user.uid)
+      .then(setQuoteLeads)
+      .catch(() => {});
     void fetchOpenServiceRequests(40).then(setOpenRequests);
 
     myBusinesses.forEach((b) => {
@@ -125,6 +143,10 @@ const MerchantDashboard: React.FC = () => {
         }
       });
     });
+
+    if (myBusinesses.length > 0) {
+      void fetchOwnerLikesSummaryMap(myBusinesses.map((b) => b.id)).then(setLikesMap);
+    }
 
     if (myBusinesses.length > 0 && !offerForm.businessId) {
       setOfferForm((p) => ({ ...p, businessId: myBusinesses[0].id }));
@@ -272,7 +294,7 @@ const MerchantDashboard: React.FC = () => {
   const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = [
     { key: 'overview', label: language === 'hi' ? 'ओवरव्यू' : 'Overview', icon: <BarChart3 className="h-3.5 w-3.5" /> },
     { key: 'businesses', label: language === 'hi' ? 'मेरी दुकानें व QR' : 'My Business & QR', icon: <Store className="h-3.5 w-3.5" /> },
-    { key: 'enquiries', label: language === 'hi' ? `पूछताछ (${enquiries.length})` : `Enquiries (${enquiries.length})`, icon: <Inbox className="h-3.5 w-3.5" /> },
+    { key: 'enquiries', label: language === 'hi' ? `पूछताछ (${enquiries.length + quoteLeads.length})` : `Enquiries (${enquiries.length + quoteLeads.length})`, icon: <Inbox className="h-3.5 w-3.5" /> },
     { key: 'leads', label: language === 'hi' ? 'ग्राहक लीड्स' : 'Customer Leads', icon: <MessageSquarePlus className="h-3.5 w-3.5" /> },
     { key: 'offers', label: language === 'hi' ? 'ऑफर्स' : 'Offers', icon: <Tag className="h-3.5 w-3.5" /> },
     { key: 'subscription', label: language === 'hi' ? 'प्लान व सहायता' : 'Plan & Help', icon: <CreditCard className="h-3.5 w-3.5" /> },
@@ -385,7 +407,7 @@ const MerchantDashboard: React.FC = () => {
                   </div>
                 ))}
               </div>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-4">
                 <div className="bg-white rounded-2xl border border-slate-200 p-5">
                   <p className="text-[10px] font-black uppercase text-slate-400">My Businesses</p>
                   <p className="text-3xl font-black text-brand-navy mt-1">{myBusinesses.length}</p>
@@ -394,10 +416,64 @@ const MerchantDashboard: React.FC = () => {
                   <p className="text-[10px] font-black uppercase text-slate-400">My Offers</p>
                   <p className="text-3xl font-black text-brand-green mt-1">{offers.length}</p>
                 </div>
-                <div className="bg-white rounded-2xl border border-slate-200 p-5">
-                  <p className="text-[10px] font-black uppercase text-slate-400">Customer Enquiries</p>
-                  <p className="text-3xl font-black text-amber-600 mt-1">{enquiries.length}</p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setTab('enquiries')}
+                  className="text-left bg-white rounded-2xl border border-slate-200 p-5 hover:border-amber-300 transition-colors"
+                >
+                  <p className="text-[10px] font-black uppercase text-slate-400">
+                    {language === 'hi' ? 'ग्राहक पूछताछ / लीड्स' : 'Enquiries & Leads'}
+                  </p>
+                  <p className="text-3xl font-black text-amber-600 mt-1">
+                    {enquiries.length + quoteLeads.length}
+                  </p>
+                </button>
+                {(() => {
+                  const totalLikes = (Object.values(likesMap) as BusinessLikeSummary[]).reduce(
+                    (s, x) => s + x.total,
+                    0
+                  );
+                  const totalUnseen = (Object.values(likesMap) as BusinessLikeSummary[]).reduce(
+                    (s, x) => s + x.unseen,
+                    0
+                  );
+                  const firstUnseenBiz = myBusinesses.find(
+                    (b) => (likesMap[b.id]?.unseen || 0) > 0
+                  ) || myBusinesses[0];
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => firstUnseenBiz && setLikesBiz(firstUnseenBiz)}
+                      className={`text-left rounded-2xl border p-5 transition-all relative ${
+                        totalUnseen > 0
+                          ? 'bg-gradient-to-br from-rose-500 to-pink-600 border-rose-400 text-white shadow-lg ring-2 ring-amber-300'
+                          : 'bg-white border-rose-200 text-brand-navy hover:bg-rose-50'
+                      }`}
+                    >
+                      {totalUnseen > 0 && (
+                        <span className="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-amber-300 text-brand-navy text-[9px] font-black uppercase animate-pulse">
+                          {totalUnseen} {language === 'hi' ? 'नए' : 'NEW'}
+                        </span>
+                      )}
+                      <p
+                        className={`text-[10px] font-black uppercase flex items-center gap-1 ${
+                          totalUnseen > 0 ? 'text-rose-100' : 'text-rose-600'
+                        }`}
+                      >
+                        <Heart className="h-3 w-3 fill-current" />
+                        {language === 'hi' ? 'कुल लाइक' : 'Total Likes'}
+                      </p>
+                      <p className="text-3xl font-black mt-1">{totalLikes}</p>
+                      <p
+                        className={`text-[10px] font-bold mt-1 ${
+                          totalUnseen > 0 ? 'text-rose-100' : 'text-slate-400'
+                        }`}
+                      >
+                        {language === 'hi' ? 'देखने के लिए क्लिक करें →' : 'Tap to see who liked →'}
+                      </p>
+                    </button>
+                  );
+                })()}
               </div>
 
               {myBusinesses
@@ -481,6 +557,32 @@ const MerchantDashboard: React.FC = () => {
                             >
                               <QrCode className="h-3.5 w-3.5" /> Download QR
                             </button>
+                            {(() => {
+                              const ls = likesMap[biz.id] || { total: 0, unseen: 0 };
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => setLikesBiz(biz)}
+                                  className={`relative inline-flex items-center gap-1 px-3 py-2 rounded-xl text-[10px] font-black uppercase border transition-all ${
+                                    ls.unseen > 0
+                                      ? 'bg-gradient-to-r from-rose-600 to-pink-600 text-white border-rose-500 shadow-md ring-2 ring-amber-300'
+                                      : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                                  }`}
+                                >
+                                  <Heart className={`h-3.5 w-3.5 ${ls.unseen > 0 ? 'fill-amber-300 text-amber-300' : 'fill-rose-500'}`} />
+                                  {language === 'hi'
+                                    ? ls.unseen > 0
+                                      ? `${ls.total} लाइक (${ls.unseen} नए!)`
+                                      : `लाइक (${ls.total})`
+                                    : ls.unseen > 0
+                                      ? `${ls.total} Likes (${ls.unseen} NEW)`
+                                      : `Likes (${ls.total})`}
+                                  {ls.unseen > 0 && (
+                                    <span className="w-2 h-2 rounded-full bg-amber-300 animate-ping absolute -top-1 -right-1" />
+                                  )}
+                                </button>
+                              );
+                            })()}
                           </div>
                         </div>
                       );
@@ -668,37 +770,145 @@ const MerchantDashboard: React.FC = () => {
           )}
 
           {tab === 'enquiries' && (
-            <div className="space-y-3">
-              {enquiries.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
-                  No customer enquiries yet.
+            <div className="space-y-6">
+              {/* Direct Quote Leads (from business profile Request Quote / Enquiry form) */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-black text-sm text-brand-navy uppercase tracking-wide">
+                    {language === 'hi'
+                      ? `डायरेक्ट कोट / इंक्वायरी लीड्स (${quoteLeads.length})`
+                      : `Direct Quote / Enquiry Leads (${quoteLeads.length})`}
+                  </h3>
+                  {quoteLeads.filter((l) => l.status === 'new').length > 0 && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black uppercase">
+                      {quoteLeads.filter((l) => l.status === 'new').length}{' '}
+                      {language === 'hi' ? 'नई' : 'NEW'}
+                    </span>
+                  )}
                 </div>
-              ) : (
-                enquiries.map((enq) => (
-                  <div key={enq.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-black text-sm text-brand-navy">{enq.customerName}</p>
-                        <p className="text-xs text-brand-green font-bold">{enq.customerPhone} • {enq.businessName}</p>
-                      </div>
-                      <select
-                        value={enq.status}
-                        onChange={async (e) => {
-                          const next = e.target.value as BusinessEnquiry['status'];
-                          await updateEnquiryStatus(enq.id, next);
-                          setEnquiries((prev) => prev.map((x) => (x.id === enq.id ? { ...x, status: next } : x)));
-                        }}
-                        className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold"
-                      >
-                        <option value="new">New</option>
-                        <option value="replied">Replied</option>
-                        <option value="closed">Closed</option>
-                      </select>
-                    </div>
-                    <p className="text-xs text-slate-600">{enq.message}</p>
+                {quoteLeads.length === 0 ? (
+                  <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
+                    {language === 'hi'
+                      ? 'अभी तक कोई डायरेक्ट कोट या इंक्वायरी नहीं आई है।'
+                      : 'No direct quote or enquiry leads yet.'}
                   </div>
-                ))
-              )}
+                ) : (
+                  quoteLeads.map((lead) => {
+                    const cleanDigits = lead.customerPhone.replace(/\D/g, '');
+                    const waNum = cleanDigits.length === 10 ? `91${cleanDigits}` : cleanDigits;
+                    return (
+                      <div
+                        key={lead.id}
+                        className={`bg-white rounded-2xl border p-4 space-y-2.5 ${
+                          lead.status === 'new'
+                            ? 'border-amber-300 ring-1 ring-amber-200'
+                            : 'border-slate-200'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-black text-sm text-brand-navy">
+                              {lead.customerName}
+                            </p>
+                            <p className="text-xs text-brand-green font-bold">
+                              {lead.customerPhone} • {lead.businessName}
+                            </p>
+                          </div>
+                          <select
+                            value={lead.status}
+                            onChange={async (e) => {
+                              const next = e.target.value as BusinessLead['status'];
+                              try {
+                                await updateLeadStatus(lead.id, next);
+                                setQuoteLeads((prev) =>
+                                  prev.map((x) =>
+                                    x.id === lead.id ? { ...x, status: next } : x
+                                  )
+                                );
+                              } catch {
+                                setStatusMsg(
+                                  language === 'hi'
+                                    ? 'स्टेटस अपडेट नहीं हो सका।'
+                                    : 'Could not update lead status.'
+                                );
+                              }
+                            }}
+                            className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold bg-slate-50"
+                          >
+                            <option value="new">{language === 'hi' ? 'नया (New)' : 'New'}</option>
+                            <option value="contacted">{language === 'hi' ? 'बात हुई (Contacted)' : 'Contacted'}</option>
+                            <option value="closed">{language === 'hi' ? 'बंद (Closed)' : 'Closed'}</option>
+                          </select>
+                        </div>
+                        <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+                          {lead.requirement}
+                        </p>
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          <a
+                            href={`tel:${lead.customerPhone}`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-navy text-white text-[10px] font-black uppercase"
+                          >
+                            <Phone className="h-3 w-3" />
+                            {language === 'hi' ? 'कॉल करें' : 'Call'}
+                          </a>
+                          {waNum.length >= 10 && (
+                            <a
+                              href={`https://wa.me/${waNum}?text=${encodeURIComponent(
+                                `नमस्ते ${lead.customerName}, ${lead.businessName} से संपर्क कर रहे हैं।`
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-green text-white text-[10px] font-black uppercase"
+                            >
+                              <MessageCircle className="h-3 w-3" />
+                              WhatsApp
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Standard Business Enquiries */}
+              <div className="space-y-3">
+                <h3 className="font-black text-sm text-brand-navy uppercase tracking-wide">
+                  {language === 'hi'
+                    ? `अन्य ग्राहक पूछताछ (${enquiries.length})`
+                    : `Customer Enquiries (${enquiries.length})`}
+                </h3>
+                {enquiries.length === 0 ? (
+                  <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
+                    {language === 'hi' ? 'अभी कोई अन्य पूछताछ नहीं है।' : 'No customer enquiries yet.'}
+                  </div>
+                ) : (
+                  enquiries.map((enq) => (
+                    <div key={enq.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-black text-sm text-brand-navy">{enq.customerName}</p>
+                          <p className="text-xs text-brand-green font-bold">{enq.customerPhone} • {enq.businessName}</p>
+                        </div>
+                        <select
+                          value={enq.status}
+                          onChange={async (e) => {
+                            const next = e.target.value as BusinessEnquiry['status'];
+                            await updateEnquiryStatus(enq.id, next);
+                            setEnquiries((prev) => prev.map((x) => (x.id === enq.id ? { ...x, status: next } : x)));
+                          }}
+                          className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold"
+                        >
+                          <option value="new">New</option>
+                          <option value="replied">Replied</option>
+                          <option value="closed">Closed</option>
+                        </select>
+                      </div>
+                      <p className="text-xs text-slate-600">{enq.message}</p>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           )}
 
@@ -822,6 +1032,19 @@ const MerchantDashboard: React.FC = () => {
         subtitle="Download or share your unique permanent QR code."
         url={qrBiz ? `${getPublicSiteOrigin()}/business/${qrBiz.id}` : ''}
         fileName={`${qrBiz?.id || 'business'}-Permanent-QR.png`}
+      />
+
+      <BusinessLikesModal
+        isOpen={Boolean(likesBiz)}
+        onClose={() => setLikesBiz(null)}
+        businessId={likesBiz?.id || ''}
+        businessName={likesBiz?.name || ''}
+        onSeenCleared={(bizId, totalCount) => {
+          setLikesMap((prev) => ({
+            ...prev,
+            [bizId]: { total: totalCount, unseen: 0 },
+          }));
+        }}
       />
 
       <Footer />

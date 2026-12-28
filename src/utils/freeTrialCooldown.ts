@@ -1,9 +1,14 @@
 import {
+  collection,
   doc,
   getDoc,
+  getDocs,
+  limit,
+  query,
   setDoc,
   serverTimestamp,
   Timestamp,
+  where,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { Business } from '../types';
@@ -11,6 +16,7 @@ import { daysRemaining } from './planFeatures';
 
 export const FREE_TRIAL_DAYS = 30;
 export const FREE_TRIAL_COOLDOWN_DAYS = 90;
+export const FREE_TRIAL_LIFETIME_UNLOCK = '9999-12-31';
 export const FREE_TRIAL_SHARE_TARGET = 2;
 export const FREE_TRIAL_INITIAL_REF = 'FREE-TRIAL-30D';
 export const FREE_TRIAL_RENEW_REF = 'FREE-TRIAL-RENEW-30D';
@@ -114,14 +120,13 @@ export function formatDisplayDate(
 }
 
 export function getFreeTrialExpiredCooldownMessage(
-  unlockDate: string | null,
+  _unlockDate: string | null,
   language: 'en' | 'hi'
 ): string {
-  const dateLabel = formatDisplayDate(unlockDate, language);
   if (language === 'hi') {
-    return `आपका 30-दिन का फ्री ट्रायल समाप्त हो गया है। अगला फ्री ट्रायल आप 90 दिन (3 महीने) बाद दोबारा ले सकते हैं (अनलॉक तारीख: ${dateLabel}), या तुरंत चालू रखने के लिए Starter, Premium या VIP प्लान चुनें।`;
+    return 'आपका 30-दिन का फ्री ट्रायल समाप्त हो गया है। यह फ्री ट्रायल ऑफर प्रति अकाउंट/मोबाइल नंबर केवल 1 विज्ञापन के लिए है। तुरंत चालू रखने के लिए Starter, Premium या VIP प्लान चुनें।';
   }
-  return `Your 30-day Free Trial has expired. You can claim the next Free Trial again after 90 days (3 months) on ${dateLabel}, or choose a Starter, Premium, or VIP plan to go live immediately.`;
+  return 'Your 30-day Free Trial has ended. The Free Trial offer is strictly limited to 1 advertisement per account/mobile number. Choose a Starter, Premium, or VIP plan to go live immediately.';
 }
 
 export function getFreeTrialActiveCooldownBlockMessage(
@@ -129,16 +134,26 @@ export function getFreeTrialActiveCooldownBlockMessage(
   source: 'account' | 'phone',
   language: 'en' | 'hi'
 ): string {
+  if (unlockDate === FREE_TRIAL_LIFETIME_UNLOCK) {
+    if (language === 'hi') {
+      const who =
+        source === 'phone' ? 'इस मोबाइल नंबर' : 'इस Gmail अकाउंट';
+      return `यह फ्री ट्रायल ऑफर सिर्फ़ 1 विज्ञापन (30 दिन) के लिए है। ${who} से पहले ही 1 फ्री ट्रायल विज्ञापन उपयोग किया जा चुका है। दूसरा विज्ञापन लगाने के लिए कृपया Starter, Premium या VIP प्लान चुनें।`;
+    }
+    const who =
+      source === 'phone' ? 'this mobile number' : 'this Gmail account';
+    return `The 30-day Free Trial offer is strictly limited to 1 advertisement per account/mobile number. A Free Trial has already been used with ${who}. Please choose a Starter, Premium, or VIP plan to post another ad.`;
+  }
   const dateLabel = formatDisplayDate(unlockDate, language);
   const rem = Math.max(1, daysRemaining(unlockDate) ?? 1);
   if (language === 'hi') {
     const who =
       source === 'phone' ? 'इस मोबाइल नंबर' : 'इस Gmail अकाउंट';
-    return `${who} से पहले ही 30-दिन का फ्री ट्रायल उपयोग किया जा चुका है। 90 दिन का कूलडाउन पूरा होने तक (${rem} दिन शेष — अनलॉक तारीख: ${dateLabel}) दोबारा फ्री ट्रायल सबमिट नहीं हो सकता। तुरंत लाइव करने के लिए Starter, Premium या VIP प्लान चुनें।`;
+    return `यह फ्री ट्रायल ऑफर सिर्फ़ 1 विज्ञापन (30 दिन) के लिए है। ${who} से पहले ही फ्री ट्रायल उपयोग किया जा चुका है। दूसरा विज्ञापन लगाने के लिए कृपया Starter, Premium या VIP प्लान चुनें।`;
   }
   const who =
     source === 'phone' ? 'this mobile number' : 'this Gmail account';
-  return `A 30-day Free Trial was already used with ${who}. You cannot submit another Free Trial until the 90-day cooldown ends (${rem} day(s) left — unlock date: ${dateLabel}). Choose a Starter, Premium, or VIP plan to go live immediately.`;
+  return `The 30-day Free Trial offer is strictly limited to 1 advertisement per account/mobile number. A Free Trial was already used with ${who}. Please choose a Starter, Premium, or VIP plan to post another ad.`;
 }
 
 async function sha256Short(value: string): Promise<string> {
@@ -221,6 +236,7 @@ export async function checkFreeTrialCooldown(params: {
   whatsapp?: string | null;
   myBusinesses?: Business[];
   excludeBusinessId?: string;
+  strictOneAd?: boolean;
 }): Promise<FreeTrialCooldownCheck> {
   let latestUnlock: string | null = null;
   let source: 'account' | 'phone' | null = null;
@@ -239,13 +255,50 @@ export async function checkFreeTrialCooldown(params: {
     }
   };
 
-  // 1) Direct check on owner's existing Free Trial businesses (covers legacy records too)
+  // 1) Direct check on owner's existing Free Trial businesses (covers pending, active, expired & legacy)
   if (Array.isArray(params.myBusinesses)) {
     for (const biz of params.myBusinesses) {
       if (biz.plan !== 'free') continue;
       if (params.excludeBusinessId && biz.id === params.excludeBusinessId) continue;
+      if (params.strictOneAd) {
+        return {
+          blocked: true,
+          unlockDate: FREE_TRIAL_LIFETIME_UNLOCK,
+          daysLeft: 9999,
+          source: 'account',
+          lastBusinessId: biz.id,
+        };
+      }
       const unlock = getFreeTrialUnlockDate(biz);
       consider(unlock, 'account', biz.id);
+    }
+  }
+
+  // 1b) Direct Firestore query in strictOneAd mode so slow local state can never allow a 2nd free ad
+  if (params.strictOneAd && params.uid) {
+    try {
+      const snap = await getDocs(
+        query(
+          collection(db, 'businesses'),
+          where('ownerId', '==', params.uid),
+          where('plan', '==', 'free'),
+          limit(1)
+        )
+      );
+      if (!snap.empty) {
+        const docSnap = snap.docs[0];
+        if (!params.excludeBusinessId || docSnap.id !== params.excludeBusinessId) {
+          return {
+            blocked: true,
+            unlockDate: FREE_TRIAL_LIFETIME_UNLOCK,
+            daysLeft: 9999,
+            source: 'account',
+            lastBusinessId: docSnap.id,
+          };
+        }
+      }
+    } catch {
+      // Fall through to exact-key cooldown check
     }
   }
 
@@ -270,6 +323,15 @@ export async function checkFreeTrialCooldown(params: {
           data.lastBusinessId === params.excludeBusinessId
         ) {
           continue;
+        }
+        if (params.strictOneAd) {
+          return {
+            blocked: true,
+            unlockDate: FREE_TRIAL_LIFETIME_UNLOCK,
+            daysLeft: 9999,
+            source: key.keyType === 'phone' ? 'phone' : 'account',
+            lastBusinessId: data.lastBusinessId,
+          };
         }
         consider(
           data.unlockDate || null,
@@ -303,11 +365,14 @@ export async function recordFreeTrialCooldown(params: {
   whatsapp?: string | null;
   businessId: string;
   trialEndDate: string;
+  permanent?: boolean;
 }): Promise<void> {
   const safeTrialEnd = isIsoDate(params.trialEndDate)
     ? params.trialEndDate
     : addDaysToIso(getTodayIsoLocal(), FREE_TRIAL_DAYS);
-  const unlockDate = addDaysToIso(safeTrialEnd, FREE_TRIAL_COOLDOWN_DAYS);
+  const unlockDate = params.permanent
+    ? FREE_TRIAL_LIFETIME_UNLOCK
+    : addDaysToIso(safeTrialEnd, FREE_TRIAL_COOLDOWN_DAYS);
   const keys = await buildFreeTrialCooldownKeys({
     uid: params.uid,
     email: params.email,

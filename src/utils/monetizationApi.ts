@@ -7,6 +7,7 @@ import {
   updateDoc,
   deleteDoc,
   query,
+  where,
   orderBy,
   limit,
   serverTimestamp,
@@ -422,6 +423,31 @@ export async function fetchAllLeads(): Promise<BusinessLead[]> {
       ...(d.data() as Omit<BusinessLead, 'id'>),
       id: d.id,
     }));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchOwnerLeads(ownerId: string): Promise<BusinessLead[]> {
+  if (!ownerId) return [];
+  try {
+    const q = query(
+      collection(db, 'leads'),
+      where('businessOwnerId', '==', ownerId),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    const list = snap.docs.map((d) => ({
+      ...(d.data() as Omit<BusinessLead, 'id'>),
+      id: d.id,
+    }));
+    return list.sort((a, b) => {
+      const ta =
+        (a.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() || 0;
+      const tb =
+        (b.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() || 0;
+      return tb - ta;
+    });
   } catch {
     return [];
   }

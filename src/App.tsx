@@ -9,6 +9,7 @@ import { BusinessProvider } from './context/BusinessContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import Header from './components/Header';
 import BottomNav from './components/BottomNav';
+import OfflineIndicator from './components/OfflineIndicator';
 import QrBackGuard from './components/QrBackGuard';
 import Home from './pages/Home';
 import BusinessProfile from './pages/BusinessProfile';
@@ -114,6 +115,7 @@ const AppShell = () => {
           </Routes>
         </AnimatePresence>
       </div>
+      <OfflineIndicator />
       <BottomNav />
     </div>
   );

@@ -289,7 +289,7 @@ const Chat: React.FC = () => {
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               {isHi
-                ? 'OLX की तरह बिना अपना मोबाइल नंबर पब्लिक किए दुकानदारों और ग्राहकों से सीधे वेबसाइट पर चैट करें।'
+                ? 'बिना अपना मोबाइल नंबर पब्लिक किए दुकानदारों और ग्राहकों से सीधे वेबसाइट पर चैट करें।'
                 : 'Message local sellers, shops, and customers directly on Scan Bhilai — without publicly sharing your phone number.'}
             </p>
           </div>

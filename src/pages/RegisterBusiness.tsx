@@ -210,7 +210,7 @@ const RegisterBusiness: React.FC = () => {
       return 0;
     }
   });
-  // Live 90-day Free Trial cooldown check (same Gmail account OR same mobile number)
+  // Live strict 1-ad Free Trial check (same Gmail account OR same mobile number)
   const [freeTrialCooldown, setFreeTrialCooldown] =
     useState<FreeTrialCooldownCheck>({
       blocked: false,
@@ -236,6 +236,7 @@ const RegisterBusiness: React.FC = () => {
         phone: form.phone,
         whatsapp: form.whatsapp,
         myBusinesses,
+        strictOneAd: true,
       }).then((res) => {
         if (!cancelled) setFreeTrialCooldown(res);
       });
@@ -525,6 +526,7 @@ const RegisterBusiness: React.FC = () => {
         phone: form.phone,
         whatsapp: form.whatsapp,
         myBusinesses,
+        strictOneAd: true,
       });
       setFreeTrialCooldown(latestCooldown);
       if (latestCooldown.blocked && latestCooldown.unlockDate) {
@@ -1154,8 +1156,8 @@ const RegisterBusiness: React.FC = () => {
                 <div className="min-w-0">
                   <p className="text-xs sm:text-sm font-black text-brand-navy">
                     {language === 'hi'
-                      ? 'अपना नंबर विज्ञापन में छुपाएं — सिर्फ OLX जैसा चैट ऑप्शन दिखाएं'
-                      : 'Hide my phone number on ad — Show Chat Only (OLX Style)'}
+                      ? 'अपना नंबर विज्ञापन में छुपाएं — सिर्फ चैट ऑप्शन दिखाएं'
+                      : 'Hide my phone number on ad — Show Chat Only'}
                   </p>
                   <p className="text-[11px] font-medium text-emerald-900 mt-0.5 leading-snug">
                     {language === 'hi'
@@ -1191,20 +1193,25 @@ const RegisterBusiness: React.FC = () => {
 
                 <div className="space-y-2">
                   <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">
-                    {language === 'hi' ? 'खुलने का समय' : 'Timings'}
+                    {language === 'hi' ? 'खुलने का समय (Enter से नया समय जोड़ें)' : 'Timings (Press Enter for new slot)'}
                   </label>
                   <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute top-4 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
                       <Clock className="h-4 w-4" />
                     </div>
-                    <input
-                      type="text"
+                    <textarea
+                      rows={3}
+                      maxLength={100}
                       value={form.timings}
                       onChange={(e) =>
                         setForm({ ...form, timings: e.target.value })
                       }
-                      className="w-full pl-11 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-brand-green focus:bg-white font-bold text-slate-800"
-                      placeholder="10:00 AM - 9:00 PM"
+                      className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-brand-green focus:bg-white font-bold text-slate-800 whitespace-pre-wrap resize-y"
+                      placeholder={
+                        language === 'hi'
+                          ? 'सुबह 5:00 से 10:00\nशाम 5:00 से 10:00'
+                          : 'Morning: 5:00 AM - 10:00 AM\nEvening: 5:00 PM - 10:00 PM'
+                      }
                     />
                   </div>
                 </div>
@@ -1213,14 +1220,18 @@ const RegisterBusiness: React.FC = () => {
               <div className="grid sm:grid-cols-2 gap-6">
                 <div className="space-y-2.5">
                   <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">
-                    {t.registration.mapsLabel}
+                    {t.registration.mapsLabel}{' '}
+                    <span className="normal-case text-emerald-600 font-bold">
+                      {language === 'hi' ? '(वैकल्पिक — खाली भी छोड़ सकते हैं)' : '(Optional)'}
+                    </span>
                   </label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
                       <MapPin className="h-4 w-4" />
                     </div>
                     <input
-                      type="url"
+                      type="text"
+                      inputMode="url"
                       value={form.location}
                       onChange={(e) => {
                         setForm({ ...form, location: e.target.value });
@@ -1298,8 +1309,11 @@ const RegisterBusiness: React.FC = () => {
                 <div className="space-y-2.5">
                   <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">
                     {language === 'hi'
-                      ? 'कवर फोटो (URL या फोन से अपलोड)'
-                      : 'Cover Image (URL or Upload)'}
+                      ? 'कवर फोटो (URL या फोन से अपलोड) '
+                      : 'Cover Image (URL or Upload) '}
+                    <span className="normal-case text-emerald-600 font-bold">
+                      {language === 'hi' ? '(वैकल्पिक — बिना फोटो के भी पोस्ट होगा)' : '(Optional)'}
+                    </span>
                   </label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
@@ -1663,7 +1677,8 @@ const RegisterBusiness: React.FC = () => {
                               Instagram
                             </label>
                             <input
-                              type="url"
+                              type="text"
+                              inputMode="url"
                               value={form.instagramUrl}
                               onChange={(e) =>
                                 setForm({ ...form, instagramUrl: e.target.value })
@@ -1677,7 +1692,8 @@ const RegisterBusiness: React.FC = () => {
                               Facebook
                             </label>
                             <input
-                              type="url"
+                              type="text"
+                              inputMode="url"
                               value={form.facebookUrl}
                               onChange={(e) =>
                                 setForm({ ...form, facebookUrl: e.target.value })
@@ -1691,7 +1707,8 @@ const RegisterBusiness: React.FC = () => {
                               YouTube
                             </label>
                             <input
-                              type="url"
+                              type="text"
+                              inputMode="url"
                               value={form.youtubeUrl}
                               onChange={(e) =>
                                 setForm({ ...form, youtubeUrl: e.target.value })
@@ -1709,7 +1726,8 @@ const RegisterBusiness: React.FC = () => {
                             VIP Home Banner URL
                           </label>
                           <input
-                            type="url"
+                            type="text"
+                            inputMode="url"
                             value={form.bannerUrl}
                             onChange={(e) =>
                               setForm({ ...form, bannerUrl: e.target.value })
@@ -1863,18 +1881,18 @@ const RegisterBusiness: React.FC = () => {
                   </h4>
                   <p className="text-xs md:text-sm text-white/85 leading-relaxed">
                     {language === 'hi'
-                      ? 'अभी आपको कोई UPI पेमेंट या UTR डालने की ज़रूरत नहीं है। एडमिन अप्रूव होते ही आपका परमानेंट QR चालू हो जाएगा। 30 दिन बाद आप अपनी सुविधा से 3 महीने (10% छूट), 6 महीने (15% छूट) या 1 साल (25% छूट) में अपग्रेड कर सकते हैं।'
-                      : 'No UPI payment or UTR is needed today. Your permanent QR activates after quick Admin verification. After 30 days, upgrade to 3 Months (10% off), 6 Months (15% off), or 1 Year (25% off) without changing your QR.'}
+                      ? 'यह फ्री ट्रायल ऑफर सिर्फ़ 1 विज्ञापन (30 दिन) के लिए है। अभी आपको कोई पेमेंट करने की ज़रूरत नहीं है। एडमिन अप्रूव होते ही आपका परमानेंट QR चालू हो जाएगा। 30 दिन बाद आप Starter, Premium या VIP में अपग्रेड कर सकते हैं।'
+                      : 'This Free Trial offer is strictly for 1 advertisement (30 days) per account/mobile number. No payment is needed today. Your permanent QR activates after quick Admin verification. After 30 days, upgrade to Starter, Premium, or VIP without changing your QR.'}
                   </p>
 
-                  {/* 90-Day Cooldown Block OR 2 WhatsApp Share Unlock Progress System */}
+                  {/* Strictly 1 Free Trial Ad Block OR 2 WhatsApp Share Unlock Progress System */}
                   {isFreeTrialBlockedByCooldown && freeTrialCooldown.unlockDate ? (
                     <div className="bg-amber-500/20 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 space-y-3 text-white">
                       <p className="text-xs font-black uppercase tracking-wider text-amber-200 flex items-center gap-2">
                         <Lock className="h-4 w-4" />
                         {language === 'hi'
-                          ? '90-दिन का फ्री ट्रायल कूलडाउन सक्रिय'
-                          : '90-Day Free Trial Cooldown Active'}
+                          ? '1 फ्री ट्रायल विज्ञापन की सीमा पूरी हो चुकी है'
+                          : '1 Free Trial Ad Limit Reached'}
                       </p>
                       <p className="text-xs sm:text-sm font-bold leading-relaxed">
                         {getFreeTrialActiveCooldownBlockMessage(
@@ -2062,8 +2080,8 @@ const RegisterBusiness: React.FC = () => {
                     : 'Submitting...'
                   : isFreeTrialBlockedByCooldown
                     ? language === 'hi'
-                      ? '90-दिन कूलडाउन सक्रिय — पेड प्लान चुनें'
-                      : 'Free Trial Cooldown Active — Choose Paid Plan'
+                      ? '1 फ्री ट्रायल पूरा — पेड प्लान चुनें'
+                      : '1 Free Trial Used — Choose Paid Plan'
                     : selectedPlan === 'free' && !isFreeTrialUnlocked
                       ? `Unlock Free Trial (${freeTrialShares}/${FREE_TRIAL_SHARE_TARGET} WhatsApp Shares)`
                     : user

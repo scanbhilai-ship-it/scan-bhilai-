@@ -208,7 +208,7 @@ export const translations = {
       retentionItems: [
         "Active user accounts & business listings: retained while your account or listing remains active.",
         "Expired or paused listings: retained up to 12 months so you can easily renew without losing your permanent QR URL (unless you request earlier deletion).",
-        "Payment reference hashes (UTR), verification logs & 90-day trial cooldown hashes: retained up to 3 years in hashed or Admin-restricted form for fraud prevention and accounting records.",
+        "Payment reference hashes (UTR), verification logs & 1-ad Free Trial lock hashes: retained up to 3 years in hashed or Admin-restricted form for fraud prevention and accounting records.",
         "Weekly Quiz entries & Launch Waitlist contacts: retained up to 12 months (or removed earlier on request).",
         "Daily aggregate site analytics (views, calls, shares): non-personal counts retained indefinitely."
       ],
