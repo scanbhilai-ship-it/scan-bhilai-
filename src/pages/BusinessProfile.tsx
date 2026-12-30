@@ -8,8 +8,9 @@ import {
   getSubcategoriesForCategory,
   normalizeCategoryId,
 } from '../data/categories';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, getDocFromServer, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
+import firebaseConfig from '../../firebase-applet-config.json';
 import { mockBusinesses } from '../data';
 import {
   Business,
@@ -101,12 +102,77 @@ import {
 import { motion } from 'motion/react';
 import { QRCodeSVG } from 'qrcode.react';
 
+function normalizeLooseSlug(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[_\s]+/g, '-')
+    .replace(/[^a-z0-9\-]/g, '')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+function decodeFirestoreRestValue(val: unknown): unknown {
+  if (!val || typeof val !== 'object') return undefined;
+  const v = val as Record<string, unknown>;
+  if ('stringValue' in v) return v.stringValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('nullValue' in v) return null;
+  if ('arrayValue' in v) {
+    const arr = (v.arrayValue as { values?: unknown[] })?.values;
+    return Array.isArray(arr) ? arr.map(decodeFirestoreRestValue) : [];
+  }
+  if ('mapValue' in v) {
+    const fields = (v.mapValue as { fields?: Record<string, unknown> })?.fields;
+    if (!fields) return {};
+    const out: Record<string, unknown> = {};
+    for (const [k, fv] of Object.entries(fields)) {
+      out[k] = decodeFirestoreRestValue(fv);
+    }
+    return out;
+  }
+  return undefined;
+}
+
+async function fetchBusinessViaRest(docId: string): Promise<Business | null> {
+  if (!docId || !/^[a-zA-Z0-9_\-]+$/.test(docId)) return null;
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      firebaseConfig.projectId
+    )}/databases/${encodeURIComponent(
+      firebaseConfig.firestoreDatabaseId
+    )}/documents/businesses/${encodeURIComponent(docId)}`;
+    const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      name?: string;
+      fields?: Record<string, unknown>;
+    };
+    if (!json.fields) return null;
+    const out: Record<string, unknown> = {};
+    for (const [k, fv] of Object.entries(json.fields)) {
+      out[k] = decodeFirestoreRestValue(fv);
+    }
+    const resolvedId =
+      (typeof out.id === 'string' && out.id) ||
+      json.name?.split('/').pop() ||
+      docId;
+    return { ...(out as unknown as Business), id: resolvedId };
+  } catch {
+    return null;
+  }
+}
+
 const BusinessProfile: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { t, language } = useLanguage();
   const navigate = useNavigate();
   const {
     businesses,
+    loading: contextLoading,
     user,
     isAdmin,
     masterSettings,
@@ -114,12 +180,21 @@ const BusinessProfile: React.FC = () => {
     signInWithGoogle,
   } = useBusinesses();
 
+  const rawId = (() => {
+    if (id) return id;
+    if (typeof window !== 'undefined') {
+      const m = window.location.pathname.match(/\/business\/([^/?#]+)/i);
+      if (m?.[1]) return m[1];
+    }
+    return '';
+  })();
+
   const cleanId = (() => {
-    if (!id) return '';
+    if (!rawId) return '';
     try {
-      return decodeURIComponent(id).trim();
+      return decodeURIComponent(rawId).trim().replace(/\/+$/, '');
     } catch {
-      return id.trim();
+      return rawId.trim().replace(/\/+$/, '');
     }
   })();
 
@@ -130,23 +205,42 @@ const BusinessProfile: React.FC = () => {
     if (!targetId) return null;
     const lower = targetId.toLowerCase();
     const targetSlug = slugifyBusinessId(targetId);
+    const loose = normalizeLooseSlug(targetId);
 
-    const fromLive =
-      liveList.find((b) => b.id === targetId) ||
-      liveList.find((b) => b.id.toLowerCase() === lower) ||
-      liveList.find((b) => slugifyBusinessId(b.name) === targetSlug) ||
-      null;
+    const matchInList = (list: Business[]): Business | null => {
+      const exact =
+        list.find((b) => b.id === targetId) ||
+        list.find((b) => b.id.toLowerCase() === lower) ||
+        list.find((b) => slugifyBusinessId(b.name) === targetSlug) ||
+        list.find((b) => normalizeLooseSlug(b.id) === loose) ||
+        list.find((b) => normalizeLooseSlug(b.name) === loose) ||
+        null;
+      if (exact) return exact;
+      if (loose.length >= 6) {
+        return (
+          list.find((b) => {
+            const bIdLoose = normalizeLooseSlug(b.id);
+            const bNameLoose = normalizeLooseSlug(b.name);
+            return (
+              (bIdLoose.length >= 6 &&
+                (loose.startsWith(bIdLoose) || bIdLoose.startsWith(loose))) ||
+              (bNameLoose.length >= 6 &&
+                (loose.startsWith(bNameLoose) || bNameLoose.startsWith(loose)))
+            );
+          }) || null
+        );
+      }
+      return null;
+    };
+
+    const fromLive = matchInList(liveList);
     if (fromLive) {
       return fromLive.isDemo
         ? { ...fromLive, isDemo: true, isVerified: false }
         : fromLive;
     }
 
-    const fromDemo =
-      mockBusinesses.find((b) => b.id === targetId) ||
-      mockBusinesses.find((b) => b.id.toLowerCase() === lower) ||
-      mockBusinesses.find((b) => slugifyBusinessId(b.name) === targetSlug) ||
-      null;
+    const fromDemo = matchInList(mockBusinesses);
     if (fromDemo) {
       return { ...fromDemo, isDemo: true, isVerified: false };
     }
@@ -156,6 +250,8 @@ const BusinessProfile: React.FC = () => {
 
   const businessesRef = useRef<Business[]>(businesses);
   businessesRef.current = businesses;
+  const contextLoadingRef = useRef<boolean>(contextLoading);
+  contextLoadingRef.current = contextLoading;
 
   const { isBlocked } = useBlockedUgc(user?.uid);
   const [business, setBusiness] = useState<Business | null>(() => {
@@ -163,6 +259,7 @@ const BusinessProfile: React.FC = () => {
   });
   const [loading, setLoading] = useState(true);
   const [notFoundError, setNotFoundError] = useState(false);
+  const [cloudCheckDone, setCloudCheckDone] = useState(false);
   const [copied, setCopied] = useState(false);
   const [addressCopied, setAddressCopied] = useState(false);
   const [qrLinkCopied, setQrLinkCopied] = useState(false);
@@ -207,17 +304,68 @@ const BusinessProfile: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+    let resolvedFromCloud = false;
+    let restTried = false;
+
     if (!cleanId) {
       setBusiness(null);
       setLoading(false);
+      setCloudCheckDone(true);
       setNotFoundError(true);
       return;
     }
 
-    const resolveFallback = () => {
+    setCloudCheckDone(false);
+
+    const applyFallbackOrWait = () => {
+      if (cancelled || resolvedFromCloud) return;
+      setCloudCheckDone(true);
       const fallback = findFallbackBusiness(cleanId, businessesRef.current);
-      setBusiness(fallback);
-      setNotFoundError(!fallback);
+      if (fallback) {
+        setBusiness(fallback);
+        setNotFoundError(false);
+        setLoading(false);
+        return;
+      }
+      // Wait for BusinessContext active list before declaring Not Found
+      if (contextLoadingRef.current) {
+        setLoading(true);
+        setNotFoundError(false);
+        return;
+      }
+      setBusiness(null);
+      setNotFoundError(true);
+      setLoading(false);
+    };
+
+    const attemptRestFallback = async () => {
+      if (restTried || cancelled || resolvedFromCloud) return;
+      restTried = true;
+      const restDoc = await fetchBusinessViaRest(cleanId);
+      if (cancelled || resolvedFromCloud) return;
+      if (restDoc) {
+        resolvedFromCloud = true;
+        setCloudCheckDone(true);
+        setBusiness(restDoc);
+        setNotFoundError(false);
+        setLoading(false);
+        return;
+      }
+      const looseDocId = normalizeLooseSlug(cleanId);
+      if (looseDocId && looseDocId !== cleanId) {
+        const altRestDoc = await fetchBusinessViaRest(looseDocId);
+        if (cancelled || resolvedFromCloud) return;
+        if (altRestDoc) {
+          resolvedFromCloud = true;
+          setCloudCheckDone(true);
+          setBusiness(altRestDoc);
+          setNotFoundError(false);
+          setLoading(false);
+          return;
+        }
+      }
+      applyFallbackOrWait();
     };
 
     // Immediately show any matching live/demo business to avoid blank flicker
@@ -225,51 +373,89 @@ const BusinessProfile: React.FC = () => {
     if (instantMatch) {
       setBusiness(instantMatch);
       setNotFoundError(false);
+      setLoading(false);
+    } else {
+      setLoading(true);
+      setNotFoundError(false);
     }
 
     if (!/^[a-zA-Z0-9_\-]+$/.test(cleanId)) {
-      resolveFallback();
-      setLoading(false);
-      return;
+      void attemptRestFallback();
+      return () => {
+        cancelled = true;
+      };
     }
 
-    setLoading(!instantMatch);
-    setNotFoundError(false);
+    // Fire a lightweight direct REST GET immediately if we don't have a cached match,
+    // so restricted mobile QR-scanner WebViews never get stuck waiting on WebChannel.
+    if (!instantMatch) {
+      void attemptRestFallback();
+    }
 
     const ref = doc(db, 'businesses', cleanId);
     const unsubscribe = onSnapshot(
       ref,
       (snap) => {
+        if (cancelled) return;
+        const fromCache = snap.metadata.fromCache;
         if (snap.exists()) {
+          resolvedFromCloud = true;
+          setCloudCheckDone(true);
           const data = { ...(snap.data() as Business), id: snap.id };
           setBusiness(data);
           setNotFoundError(false);
+          setLoading(false);
+        } else if (!fromCache) {
+          // Confirmed missing from server — try loose REST & fallback match
+          void attemptRestFallback();
         } else {
-          // Always fall back to live context or DEMO sample profile
-          resolveFallback();
+          // Empty local cache snapshot — verify directly with server before failing
+          void getDocFromServer(ref)
+            .then((srvSnap) => {
+              if (cancelled || resolvedFromCloud) return;
+              if (srvSnap.exists()) {
+                resolvedFromCloud = true;
+                setCloudCheckDone(true);
+                setBusiness({ ...(srvSnap.data() as Business), id: srvSnap.id });
+                setNotFoundError(false);
+                setLoading(false);
+              } else {
+                void attemptRestFallback();
+              }
+            })
+            .catch(() => {
+              void attemptRestFallback();
+            });
         }
-        setLoading(false);
       },
       () => {
-        // Inactive/inaccessible listing or demo profile — fall back to live/sample profile
-        resolveFallback();
-        setLoading(false);
+        if (cancelled) return;
+        // onSnapshot error (e.g., carrier/WebView issue) — fall back to REST & live context
+        void attemptRestFallback();
       }
     );
 
-    return unsubscribe;
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, [cleanId]);
 
-  // If Firestore returned a miss before context businesses finished loading,
-  // re-check case-insensitive/slug match once live listings arrive.
+  // Once live context businesses finish loading, resolve any remaining pending/not-found
+  // state by matching exact, case-insensitive, loose slug, or prefix match.
   useEffect(() => {
-    if (!notFoundError || !cleanId || businesses.length === 0) return;
+    if (!cleanId) return;
+    if (business && !notFoundError) return;
     const match = findFallbackBusiness(cleanId, businesses);
     if (match) {
       setBusiness(match);
       setNotFoundError(false);
+      setLoading(false);
+    } else if (!contextLoading && cloudCheckDone && !business) {
+      setLoading(false);
+      setNotFoundError(true);
     }
-  }, [businesses, notFoundError, cleanId]);
+  }, [businesses, contextLoading, cloudCheckDone, business, notFoundError, cleanId]);
 
   const permanentUrl = `${getPublicSiteOrigin()}/business/${encodeURIComponent(
     (business?.id || cleanId).trim()
@@ -726,11 +912,16 @@ const BusinessProfile: React.FC = () => {
             <h2 className="text-2xl font-black text-brand-navy mb-2">
               {t.businessNotFound}
             </h2>
-            <p className="text-sm text-slate-500 mb-6">
+            <p className="text-sm text-slate-500 mb-3">
               {language === 'hi'
                 ? 'यह बिजनेस प्रोफाइल अभी उपलब्ध नहीं है, पेमेंट पेंडिंग है, या रिन्यूअल की जरूरत है। एक्टिवेशन के लिए +91 7047100343 पर संपर्क करें।'
                 : 'This business profile is inactive, pending payment verification, or expired. Contact +91 7047100343 to activate.'}
             </p>
+            {cleanId && (
+              <p className="text-[11px] font-mono text-slate-400 mb-5 break-all">
+                ID: {cleanId}
+              </p>
+            )}
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button
                 onClick={() => navigate('/directory')}
