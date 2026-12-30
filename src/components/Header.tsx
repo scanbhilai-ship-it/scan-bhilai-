@@ -154,15 +154,15 @@ const Header: React.FC = () => {
               </div>
             </div>
             <div className="flex flex-col leading-none min-w-0">
-              <div className="flex items-center gap-1">
-                <span className="text-base sm:text-lg font-black text-brand-navy tracking-tight">
+              <div className="flex items-center gap-1 whitespace-nowrap">
+                <span className="text-[15px] sm:text-lg font-black text-brand-navy tracking-tight">
                   Scan
                 </span>
-                <span className="text-base sm:text-lg font-black text-brand-green tracking-tight">
+                <span className="text-[15px] sm:text-lg font-black text-brand-green tracking-tight">
                   Bhilai
                 </span>
               </div>
-              <span className="text-[7px] sm:text-[8px] font-black text-slate-500 uppercase tracking-[0.1em] sm:tracking-[0.14em] mt-0.5 truncate max-w-[140px] sm:max-w-none">
+              <span className="text-[6.5px] sm:text-[8px] font-black text-slate-500 uppercase tracking-[0.08em] sm:tracking-[0.14em] mt-0.5 truncate max-w-[116px] sm:max-w-none">
                 LOCAL TRUST • DIGITAL GROWTH
               </span>
             </div>
@@ -236,10 +236,13 @@ const Header: React.FC = () => {
             <button
               type="button"
               onClick={handleUserPanelClick}
-              className="inline-flex items-center gap-1 sm:gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 sm:px-3 py-1.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shadow-sm active:scale-95"
+              className="inline-flex items-center gap-1 sm:gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-2 sm:px-3 py-1.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shadow-sm active:scale-95 flex-shrink-0"
             >
               <User className="h-3 w-3 sm:h-3.5 sm:w-3.5 flex-shrink-0" />
-              <span>{isHi ? 'यूज़र पैनल' : 'User Panel'}</span>
+              <span>
+                <span className="hidden sm:inline">{isHi ? 'यूज़र ' : 'User '}</span>
+                {isHi ? 'पैनल' : 'Panel'}
+              </span>
             </button>
 
             <button

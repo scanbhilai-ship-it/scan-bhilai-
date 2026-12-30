@@ -115,7 +115,7 @@ export const MAIN_CATEGORIES: MainCategoryDef[] = [
     iconBg: 'bg-blue-900 text-white',
     softBg: 'bg-blue-50/80',
     borderAccent: 'border-blue-300 hover:border-blue-800',
-    cardBorder: 'border-blue-900/75 hover:border-blue-900',
+    cardBorder: 'border-blue-800 hover:border-blue-950',
     image: '/categories/hotels_dining.jpg',
     textAccent: 'text-blue-900',
     subcategories: [
@@ -138,7 +138,7 @@ export const MAIN_CATEGORIES: MainCategoryDef[] = [
     iconBg: 'bg-rose-700 text-white',
     softBg: 'bg-rose-50/80',
     borderAccent: 'border-rose-300 hover:border-rose-700',
-    cardBorder: 'border-rose-700/80 hover:border-rose-700',
+    cardBorder: 'border-rose-700 hover:border-rose-800',
     image: '/categories/hospitals_medical.jpg',
     textAccent: 'text-rose-800',
     subcategories: [
@@ -161,7 +161,7 @@ export const MAIN_CATEGORIES: MainCategoryDef[] = [
     iconBg: 'bg-cyan-700 text-white',
     softBg: 'bg-cyan-50/80',
     borderAccent: 'border-cyan-300 hover:border-cyan-700',
-    cardBorder: 'border-cyan-700/80 hover:border-cyan-700',
+    cardBorder: 'border-cyan-700 hover:border-cyan-800',
     image: '/categories/optical_eyecare.jpg',
     textAccent: 'text-cyan-900',
     subcategories: [
@@ -183,7 +183,7 @@ export const MAIN_CATEGORIES: MainCategoryDef[] = [
     iconBg: 'bg-amber-600 text-white',
     softBg: 'bg-amber-50/80',
     borderAccent: 'border-amber-300 hover:border-amber-600',
-    cardBorder: 'border-amber-600/85 hover:border-amber-600',
+    cardBorder: 'border-amber-600 hover:border-amber-700',
     image: '/categories/jewellery_luxury.jpg',
     textAccent: 'text-amber-900',
     subcategories: [
@@ -205,7 +205,7 @@ export const MAIN_CATEGORIES: MainCategoryDef[] = [
     iconBg: 'bg-slate-800 text-white',
     softBg: 'bg-slate-100/80',
     borderAccent: 'border-slate-300 hover:border-slate-800',
-    cardBorder: 'border-slate-800/75 hover:border-slate-800',
+    cardBorder: 'border-slate-800 hover:border-slate-950',
     image: '/categories/properties.jpg',
     textAccent: 'text-slate-900',
     directRoute: '/properties',
@@ -229,7 +229,7 @@ export const MAIN_CATEGORIES: MainCategoryDef[] = [
     iconBg: 'bg-indigo-700 text-white',
     softBg: 'bg-indigo-50/80',
     borderAccent: 'border-indigo-300 hover:border-indigo-700',
-    cardBorder: 'border-indigo-700/80 hover:border-indigo-700',
+    cardBorder: 'border-indigo-700 hover:border-indigo-800',
     image: '/categories/jobs_career.jpg',
     textAccent: 'text-indigo-900',
     directRoute: '/jobs',
@@ -253,7 +253,7 @@ export const MAIN_CATEGORIES: MainCategoryDef[] = [
     iconBg: 'bg-zinc-800 text-white',
     softBg: 'bg-zinc-100/80',
     borderAccent: 'border-zinc-300 hover:border-zinc-800',
-    cardBorder: 'border-zinc-800/75 hover:border-zinc-800',
+    cardBorder: 'border-zinc-800 hover:border-zinc-950',
     image: '/categories/automobiles_transport.jpg',
     textAccent: 'text-zinc-900',
     subcategories: [
@@ -276,7 +276,7 @@ export const MAIN_CATEGORIES: MainCategoryDef[] = [
     iconBg: 'bg-sky-800 text-white',
     softBg: 'bg-sky-50/80',
     borderAccent: 'border-sky-300 hover:border-sky-800',
-    cardBorder: 'border-sky-800/80 hover:border-sky-800',
+    cardBorder: 'border-sky-800 hover:border-sky-900',
     image: '/categories/electronics_appliances.jpg',
     textAccent: 'text-sky-900',
     subcategories: [
@@ -298,7 +298,7 @@ export const MAIN_CATEGORIES: MainCategoryDef[] = [
     iconBg: 'bg-emerald-700 text-white',
     softBg: 'bg-emerald-50/80',
     borderAccent: 'border-emerald-300 hover:border-emerald-700',
-    cardBorder: 'border-emerald-700/80 hover:border-emerald-700',
+    cardBorder: 'border-emerald-700 hover:border-emerald-800',
     image: '/categories/home_services.jpg',
     textAccent: 'text-emerald-900',
     directRoute: '/services',
@@ -321,7 +321,7 @@ export const MAIN_CATEGORIES: MainCategoryDef[] = [
     iconBg: 'bg-lime-700 text-white',
     softBg: 'bg-lime-50/80',
     borderAccent: 'border-lime-300 hover:border-lime-700',
-    cardBorder: 'border-lime-700/80 hover:border-lime-700',
+    cardBorder: 'border-lime-700 hover:border-lime-800',
     image: '/categories/grocery_kirana.jpg',
     textAccent: 'text-lime-900',
     subcategories: [
@@ -343,7 +343,7 @@ export const MAIN_CATEGORIES: MainCategoryDef[] = [
     iconBg: 'bg-stone-700 text-white',
     softBg: 'bg-stone-100/80',
     borderAccent: 'border-stone-300 hover:border-stone-700',
-    cardBorder: 'border-stone-700/80 hover:border-stone-700',
+    cardBorder: 'border-stone-700 hover:border-stone-800',
     image: '/categories/hardware_construction.jpg',
     textAccent: 'text-stone-900',
     subcategories: [
@@ -365,7 +365,7 @@ export const MAIN_CATEGORIES: MainCategoryDef[] = [
     iconBg: 'bg-violet-800 text-white',
     softBg: 'bg-violet-50/80',
     borderAccent: 'border-violet-300 hover:border-violet-800',
-    cardBorder: 'border-violet-800/80 hover:border-violet-800',
+    cardBorder: 'border-violet-800 hover:border-violet-900',
     image: '/categories/education_coaching.jpg',
     textAccent: 'text-violet-900',
     subcategories: [
@@ -387,7 +387,7 @@ export const MAIN_CATEGORIES: MainCategoryDef[] = [
     iconBg: 'bg-fuchsia-700 text-white',
     softBg: 'bg-fuchsia-50/80',
     borderAccent: 'border-fuchsia-300 hover:border-fuchsia-700',
-    cardBorder: 'border-fuchsia-700/80 hover:border-fuchsia-700',
+    cardBorder: 'border-fuchsia-700 hover:border-fuchsia-800',
     image: '/categories/salon_beauty_fashion.jpg',
     textAccent: 'text-fuchsia-900',
     subcategories: [
@@ -409,7 +409,7 @@ export const MAIN_CATEGORIES: MainCategoryDef[] = [
     iconBg: 'bg-brand-navy text-white',
     softBg: 'bg-slate-100/80',
     borderAccent: 'border-slate-300 hover:border-brand-navy',
-    cardBorder: 'border-brand-navy/85 hover:border-brand-navy',
+    cardBorder: 'border-brand-navy hover:border-brand-navy',
     image: '/categories/professional_digital.jpg',
     textAccent: 'text-brand-navy',
     subcategories: [

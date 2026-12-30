@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "Scan Bhilai — Smart QR Business Network",
+  "short_name": "Scan Bhilai",
+  "description": "Bhilai-Durg local trusted business directory, offers, jobs, properties, and direct in-app chat.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#031B39",
+  "background_color": "#031B39",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

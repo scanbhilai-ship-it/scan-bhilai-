@@ -9,6 +9,7 @@ import ShareCopyButtons from '../components/ShareCopyButtons';
 import StartChatButton from '../components/StartChatButton';
 import ReportModal from '../components/ReportModal';
 import CategoryThumb from '../components/CategoryThumb';
+import ErrorBoundary from '../components/ErrorBoundary';
 import OffersVideoReelStrip, { type OfferReelItem } from '../components/OffersVideoReelStrip';
 import { MAIN_CATEGORIES, normalizeCategoryId } from '../data/categories';
 import { blockUgcTarget, useBlockedUgc } from '../utils/moderationStorage';
@@ -498,9 +499,12 @@ const Home: React.FC = () => {
         )}
 
         {/* 2. Featured Ads & Live Profiles Auto-Sliding Banner (right below Header Search Bar) */}
-        <VipBannerCarousel businesses={carouselBusinesses} />
+        <ErrorBoundary variant="section" label="Featured Banner">
+          <VipBannerCarousel businesses={carouselBusinesses} />
+        </ErrorBoundary>
 
         {/* 3. 'Browse Categories' 2-Row Left-Right Scrollable Icon Bar (right below Banner) */}
+        <ErrorBoundary variant="section" label="Browse Categories">
         <section className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-5">
           <div className="flex items-center justify-between mb-3 gap-2">
             <h2 className="text-sm sm:text-base font-black text-brand-navy uppercase tracking-wider flex items-center gap-2 min-w-0">
@@ -539,7 +543,7 @@ const Home: React.FC = () => {
 
           <div
             ref={categorySliderRef}
-            className="grid grid-rows-2 grid-flow-col auto-cols-[96px] sm:auto-cols-[118px] gap-2.5 sm:gap-3 overflow-x-auto pb-2.5 snap-x snap-mandatory scroll-smooth scrollbar-hide"
+            className="grid grid-rows-2 grid-flow-col auto-cols-[164px] sm:auto-cols-[192px] gap-2 sm:gap-2.5 overflow-x-auto pb-2 snap-x snap-mandatory scroll-smooth scrollbar-hide"
           >
             {[
               {
@@ -547,22 +551,22 @@ const Home: React.FC = () => {
                 id: 'explore_all',
                 label: language === 'hi' ? 'सभी देखें' : 'Explore All',
                 image: '/categories/explore_all.jpg',
-                cardBorder: 'border-brand-navy/85 hover:border-brand-navy',
-                softBg: 'bg-slate-100/90',
+                cardBorder: 'border-brand-navy hover:border-brand-navy',
+                softBg: 'bg-slate-100/95',
                 textAccent: 'text-brand-navy',
                 badge: 'bg-brand-navy text-white',
-                fallbackIcon: <Store className="h-6 w-6" />,
+                fallbackIcon: <Store className="h-5 w-5" />,
               },
               {
                 to: '/offers',
                 id: 'offers',
                 label: language === 'hi' ? 'ऑफर्स' : 'Offers',
                 image: '/categories/offers.jpg',
-                cardBorder: 'border-emerald-600/85 hover:border-emerald-600',
-                softBg: 'bg-emerald-50/90',
+                cardBorder: 'border-emerald-600 hover:border-emerald-700',
+                softBg: 'bg-emerald-50',
                 textAccent: 'text-emerald-900',
                 badge: 'bg-emerald-600 text-white',
-                fallbackIcon: <Tag className="h-6 w-6" />,
+                fallbackIcon: <Tag className="h-5 w-5" />,
               },
               ...MAIN_CATEGORIES.map((cat) => ({
                 to: cat.directRoute || `/category/${cat.id}`,
@@ -579,9 +583,9 @@ const Home: React.FC = () => {
               <Link
                 key={item.to}
                 to={item.to}
-                className={`group snap-start bg-white rounded-2xl border-2 overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all active:scale-95 min-w-0 ${item.cardBorder}`}
+                className={`group snap-start bg-white rounded-xl border-[3px] overflow-hidden flex flex-row items-stretch h-[54px] sm:h-[60px] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all active:scale-95 min-w-0 ${item.cardBorder}`}
               >
-                <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100 flex-shrink-0">
+                <div className="relative w-[56px] sm:w-[66px] h-full overflow-hidden bg-slate-100 border-r border-black/10 flex-shrink-0">
                   <CategoryThumb
                     imageSrc={item.image}
                     alt={item.label}
@@ -589,15 +593,15 @@ const Home: React.FC = () => {
                     iconBg={item.badge}
                     fallbackIcon={item.fallbackIcon}
                     imgClassName="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    iconClassName="h-6 w-6"
+                    iconClassName="h-5 w-5"
                     eager
                   />
                 </div>
                 <div
-                  className={`flex-1 flex items-center justify-center px-1.5 py-1.5 text-center border-t border-black/10 ${item.softBg}`}
+                  className={`flex-1 min-w-0 flex items-center px-2 sm:px-2.5 text-left ${item.softBg}`}
                 >
                   <span
-                    className={`text-[10px] sm:text-[11px] font-black leading-tight line-clamp-2 break-words ${item.textAccent}`}
+                    className={`text-[12px] sm:text-[13px] font-black leading-tight line-clamp-2 break-words tracking-tight ${item.textAccent}`}
                   >
                     {item.label}
                   </span>
@@ -608,27 +612,32 @@ const Home: React.FC = () => {
             {/* Right-end 'View All →' Arrow Button inside the 2-row horizontal slider */}
             <Link
               to="/categories"
-              className="group row-span-2 snap-end bg-gradient-to-b from-brand-navy via-emerald-900 to-brand-green rounded-2xl border-2 border-amber-400/90 p-3 flex flex-col items-center justify-center gap-2.5 text-center shadow-md hover:shadow-lg transition-all active:scale-95 min-w-0"
+              className="group row-span-2 snap-end bg-gradient-to-b from-brand-navy via-emerald-900 to-brand-green rounded-xl border-[3px] border-amber-400 px-3 py-2 flex flex-row items-center justify-center gap-2.5 text-left shadow-md hover:shadow-lg transition-all active:scale-95 min-w-0"
             >
-              <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-amber-400 group-hover:bg-amber-300 text-brand-navy flex items-center justify-center shadow group-hover:translate-x-0.5 transition-all flex-shrink-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-amber-400 group-hover:bg-amber-300 text-brand-navy flex items-center justify-center shadow group-hover:translate-x-0.5 transition-all flex-shrink-0">
                 <ArrowRight className="h-5 w-5 stroke-[2.75]" />
               </div>
-              <span className="text-[11px] sm:text-xs font-black text-white uppercase tracking-wide leading-tight break-words">
-                {language === 'hi' ? 'सभी देखें' : 'View All'}
-              </span>
-              <span className="text-[9px] font-bold text-emerald-200 uppercase tracking-wider">
-                {language === 'hi' ? 'सब श्रेणियाँ' : 'See All →'}
-              </span>
+              <div className="min-w-0">
+                <span className="block text-[12px] sm:text-[13px] font-black text-white uppercase tracking-wide leading-tight">
+                  {language === 'hi' ? 'सभी देखें' : 'View All'}
+                </span>
+                <span className="block text-[10px] font-bold text-emerald-200 leading-tight mt-0.5">
+                  {language === 'hi' ? 'सब श्रेणियाँ' : 'All 14 →'}
+                </span>
+              </div>
             </Link>
           </div>
         </section>
+        </ErrorBoundary>
 
         {/* 3b. 2.5x Tall Short-Video Offers & Weekly Quiz Sliding Patti */}
-        <OffersVideoReelStrip
-          items={tickerItems}
-          language={language}
-          onQuizClick={scrollToWeeklyQuiz}
-        />
+        <ErrorBoundary variant="section" label="Offers Video Slider">
+          <OffersVideoReelStrip
+            items={tickerItems}
+            language={language}
+            onQuizClick={scrollToWeeklyQuiz}
+          />
+        </ErrorBoundary>
 
         {/* 4. Hero Section & 4 Main Action Buttons */}
         <section className="relative bg-white pt-7 pb-10 mt-5 overflow-hidden border-y border-slate-100">
@@ -897,7 +906,9 @@ const Home: React.FC = () => {
         </section>
 
         {/* 5b. Automated Sponsored Bhilai-Durg Weekly Quiz Contest + Wall of Winners */}
-        <WeeklyQuizSection />
+        <ErrorBoundary variant="section" label="Weekly Quiz">
+          <WeeklyQuizSection />
+        </ErrorBoundary>
 
         {/* 6. 4 Quick Action Cards: Need a Service, Local Jobs, Property Finder, Business Opportunities */}
         <section className="max-w-7xl mx-auto mt-8 px-4 sm:px-6 lg:px-8">

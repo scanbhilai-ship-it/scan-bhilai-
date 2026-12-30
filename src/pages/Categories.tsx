@@ -235,7 +235,7 @@ const Categories: React.FC = () => {
                     key={cat.id}
                     type="button"
                     onClick={() => handleSelectCategory(cat.id)}
-                    className={`group text-left bg-white rounded-2xl border-2 overflow-hidden transition-all flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                    className={`group text-left bg-white rounded-2xl border-[3px] overflow-hidden transition-all flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                       isSelected
                         ? `${cat.cardBorder} ring-2 ring-offset-2 ring-emerald-400/70 shadow-lg -translate-y-0.5`
                         : `${cat.cardBorder} shadow-sm hover:shadow-md hover:-translate-y-0.5`
@@ -254,7 +254,7 @@ const Categories: React.FC = () => {
 
                     <div className={`p-4 flex flex-col gap-2.5 flex-1 ${cat.softBg}`}>
                       <div className="flex items-start justify-between gap-2">
-                        <h2 className={`text-base font-black leading-snug tracking-tight ${cat.textAccent}`}>
+                        <h2 className={`text-[17px] sm:text-lg font-black leading-snug tracking-tight ${cat.textAccent}`}>
                           {title}
                         </h2>
                         <span className="text-[11px] font-bold text-slate-600 tabular-nums whitespace-nowrap pt-0.5">

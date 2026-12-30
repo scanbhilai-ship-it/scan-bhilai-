@@ -1,97 +1,86 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'fs';
 import path from 'path';
-import {defineConfig, loadEnv} from 'vite';
-import {VitePWA} from 'vite-plugin-pwa';
+import {defineConfig, loadEnv, type Plugin} from 'vite';
+
+function lucideDirectImports(): Plugin {
+  const exportMap = new Map<string, string>();
+  const lucideEntryPath = path.resolve(
+    __dirname,
+    'node_modules/lucide-react/dist/esm/lucide-react.js'
+  );
+  if (fs.existsSync(lucideEntryPath)) {
+    const content = fs.readFileSync(lucideEntryPath, 'utf8');
+    for (const match of content.matchAll(
+      /export\s*\{([^}]+)\}\s*from\s*'(\.\/icons\/[^']+)';/g
+    )) {
+      const iconPath = match[2].replace(/^\.\//, '');
+      for (const part of match[1].split(',')) {
+        const asMatch = part.trim().match(/default\s+as\s+(\w+)/);
+        if (asMatch) {
+          exportMap.set(asMatch[1], `lucide-react/dist/esm/${iconPath}`);
+        }
+      }
+    }
+  }
+
+  return {
+    name: 'lucide-direct-imports',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, id) {
+      if (exportMap.size === 0) return null;
+      if (!code.includes('lucide-react') || id.includes('node_modules')) return null;
+      if (!/\.(?:ts|tsx|js|jsx)$/.test(id)) return null;
+
+      let changed = false;
+      const transformed = code.replace(
+        /import\s+(type\s+)?\{([^}]+)\}\s*from\s*['"]lucide-react['"];?/g,
+        (fullMatch, typeKeyword: string | undefined, specifiers: string) => {
+          if (typeKeyword) return fullMatch;
+          const directLines: string[] = [];
+          const remaining: string[] = [];
+
+          for (const raw of specifiers.split(',')) {
+            const cleaned = raw.trim();
+            if (!cleaned) continue;
+            if (cleaned.startsWith('type ')) {
+              remaining.push(cleaned);
+              continue;
+            }
+            const [origRaw, localRaw] = cleaned.split(/\s+as\s+/);
+            const orig = origRaw.trim();
+            const local = (localRaw || orig).trim();
+            const target = exportMap.get(orig);
+            if (target) {
+              directLines.push(`import ${local} from '${target}';`);
+            } else {
+              remaining.push(cleaned);
+            }
+          }
+
+          if (directLines.length === 0) return fullMatch;
+          changed = true;
+          if (remaining.length > 0) {
+            directLines.push(`import { ${remaining.join(', ')} } from 'lucide-react';`);
+          }
+          return directLines.join('\n');
+        }
+      );
+
+      return changed ? { code: transformed, map: null } : null;
+    },
+  };
+}
 
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
   return {
     plugins: [
+      lucideDirectImports(),
       react(),
       tailwindcss(),
-      VitePWA({
-        registerType: 'autoUpdate',
-        includeAssets: [
-          'icon.svg',
-          'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
-        ],
-        manifest: {
-          id: '/',
-          name: 'Scan Bhilai — Smart QR Business Network',
-          short_name: 'Scan Bhilai',
-          description:
-            'Bhilai-Durg local trusted business directory, offers, jobs, properties, and direct in-app chat.',
-          theme_color: '#031B39',
-          background_color: '#031B39',
-          display: 'standalone',
-          start_url: '/',
-          scope: '/',
-          icons: [
-            {
-              src: '/pwa-192x192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-maskable-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
-            },
-          ],
-        },
-        workbox: {
-          skipWaiting: true,
-          clientsClaim: true,
-          cleanupOutdatedCaches: true,
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,webp,svg,woff,woff2}'],
-          runtimeCaching: [
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-          ],
-        },
-        devOptions: {
-          enabled: false,
-        },
-      }),
     ],
     define: {
       'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
@@ -99,6 +88,25 @@ export default defineConfig(({mode}) => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
+      },
+    },
+    build: {
+      target: 'es2020',
+      reportCompressedSize: false,
+      chunkSizeWarningLimit: 900,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('firebase')) return 'vendor-firebase';
+            if (id.includes('react-router') || id.includes('/react/') || id.includes('/react-dom/')) {
+              return 'vendor-react';
+            }
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('motion') || id.includes('framer-motion')) return 'vendor-motion';
+            return undefined;
+          },
+        },
       },
     },
     server: {
