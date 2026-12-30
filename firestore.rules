@@ -37,6 +37,10 @@ service cloud.firestore {
 
     function isValidCategory(category) {
       return category in [
+        'hotels_dining', 'hospitals_medical', 'optical_eyecare', 'jewellery_luxury',
+        'properties', 'jobs_career', 'automobiles_transport', 'electronics_appliances',
+        'home_services', 'grocery_kirana', 'hardware_construction', 'education_coaching',
+        'salon_beauty_fashion', 'professional_digital',
         'property', 'hotels', 'industrial', 'shops', 'repair', 'education',
         'health', 'electronics', 'transport', 'food', 'wedding', 'gym',
         'auto', 'beauty', 'more'
@@ -104,7 +108,7 @@ service cloud.firestore {
         'ownerId', 'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'id', 'name', 'category', 'phone', 'whatsapp', 'location', 'address',
+        'id', 'name', 'category', 'subcategory', 'phone', 'whatsapp', 'location', 'address',
         'timings', 'description', 'descriptionHi', 'offerTitle', 'offerBadge',
         'image', 'rating', 'reviews', 'isVerified', 'isFeatured', 'isActive',
         'plan', 'billingCycle', 'planAmount', 'paymentStatus', 'paymentRef', 'validUntil',
@@ -117,6 +121,7 @@ service cloud.firestore {
       isValidId(data.id) &&
       isSafeText(data.name, 120) && data.name.size() >= 2 &&
       data.category is string && isValidCategory(data.category) &&
+      (!('subcategory' in data) || isSafeText(data.subcategory, 100)) &&
       data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20 && data.phone.matches('^[0-9+\\-\\s()]{7,20}$') &&
       data.whatsapp is string && data.whatsapp.size() >= 7 && data.whatsapp.size() <= 20 && data.whatsapp.matches('^[0-9+\\-\\s()]{7,20}$') &&
       isSafeOptionalHttpUrl(data.location, 500) &&

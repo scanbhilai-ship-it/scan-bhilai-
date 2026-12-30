@@ -8,6 +8,8 @@ import WeeklyQuizSection from '../components/WeeklyQuizSection';
 import ShareCopyButtons from '../components/ShareCopyButtons';
 import StartChatButton from '../components/StartChatButton';
 import ReportModal from '../components/ReportModal';
+import CategoryIcon from '../components/CategoryIcon';
+import { MAIN_CATEGORIES, normalizeCategoryId } from '../data/categories';
 import { blockUgcTarget, useBlockedUgc } from '../utils/moderationStorage';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
@@ -235,23 +237,12 @@ const Home: React.FC = () => {
     }
   };
 
-  const categories = [
-    { id: 'property', icon: <HomeIcon className="h-5 w-5" />, label: t.categories.property, color: 'bg-indigo-900' },
-    { id: 'hotels', icon: <Hotel className="h-5 w-5" />, label: t.categories.hotels, color: 'bg-blue-800' },
-    { id: 'industrial', icon: <Settings className="h-5 w-5" />, label: t.categories.industrial, color: 'bg-slate-700' },
-    { id: 'shops', icon: <ShoppingBag className="h-5 w-5" />, label: t.categories.shops, color: 'bg-pink-600' },
-    { id: 'repair', icon: <Wrench className="h-5 w-5" />, label: t.categories.repair, color: 'bg-emerald-600' },
-    { id: 'education', icon: <GraduationCap className="h-5 w-5" />, label: t.categories.education, color: 'bg-indigo-600' },
-    { id: 'health', icon: <Stethoscope className="h-5 w-5" />, label: t.categories.health, color: 'bg-red-600' },
-    { id: 'electronics', icon: <Smartphone className="h-5 w-5" />, label: t.categories.electronics, color: 'bg-indigo-800' },
-    { id: 'transport', icon: <Truck className="h-5 w-5" />, label: t.categories.transport, color: 'bg-amber-600' },
-    { id: 'food', icon: <Utensils className="h-5 w-5" />, label: t.categories.food, color: 'bg-orange-600' },
-    { id: 'wedding', icon: <Camera className="h-5 w-5" />, label: t.categories.wedding, color: 'bg-pink-600' },
-    { id: 'gym', icon: <Dumbbell className="h-5 w-5" />, label: t.categories.gym, color: 'bg-emerald-600' },
-    { id: 'auto', icon: <Car className="h-5 w-5" />, label: t.categories.auto, color: 'bg-slate-800' },
-    { id: 'beauty', icon: <Sparkles className="h-5 w-5" />, label: t.categories.beauty, color: 'bg-purple-600' },
-    { id: 'more', icon: <Plus className="h-5 w-5" />, label: t.categories.more, color: 'bg-slate-400' },
-  ];
+  const categories = MAIN_CATEGORIES.map((cat) => ({
+    id: cat.id,
+    icon: <CategoryIcon categoryId={cat.id} className="h-5 w-5" />,
+    label: language === 'hi' ? cat.shortHi : cat.shortEn,
+    color: cat.iconBg,
+  }));
 
   // Strictly Real Live Ads FIRST (VIP -> PRO -> Starter -> Free), followed by ALL 16 Demo Profiles
   const sortRealFirstThenDemos = (list: Business[]) => {
@@ -402,11 +393,13 @@ const Home: React.FC = () => {
   const allMasterBusinesses = useMemo(() => {
     return liveBusinesses.filter((b) => {
       const matchesCat =
-        masterFilterCategory === 'all' || b.category === masterFilterCategory;
+        masterFilterCategory === 'all' ||
+        normalizeCategoryId(b.category) === normalizeCategoryId(masterFilterCategory);
       const q = searchQuery.trim().toLowerCase();
       const matchesSearch =
         !q ||
         b.name.toLowerCase().includes(q) ||
+        (b.subcategory || '').toLowerCase().includes(q) ||
         b.description.toLowerCase().includes(q) ||
         (b.descriptionHi || '').toLowerCase().includes(q) ||
         getDisplayAddress(b).toLowerCase().includes(q);
@@ -538,106 +531,16 @@ const Home: React.FC = () => {
               },
               {
                 to: '/offers',
-                label: language === 'hi' ? 'ऑफर्स' : 'Local Offers',
+                label: language === 'hi' ? 'ऑफर्स' : 'Offers',
                 icon: <Tag className="h-4 w-4 sm:h-5 sm:w-5" />,
                 badge: 'bg-emerald-600 text-white',
               },
-              {
-                to: '/category/education',
-                label: language === 'hi' ? 'शिक्षा' : 'Education',
-                icon: <GraduationCap className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-indigo-600 text-white',
-              },
-              {
-                to: '/category/food',
-                label: language === 'hi' ? 'फूड' : 'Food & Cafe',
-                icon: <Utensils className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-orange-500 text-white',
-              },
-              {
-                to: '/category/health',
-                label: language === 'hi' ? 'मेडिकल' : 'Medical',
-                icon: <Stethoscope className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-rose-600 text-white',
-              },
-              {
-                to: '/services',
-                label: language === 'hi' ? 'सर्विसेज' : 'Services',
-                icon: <Wrench className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-teal-600 text-white',
-              },
-              {
-                to: '/properties',
-                label: language === 'hi' ? 'प्रॉपर्टी' : 'Real Estate',
-                icon: <Building2 className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-slate-700 text-white',
-              },
-              {
-                to: '/opportunities',
-                label: language === 'hi' ? 'व्यापार अवसर' : 'Business Opportunity',
-                icon: <Handshake className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-amber-500 text-brand-navy',
-              },
-              {
-                to: '/category/hotels',
-                label: t.categories.hotels,
-                icon: <Hotel className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-blue-800 text-white',
-              },
-              {
-                to: '/category/shops',
-                label: t.categories.shops,
-                icon: <ShoppingBag className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-pink-600 text-white',
-              },
-              {
-                to: '/category/repair',
-                label: t.categories.repair,
-                icon: <Wrench className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-emerald-700 text-white',
-              },
-              {
-                to: '/category/electronics',
-                label: t.categories.electronics,
-                icon: <Smartphone className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-indigo-800 text-white',
-              },
-              {
-                to: '/category/transport',
-                label: t.categories.transport,
-                icon: <Truck className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-amber-600 text-white',
-              },
-              {
-                to: '/category/wedding',
-                label: t.categories.wedding,
-                icon: <Camera className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-fuchsia-600 text-white',
-              },
-              {
-                to: '/category/gym',
-                label: t.categories.gym,
-                icon: <Dumbbell className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-emerald-600 text-white',
-              },
-              {
-                to: '/category/auto',
-                label: t.categories.auto,
-                icon: <Car className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-slate-800 text-white',
-              },
-              {
-                to: '/category/beauty',
-                label: t.categories.beauty,
-                icon: <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-purple-600 text-white',
-              },
-              {
-                to: '/category/industrial',
-                label: t.categories.industrial,
-                icon: <Settings className="h-4 w-4 sm:h-5 sm:w-5" />,
-                badge: 'bg-slate-600 text-white',
-              },
+              ...MAIN_CATEGORIES.map((cat) => ({
+                to: cat.directRoute || `/category/${cat.id}`,
+                label: language === 'hi' ? cat.shortHi : cat.shortEn,
+                icon: <CategoryIcon categoryId={cat.id} className="h-4 w-4 sm:h-5 sm:w-5" />,
+                badge: cat.iconBg,
+              })),
             ].map((item) => (
               <Link
                 key={item.to}
@@ -1178,9 +1081,7 @@ const Home: React.FC = () => {
             >
               {t.all} ({liveBusinesses.length})
             </button>
-            {categories
-              .filter((c) => c.id !== 'more')
-              .map((cat) => (
+            {categories.map((cat) => (
                 <button
                   type="button"
                   key={cat.id}

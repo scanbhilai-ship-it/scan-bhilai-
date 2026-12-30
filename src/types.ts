@@ -77,6 +77,20 @@ export function getCycleShortLabel(cycle: BillingCycle, language: 'en' | 'hi'): 
 export const CITIES = ['Bhilai', 'Durg', 'Rajnandgaon'] as const;
 
 export type CategoryType =
+  | 'hotels_dining'
+  | 'hospitals_medical'
+  | 'optical_eyecare'
+  | 'jewellery_luxury'
+  | 'properties'
+  | 'jobs_career'
+  | 'automobiles_transport'
+  | 'electronics_appliances'
+  | 'home_services'
+  | 'grocery_kirana'
+  | 'hardware_construction'
+  | 'education_coaching'
+  | 'salon_beauty_fashion'
+  | 'professional_digital'
   | 'property'
   | 'hotels'
   | 'industrial'
@@ -97,6 +111,7 @@ export interface Business {
   id: string;
   name: string;
   category: CategoryType | string;
+  subcategory?: string;
   phone: string;
   whatsapp: string;
   location: string;

@@ -77,23 +77,18 @@ import {
   recordUsedUtr,
 } from '../utils/utrProtection';
 
-export const VALID_CATEGORIES = [
-  'property',
-  'hotels',
-  'industrial',
-  'shops',
-  'repair',
-  'education',
-  'health',
-  'electronics',
-  'transport',
-  'food',
-  'wedding',
-  'gym',
-  'auto',
-  'beauty',
-  'more',
-] as const;
+import {
+  MAIN_CATEGORY_IDS,
+  LEGACY_CATEGORY_IDS,
+  normalizeCategoryId,
+} from '../data/categories';
+
+export const VALID_CATEGORIES = MAIN_CATEGORY_IDS;
+
+const ALL_ACCEPTED_CATEGORIES = new Set<string>([
+  ...MAIN_CATEGORY_IDS,
+  ...LEGACY_CATEGORY_IDS,
+]);
 
 export function getDaysFromToday(days: number): string {
   const d = new Date();
@@ -135,11 +130,9 @@ export function sanitizeBusinessInput(
   const validWhatsapp =
     cleanWhatsapp.length >= 7 ? cleanWhatsapp : validPhone;
 
-  const validCategory = VALID_CATEGORIES.includes(
-    raw.category as (typeof VALID_CATEGORIES)[number]
-  )
-    ? String(raw.category)
-    : 'shops';
+  const validCategory = ALL_ACCEPTED_CATEGORIES.has(String(raw.category || ''))
+    ? normalizeCategoryId(raw.category)
+    : 'salon_beauty_fashion';
 
   const validPlan: BusinessPlan =
     raw.plan === 'vip' ||
@@ -208,6 +201,7 @@ export function sanitizeBusinessInput(
     id: cleanId || `biz-${Date.now()}`,
     name: safeName,
     category: validCategory,
+    subcategory: sanitizeText(raw.subcategory, 100),
     phone: validPhone,
     whatsapp: validWhatsapp,
     location: sanitizeMapUrl(raw.location, 500),
@@ -259,6 +253,7 @@ export interface CreateBusinessInput {
   customId?: string;
   name: string;
   category: string;
+  subcategory?: string;
   phone: string;
   whatsapp: string;
   location: string;
@@ -863,6 +858,7 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({
         await updateDoc(ref, {
           name: merged.name,
           category: merged.category,
+          subcategory: merged.subcategory || '',
           phone: merged.phone,
           whatsapp: merged.whatsapp,
           location: merged.location,

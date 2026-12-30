@@ -3,11 +3,15 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import {
   useBusinesses,
-  VALID_CATEGORIES,
   slugifyBusinessId,
   getOneYearFromToday,
   getDaysFromToday,
 } from '../context/BusinessContext';
+import {
+  MAIN_CATEGORIES,
+  getSubcategoriesForCategory,
+  normalizeCategoryId,
+} from '../data/categories';
 import {
   LayoutDashboard,
   Store,
@@ -91,7 +95,8 @@ import {
 const DEFAULT_FORM = {
   name: '',
   customId: '',
-  category: 'shops',
+  category: 'hotels_dining',
+  subcategory: '',
   phone: '7047100343',
   whatsapp: '7047100343',
   address: 'Bhilai, CG',
@@ -291,7 +296,8 @@ const AdminDashboard: React.FC = () => {
     setForm({
       name: biz.name,
       customId: biz.id,
-      category: biz.category,
+      category: normalizeCategoryId(biz.category),
+      subcategory: biz.subcategory || '',
       phone: biz.phone,
       whatsapp: biz.whatsapp,
       address: biz.address || '',
@@ -555,7 +561,7 @@ const AdminDashboard: React.FC = () => {
     setBusyAction(true);
     try {
       await seedStarterBusinesses();
-      notify('ok', 'All 16 starter businesses synced to Firebase cloud database!');
+      notify('ok', 'All 20 starter demo businesses across 14 categories synced to cloud database!');
     } catch (err) {
       notify('err', err instanceof Error ? err.message : 'Sync failed.');
     } finally {
@@ -1915,13 +1921,28 @@ const AdminDashboard: React.FC = () => {
                     Category
                   </label>
                   <select
-                    value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })}
+                    value={normalizeCategoryId(form.category)}
+                    onChange={(e) => setForm({ ...form, category: e.target.value, subcategory: '' })}
                     className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
                   >
-                    {VALID_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {t.categories[cat as keyof typeof t.categories] || cat}
+                    {MAIN_CATEGORIES.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {isHi ? cat.hi : cat.en}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="block text-[10px] font-black uppercase text-slate-400 tracking-widest mt-3">
+                    {isHi ? 'सब-कैटेगरी' : 'Sub-Category'}
+                  </label>
+                  <select
+                    value={form.subcategory || ''}
+                    onChange={(e) => setForm({ ...form, subcategory: e.target.value })}
+                    className="w-full mt-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
+                  >
+                    <option value="">{isHi ? '— चुनें —' : '— Select —'}</option>
+                    {getSubcategoriesForCategory(form.category).map((sub) => (
+                      <option key={sub.id} value={sub.en}>
+                        {isHi ? sub.hi : sub.en}
                       </option>
                     ))}
                   </select>

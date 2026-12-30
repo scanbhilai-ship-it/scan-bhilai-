@@ -78,6 +78,7 @@ const AppShell = () => {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/business/:id" element={<BusinessProfile />} />
+            <Route path="/business/:id/*" element={<BusinessProfile />} />
             <Route path="/register" element={<RegisterBusiness />} />
             <Route path="/category/:id" element={<CategoryView />} />
             <Route path="/categories" element={<Categories />} />

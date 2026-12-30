@@ -8,6 +8,12 @@ import StartChatButton from '../components/StartChatButton';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import { Business, CITIES } from '../types';
+import {
+  MAIN_CATEGORIES,
+  getCategoryLabel,
+  getMainCategoryById,
+  normalizeCategoryId,
+} from '../data/categories';
 import { getPublicSiteOrigin } from '../utils/siteUrl';
 import {
   getPlanCapabilities,
@@ -49,11 +55,15 @@ const Directory: React.FC = () => {
   const { blocked, isBlocked } = useBlockedUgc(user?.uid);
   const navigate = useNavigate();
   const initialSearch = searchParams.get('search') || '';
-  const initialCategory = searchParams.get('category') || 'all';
+  const initialCategoryRaw = searchParams.get('category') || 'all';
+  const initialCategory =
+    initialCategoryRaw === 'all' ? 'all' : normalizeCategoryId(initialCategoryRaw);
   const initialArea = searchParams.get('area') || 'all';
+  const initialSub = searchParams.get('sub') || 'all';
 
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
+  const [selectedSub, setSelectedSub] = useState<string>(initialSub);
   const [selectedLocation, setSelectedLocation] = useState<string>(initialArea);
   const [onlyWithOffers, setOnlyWithOffers] = useState<boolean>(false);
   const [selectedQrBiz, setSelectedQrBiz] = useState<Business | null>(null);
@@ -183,13 +193,21 @@ const Directory: React.FC = () => {
       const matchesSearch =
         !q ||
         bus.name.toLowerCase().includes(q) ||
+        (bus.subcategory || '').toLowerCase().includes(q) ||
         bus.description.toLowerCase().includes(q) ||
         (bus.descriptionHi || '').toLowerCase().includes(q) ||
         (bus.address || '').toLowerCase().includes(q) ||
         servicesText.includes(q);
 
       const matchesCategory =
-        selectedCategory === 'all' || bus.category === selectedCategory;
+        selectedCategory === 'all' ||
+        normalizeCategoryId(bus.category) === normalizeCategoryId(selectedCategory);
+
+      const matchesSub =
+        selectedSub === 'all' ||
+        (bus.subcategory || '').toLowerCase() === selectedSub.toLowerCase() ||
+        bus.description.toLowerCase().includes(selectedSub.toLowerCase()) ||
+        servicesText.includes(selectedSub.toLowerCase());
 
       const matchesLocation =
         selectedLocation === 'all' ||
@@ -200,11 +218,12 @@ const Directory: React.FC = () => {
         !onlyWithOffers ||
         Boolean((bus.offerTitle || '').trim() || (bus.offerBadge || '').trim());
 
-      return matchesSearch && matchesCategory && matchesLocation && matchesOffer;
+      return matchesSearch && matchesCategory && matchesSub && matchesLocation && matchesOffer;
     });
-  }, [liveBusinesses, searchQuery, selectedCategory, selectedLocation, onlyWithOffers]);
+  }, [liveBusinesses, searchQuery, selectedCategory, selectedSub, selectedLocation, onlyWithOffers]);
 
-  const categories = Object.keys(t.categories).filter((c) => c !== 'more');
+  const activeCategoryDef =
+    selectedCategory !== 'all' ? getMainCategoryById(selectedCategory) : null;
 
   return (
     <motion.div
@@ -298,7 +317,10 @@ const Directory: React.FC = () => {
 
             <div className="flex gap-2 overflow-x-auto pb-1">
               <button
-                onClick={() => setSelectedCategory('all')}
+                onClick={() => {
+                  setSelectedCategory('all');
+                  setSelectedSub('all');
+                }}
                 className={`px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider whitespace-nowrap transition-all ${
                   selectedCategory === 'all'
                     ? 'bg-brand-green text-white shadow'
@@ -307,20 +329,53 @@ const Directory: React.FC = () => {
               >
                 {t.all}
               </button>
-              {categories.map((cat) => (
+              {MAIN_CATEGORIES.map((cat) => (
                 <button
-                  key={cat}
-                  onClick={() => setSelectedCategory(cat)}
+                  key={cat.id}
+                  onClick={() => {
+                    setSelectedCategory(cat.id);
+                    setSelectedSub('all');
+                  }}
                   className={`px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider whitespace-nowrap transition-all ${
-                    selectedCategory === cat
+                    selectedCategory === cat.id
                       ? 'bg-brand-green text-white shadow'
                       : 'bg-slate-50 text-slate-500 hover:bg-slate-100'
                   }`}
                 >
-                  {t.categories[cat as keyof typeof t.categories]}
+                  {language === 'hi' ? cat.shortHi : cat.shortEn}
                 </button>
               ))}
             </div>
+
+            {activeCategoryDef && (
+              <div className="flex gap-1.5 overflow-x-auto pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setSelectedSub('all')}
+                  className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider whitespace-nowrap transition-colors ${
+                    selectedSub === 'all'
+                      ? 'bg-brand-navy text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {language === 'hi' ? 'सभी उप-श्रेणियाँ' : 'All Sub-Categories'}
+                </button>
+                {activeCategoryDef.subcategories.map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => setSelectedSub(sub.en)}
+                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold whitespace-nowrap transition-colors ${
+                      selectedSub.toLowerCase() === sub.en.toLowerCase()
+                        ? 'bg-brand-navy text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {language === 'hi' ? sub.hi : sub.en}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -571,10 +626,7 @@ const Directory: React.FC = () => {
       <QrShareModal
         isOpen={showCategoryQr && selectedCategory !== 'all'}
         onClose={() => setShowCategoryQr(false)}
-        title={
-          t.categories[selectedCategory as keyof typeof t.categories] ||
-          selectedCategory
-        }
+        title={getCategoryLabel(selectedCategory, language)}
         badgeLabel={language === 'hi' ? 'यूनिक कैटेगरी QR' : 'Unique Category QR'}
         subtitle={
           language === 'hi'

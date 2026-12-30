@@ -19,6 +19,11 @@ import {
 } from '../utils/customerStorage';
 import { fetchSavedItems, toggleSavedItem } from '../utils/platformApi';
 import { Business } from '../types';
+import {
+  getCategoryLabel,
+  getMainCategoryById,
+  normalizeCategoryId,
+} from '../data/categories';
 import { getPublicSiteOrigin } from '../utils/siteUrl';
 import {
   getPlanCapabilities,
@@ -52,6 +57,7 @@ const CategoryView: React.FC = () => {
   const [selectedQrBiz, setSelectedQrBiz] = useState<Business | null>(null);
   const [reportBiz, setReportBiz] = useState<Business | null>(null);
   const [blockNotice, setBlockNotice] = useState('');
+  const [selectedSub, setSelectedSub] = useState<string>('all');
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
   const [unseenLikeCounts, setUnseenLikeCounts] = useState<Record<string, number>>({});
   const [likedBizIds, setLikedBizIds] = useState<string[]>(() =>
@@ -157,20 +163,32 @@ const CategoryView: React.FC = () => {
     }
   };
 
+  const canonicalId = normalizeCategoryId(id);
+  const categoryDef = getMainCategoryById(id);
+
   const list = sortBusinessesByPlan(
-    businesses.filter(
-      (b) =>
-        b.category === id &&
-        isBusinessPubliclyLive(b) &&
-        getPlanCapabilities(b.plan).categoryListing &&
-        !isBlocked('business', b.id, b.ownerId)
-    )
+    businesses.filter((b) => {
+      const catMatches = normalizeCategoryId(b.category) === canonicalId;
+      if (!catMatches || !isBusinessPubliclyLive(b) || !getPlanCapabilities(b.plan).categoryListing) {
+        return false;
+      }
+      if (isBlocked('business', b.id, b.ownerId)) return false;
+      if (selectedSub !== 'all') {
+        const subNeedle = selectedSub.toLowerCase();
+        const subHit =
+          (b.subcategory || '').toLowerCase() === subNeedle ||
+          b.description.toLowerCase().includes(subNeedle) ||
+          (b.services || []).some((s) => s.toLowerCase().includes(subNeedle));
+        if (!subHit) return false;
+      }
+      return true;
+    })
   );
   const realList = list.filter((b) => !b.isDemo);
   const demoList = list.filter((b) => Boolean(b.isDemo));
-  const categoryName = t.categories[id as keyof typeof t.categories] || id || '';
+  const categoryName = getCategoryLabel(id, language);
   const publicOrigin = getPublicSiteOrigin();
-  const categoryUrl = `${publicOrigin}/category/${id || ''}`;
+  const categoryUrl = `${publicOrigin}/category/${canonicalId}`;
 
   return (
     <motion.div
@@ -208,6 +226,35 @@ const CategoryView: React.FC = () => {
                 {language === 'hi' ? 'कैटेगरी QR शेयर करें' : 'Category QR'}
               </button>
             )}
+          </div>
+
+          {/* Sub-Category Filter Buttons */}
+          <div className="flex gap-2 overflow-x-auto pb-2 mb-8">
+            <button
+              type="button"
+              onClick={() => setSelectedSub('all')}
+              className={`px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider whitespace-nowrap transition-colors ${
+                selectedSub === 'all'
+                  ? 'bg-brand-navy text-white shadow-sm'
+                  : 'bg-white border border-slate-200 text-slate-600 hover:border-brand-green'
+              }`}
+            >
+              {language === 'hi' ? 'सभी' : 'All'}
+            </button>
+            {categoryDef.subcategories.map((sub) => (
+              <button
+                key={sub.id}
+                type="button"
+                onClick={() => setSelectedSub(sub.en)}
+                className={`px-3.5 py-2 rounded-xl text-[11px] font-bold whitespace-nowrap transition-colors ${
+                  selectedSub.toLowerCase() === sub.en.toLowerCase()
+                    ? 'bg-brand-green text-white shadow-sm'
+                    : 'bg-white border border-slate-200 text-slate-600 hover:border-brand-green'
+                }`}
+              >
+                {language === 'hi' ? sub.hi : sub.en}
+              </button>
+            ))}
           </div>
 
           {list.length > 0 ? (

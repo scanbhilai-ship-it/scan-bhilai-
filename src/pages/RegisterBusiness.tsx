@@ -2,7 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import Footer from '../components/Footer';
 import { useLanguage } from '../context/LanguageContext';
-import { useBusinesses, VALID_CATEGORIES } from '../context/BusinessContext';
+import { useBusinesses } from '../context/BusinessContext';
+import {
+  MAIN_CATEGORIES,
+  getSubcategoriesForCategory,
+  normalizeCategoryId,
+} from '../data/categories';
 import {
   Business,
   BusinessPlan,
@@ -150,7 +155,8 @@ const RegisterBusiness: React.FC = () => {
   const [form, setForm] = useState({
     name: '',
     customId: '',
-    category: 'shops',
+    category: 'hotels_dining',
+    subcategory: '',
     phone: '',
     whatsapp: '',
     address: '',
@@ -1085,19 +1091,41 @@ const RegisterBusiness: React.FC = () => {
                     {language === 'hi' ? 'कैटेगरी' : 'Category'} *
                   </label>
                   <select
-                    value={form.category}
+                    value={normalizeCategoryId(form.category)}
                     onChange={(e) =>
-                      setForm({ ...form, category: e.target.value })
+                      setForm({ ...form, category: e.target.value, subcategory: '' })
                     }
                     className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-brand-green focus:bg-white font-bold text-slate-800"
                   >
-                    {VALID_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {t.categories[cat as keyof typeof t.categories] || cat}
+                    {MAIN_CATEGORIES.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {language === 'hi' ? cat.hi : cat.en}
                       </option>
                     ))}
                   </select>
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">
+                  {language === 'hi' ? 'सब-कैटेगरी (Sub-Category)' : 'Sub-Category (Optional)'}
+                </label>
+                <select
+                  value={form.subcategory}
+                  onChange={(e) =>
+                    setForm({ ...form, subcategory: e.target.value })
+                  }
+                  className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-brand-green focus:bg-white font-bold text-slate-800"
+                >
+                  <option value="">
+                    {language === 'hi' ? '— सब-कैटेगरी चुनें —' : '— Select Sub-Category —'}
+                  </option>
+                  {getSubcategoriesForCategory(form.category).map((sub) => (
+                    <option key={sub.id} value={sub.en}>
+                      {language === 'hi' ? sub.hi : sub.en}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-6">

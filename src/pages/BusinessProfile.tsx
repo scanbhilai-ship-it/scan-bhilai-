@@ -2,7 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import Footer from '../components/Footer';
 import { useLanguage } from '../context/LanguageContext';
-import { useBusinesses, VALID_CATEGORIES } from '../context/BusinessContext';
+import { useBusinesses, slugifyBusinessId } from '../context/BusinessContext';
+import {
+  MAIN_CATEGORIES,
+  getSubcategoriesForCategory,
+  normalizeCategoryId,
+} from '../data/categories';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { mockBusinesses } from '../data';
@@ -109,9 +114,52 @@ const BusinessProfile: React.FC = () => {
     signInWithGoogle,
   } = useBusinesses();
 
+  const cleanId = (() => {
+    if (!id) return '';
+    try {
+      return decodeURIComponent(id).trim();
+    } catch {
+      return id.trim();
+    }
+  })();
+
+  const findFallbackBusiness = (
+    targetId: string,
+    liveList: Business[]
+  ): Business | null => {
+    if (!targetId) return null;
+    const lower = targetId.toLowerCase();
+    const targetSlug = slugifyBusinessId(targetId);
+
+    const fromLive =
+      liveList.find((b) => b.id === targetId) ||
+      liveList.find((b) => b.id.toLowerCase() === lower) ||
+      liveList.find((b) => slugifyBusinessId(b.name) === targetSlug) ||
+      null;
+    if (fromLive) {
+      return fromLive.isDemo
+        ? { ...fromLive, isDemo: true, isVerified: false }
+        : fromLive;
+    }
+
+    const fromDemo =
+      mockBusinesses.find((b) => b.id === targetId) ||
+      mockBusinesses.find((b) => b.id.toLowerCase() === lower) ||
+      mockBusinesses.find((b) => slugifyBusinessId(b.name) === targetSlug) ||
+      null;
+    if (fromDemo) {
+      return { ...fromDemo, isDemo: true, isVerified: false };
+    }
+
+    return null;
+  };
+
+  const businessesRef = useRef<Business[]>(businesses);
+  businessesRef.current = businesses;
+
   const { isBlocked } = useBlockedUgc(user?.uid);
   const [business, setBusiness] = useState<Business | null>(() => {
-    return businesses.find((b) => b.id === id) || null;
+    return findFallbackBusiness(cleanId, businesses);
   });
   const [loading, setLoading] = useState(true);
   const [notFoundError, setNotFoundError] = useState(false);
@@ -159,28 +207,36 @@ const BusinessProfile: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
-    if (!id) {
+    if (!cleanId) {
+      setBusiness(null);
       setLoading(false);
       setNotFoundError(true);
       return;
     }
 
-    if (!/^[a-zA-Z0-9_\-]+$/.test(id)) {
-      setLoading(false);
-      setNotFoundError(true);
-      return;
-    }
-
-    setLoading(true);
-    setNotFoundError(false);
-
-    const resolveDemoFallback = () => {
-      const fallback = mockBusinesses.find((b) => b.id === id) || null;
-      setBusiness(fallback ? { ...fallback, isDemo: true, isVerified: false } : null);
+    const resolveFallback = () => {
+      const fallback = findFallbackBusiness(cleanId, businessesRef.current);
+      setBusiness(fallback);
       setNotFoundError(!fallback);
     };
 
-    const ref = doc(db, 'businesses', id);
+    // Immediately show any matching live/demo business to avoid blank flicker
+    const instantMatch = findFallbackBusiness(cleanId, businessesRef.current);
+    if (instantMatch) {
+      setBusiness(instantMatch);
+      setNotFoundError(false);
+    }
+
+    if (!/^[a-zA-Z0-9_\-]+$/.test(cleanId)) {
+      resolveFallback();
+      setLoading(false);
+      return;
+    }
+
+    setLoading(!instantMatch);
+    setNotFoundError(false);
+
+    const ref = doc(db, 'businesses', cleanId);
     const unsubscribe = onSnapshot(
       ref,
       (snap) => {
@@ -189,22 +245,35 @@ const BusinessProfile: React.FC = () => {
           setBusiness(data);
           setNotFoundError(false);
         } else {
-          // Always show bundled DEMO sample profiles even after cloud initialization
-          resolveDemoFallback();
+          // Always fall back to live context or DEMO sample profile
+          resolveFallback();
         }
         setLoading(false);
       },
       () => {
-        // Inactive/inaccessible listing or demo profile — fall back to sample profile if matched
-        resolveDemoFallback();
+        // Inactive/inaccessible listing or demo profile — fall back to live/sample profile
+        resolveFallback();
         setLoading(false);
       }
     );
 
     return unsubscribe;
-  }, [id]);
+  }, [cleanId]);
 
-  const permanentUrl = `${getPublicSiteOrigin()}/business/${id || ''}`;
+  // If Firestore returned a miss before context businesses finished loading,
+  // re-check case-insensitive/slug match once live listings arrive.
+  useEffect(() => {
+    if (!notFoundError || !cleanId || businesses.length === 0) return;
+    const match = findFallbackBusiness(cleanId, businesses);
+    if (match) {
+      setBusiness(match);
+      setNotFoundError(false);
+    }
+  }, [businesses, notFoundError, cleanId]);
+
+  const permanentUrl = `${getPublicSiteOrigin()}/business/${encodeURIComponent(
+    (business?.id || cleanId).trim()
+  )}`;
   const isOwner = Boolean(user && business && business.ownerId === user.uid);
   const isExpired = Boolean(
     business &&
@@ -662,12 +731,24 @@ const BusinessProfile: React.FC = () => {
                 ? 'यह बिजनेस प्रोफाइल अभी उपलब्ध नहीं है, पेमेंट पेंडिंग है, या रिन्यूअल की जरूरत है। एक्टिवेशन के लिए +91 7047100343 पर संपर्क करें।'
                 : 'This business profile is inactive, pending payment verification, or expired. Contact +91 7047100343 to activate.'}
             </p>
-            <div className="flex gap-3 justify-center">
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button
-                onClick={() => navigate('/')}
+                onClick={() => navigate('/directory')}
                 className="px-6 py-3 bg-brand-green text-white rounded-xl font-black text-xs uppercase tracking-widest shadow-lg"
               >
-                {language === 'hi' ? 'मास्टर QR पेज पर जाएं' : 'Open Master QR Page'}
+                {language === 'hi' ? 'सभी बिजनेस देखें' : 'Browse Directory'}
+              </button>
+              <button
+                onClick={() => navigate('/categories')}
+                className="px-6 py-3 bg-brand-navy text-white rounded-xl font-black text-xs uppercase tracking-widest shadow"
+              >
+                {language === 'hi' ? 'कैटेगरी देखें' : 'Categories'}
+              </button>
+              <button
+                onClick={() => navigate('/')}
+                className="px-6 py-3 bg-slate-100 text-brand-navy rounded-xl font-black text-xs uppercase tracking-widest"
+              >
+                {language === 'hi' ? 'होम पेज' : 'Home'}
               </button>
             </div>
           </div>
@@ -866,8 +947,9 @@ const BusinessProfile: React.FC = () => {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 overflow-hidden">
             <div className="flex flex-wrap items-center gap-2 mb-2.5">
               <span className="pamphlet-green text-white text-[10px] sm:text-[11px] font-black px-3 py-1 rounded-full uppercase tracking-widest shadow">
-                {t.categories[business.category as keyof typeof t.categories] ||
+                {t.categories[normalizeCategoryId(business.category) as keyof typeof t.categories] ||
                   business.category}
+                {business.subcategory ? ` · ${business.subcategory}` : ''}
               </span>
               {business.isDemo ? (
                 <span className="bg-amber-500 text-white text-[10px] sm:text-[11px] font-black px-3 py-1 rounded-full uppercase tracking-widest shadow">
@@ -2017,15 +2099,32 @@ const BusinessProfile: React.FC = () => {
                     Category
                   </label>
                   <select
-                    value={editForm.category || 'shops'}
+                    value={normalizeCategoryId(editForm.category)}
                     onChange={(e) =>
-                      setEditForm({ ...editForm, category: e.target.value })
+                      setEditForm({ ...editForm, category: e.target.value, subcategory: '' })
                     }
                     className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm"
                   >
-                    {VALID_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {t.categories[cat as keyof typeof t.categories] || cat}
+                    {MAIN_CATEGORIES.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {language === 'hi' ? cat.hi : cat.en}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="block text-[10px] font-black uppercase text-slate-400 tracking-widest mt-3">
+                    {language === 'hi' ? 'सब-कैटेगरी' : 'Sub-Category'}
+                  </label>
+                  <select
+                    value={editForm.subcategory || ''}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, subcategory: e.target.value })
+                    }
+                    className="w-full mt-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs"
+                  >
+                    <option value="">{language === 'hi' ? '— चुनें —' : '— Select —'}</option>
+                    {getSubcategoriesForCategory(editForm.category).map((sub) => (
+                      <option key={sub.id} value={sub.en}>
+                        {language === 'hi' ? sub.hi : sub.en}
                       </option>
                     ))}
                   </select>
