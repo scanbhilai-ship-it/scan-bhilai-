@@ -89,12 +89,63 @@
 }
 
 .sb-marquee-viewport:hover .sb-marquee-track,
-.sb-marquee-viewport:focus-within .sb-marquee-track {
+.sb-marquee-viewport:focus-within .sb-marquee-track,
+.sb-marquee-track.sb-marquee-paused {
   animation-play-state: paused;
 }
 
+@keyframes sb-reel-zoom-a {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.12) translate3d(-2.5%, -1.5%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sb-reel-zoom-b {
+  0% {
+    transform: scale(1.08) translate3d(2%, 0, 0);
+  }
+  50% {
+    transform: scale(1) translate3d(-1.5%, 1.5%, 0);
+  }
+  100% {
+    transform: scale(1.08) translate3d(2%, 0, 0);
+  }
+}
+
+@keyframes sb-reel-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
+.sb-reel-zoom-a {
+  animation: sb-reel-zoom-a 12s ease-in-out infinite;
+  will-change: transform;
+}
+
+.sb-reel-zoom-b {
+  animation: sb-reel-zoom-b 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.sb-reel-progress {
+  animation: sb-reel-progress 8s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .sb-marquee-track {
+  .sb-marquee-track,
+  .sb-reel-zoom-a,
+  .sb-reel-zoom-b,
+  .sb-reel-progress {
     animation: none;
   }
 }

@@ -15,7 +15,7 @@ import {
   Stethoscope,
   Wrench,
 } from 'lucide-react';
-import { MainCategoryId, normalizeCategoryId } from '../data/categories';
+import { type MainCategoryId, normalizeCategoryId } from '../data/categories';
 
 interface CategoryIconProps {
   categoryId?: string;

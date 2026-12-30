@@ -8,7 +8,8 @@ import WeeklyQuizSection from '../components/WeeklyQuizSection';
 import ShareCopyButtons from '../components/ShareCopyButtons';
 import StartChatButton from '../components/StartChatButton';
 import ReportModal from '../components/ReportModal';
-import CategoryIcon from '../components/CategoryIcon';
+import CategoryThumb from '../components/CategoryThumb';
+import OffersVideoReelStrip, { type OfferReelItem } from '../components/OffersVideoReelStrip';
 import { MAIN_CATEGORIES, normalizeCategoryId } from '../data/categories';
 import { blockUgcTarget, useBlockedUgc } from '../utils/moderationStorage';
 import { useLanguage } from '../context/LanguageContext';
@@ -241,7 +242,6 @@ const Home: React.FC = () => {
 
   const categories = MAIN_CATEGORIES.map((cat) => ({
     id: cat.id,
-    icon: <CategoryIcon categoryId={cat.id} className="h-5 w-5" />,
     label: language === 'hi' ? cat.shortHi : cat.shortEn,
     color: cat.iconBg,
   }));
@@ -283,71 +283,88 @@ const Home: React.FC = () => {
     liveOffers.length > 0 || merchantProfileOffers.length > 0;
 
   const tickerItems = useMemo(() => {
-    const items: Array<{
-      id: string;
-      kind: 'offer' | 'quiz';
-      badge: string;
-      label: string;
-      to?: string;
-    }> = [];
+    const items: OfferReelItem[] = [];
 
     liveOffers.forEach((off) => {
-      const title = language === 'hi' ? off.titleHi || off.title : off.title;
+      const linkedBiz = liveBusinesses.find((b) => b.id === off.businessId);
+      const rawTitle = language === 'hi' ? off.titleHi || off.title : off.title;
+      const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
+      if (!title) return;
       const badge =
-        off.discountBadge || (language === 'hi' ? 'ऑफर' : 'OFFER');
+        (typeof off.discountBadge === 'string' && off.discountBadge.trim()) ||
+        (language === 'hi' ? 'ऑफर' : 'OFFER');
       items.push({
         id: `offer-${off.id}`,
         kind: 'offer',
         badge,
-        label: off.businessName ? `${off.businessName}: ${title}` : title,
-        to: '/offers',
+        businessName:
+          (typeof off.businessName === 'string' && off.businessName.trim()) ||
+          linkedBiz?.name ||
+          undefined,
+        label: title,
+        image: off.image || linkedBiz?.bannerUrl || linkedBiz?.image || undefined,
+        videoUrl: linkedBiz?.videoUrl || undefined,
+        to: off.businessId ? `/business/${off.businessId}` : '/offers',
       });
     });
 
-    merchantProfileOffers.slice(0, 6).forEach((bus) => {
-      const title =
+    merchantProfileOffers.slice(0, 8).forEach((bus) => {
+      const rawTitle =
         language === 'hi'
           ? bus.offerTitleHi || bus.offerTitle || ''
           : bus.offerTitle || '';
-      if (!title.trim()) return;
+      const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
+      if (!title) return;
       items.push({
         id: `biz-offer-${bus.id}`,
         kind: 'offer',
         badge:
-          bus.offerBadge || (language === 'hi' ? 'डील' : 'DEAL'),
-        label: `${bus.name}: ${title}`,
-        to: '/offers',
+          (typeof bus.offerBadge === 'string' && bus.offerBadge.trim()) ||
+          (language === 'hi' ? 'डील' : 'DEAL'),
+        businessName: bus.name,
+        label: title,
+        image: bus.bannerUrl || bus.image || undefined,
+        videoUrl: bus.videoUrl || undefined,
+        to: `/business/${bus.id}`,
       });
     });
 
-    // Ensure strip always shows live offer teasers even if no offers are posted yet
-    if (items.length === 0) {
-      const fallbackOffers = liveBusinesses
-        .filter((b) => Boolean((b.offerTitle || '').trim()))
-        .slice(0, 4);
-      if (fallbackOffers.length > 0) {
-        fallbackOffers.forEach((bus) => {
+    // Always show lively short-video offer reels using featured/demo profiles if live offers are few
+    if (items.length < 4) {
+      const existingIds = new Set(items.map((x) => x.id));
+      liveBusinesses
+        .filter((b) => typeof b.offerTitle === 'string' && Boolean(b.offerTitle.trim()))
+        .slice(0, 8)
+        .forEach((bus) => {
+          const itemId = `demo-offer-${bus.id}`;
+          if (existingIds.has(itemId) || existingIds.has(`biz-offer-${bus.id}`)) return;
+          existingIds.add(itemId);
           items.push({
-            id: `demo-offer-${bus.id}`,
+            id: itemId,
             kind: 'offer',
             badge:
-              bus.offerBadge || (language === 'hi' ? 'ऑफर' : 'OFFER'),
-            label: `${bus.name}: ${bus.offerTitle}`,
-            to: '/offers',
+              (typeof bus.offerBadge === 'string' && bus.offerBadge.trim()) ||
+              (language === 'hi' ? 'ऑफर' : 'OFFER'),
+            businessName: bus.name,
+            label: bus.offerTitle || '',
+            image: bus.bannerUrl || bus.image || undefined,
+            videoUrl: bus.videoUrl || undefined,
+            to: `/business/${bus.id}`,
           });
         });
-      } else {
-        items.push({
-          id: 'offers-cta',
-          kind: 'offer',
-          badge: language === 'hi' ? 'ऑफर' : 'DEALS',
-          label:
-            language === 'hi'
-              ? 'भिलाई-दुर्ग के ताज़ा लोकल ऑफर्स देखें'
-              : 'Tap to explore Today’s Local Offers in Bhilai-Durg',
-          to: '/offers',
-        });
-      }
+    }
+
+    if (items.length === 0) {
+      items.push({
+        id: 'offers-cta',
+        kind: 'offer',
+        badge: language === 'hi' ? 'ऑफर' : 'DEALS',
+        label:
+          language === 'hi'
+            ? 'भिलाई-दुर्ग के ताज़ा लोकल ऑफर्स देखें'
+            : 'Tap to explore Today’s Local Offers in Bhilai-Durg',
+        to: '/offers',
+      });
     }
 
     // Interleave Weekly Quiz / Sawal teasers so offers & questions scroll together
@@ -522,119 +539,96 @@ const Home: React.FC = () => {
 
           <div
             ref={categorySliderRef}
-            className="grid grid-rows-2 grid-flow-col auto-cols-[78px] sm:auto-cols-[96px] gap-2 sm:gap-2.5 overflow-x-auto pb-2 snap-x snap-mandatory scroll-smooth scrollbar-hide"
+            className="grid grid-rows-2 grid-flow-col auto-cols-[96px] sm:auto-cols-[118px] gap-2.5 sm:gap-3 overflow-x-auto pb-2.5 snap-x snap-mandatory scroll-smooth scrollbar-hide"
           >
             {[
               {
                 to: '/directory',
-                label: language === 'hi' ? 'सभी' : 'Explore All',
-                icon: <Store className="h-4 w-4 sm:h-5 sm:w-5" />,
+                id: 'explore_all',
+                label: language === 'hi' ? 'सभी देखें' : 'Explore All',
+                image: '/categories/explore_all.jpg',
+                cardBorder: 'border-brand-navy/85 hover:border-brand-navy',
+                softBg: 'bg-slate-100/90',
+                textAccent: 'text-brand-navy',
                 badge: 'bg-brand-navy text-white',
+                fallbackIcon: <Store className="h-6 w-6" />,
               },
               {
                 to: '/offers',
+                id: 'offers',
                 label: language === 'hi' ? 'ऑफर्स' : 'Offers',
-                icon: <Tag className="h-4 w-4 sm:h-5 sm:w-5" />,
+                image: '/categories/offers.jpg',
+                cardBorder: 'border-emerald-600/85 hover:border-emerald-600',
+                softBg: 'bg-emerald-50/90',
+                textAccent: 'text-emerald-900',
                 badge: 'bg-emerald-600 text-white',
+                fallbackIcon: <Tag className="h-6 w-6" />,
               },
               ...MAIN_CATEGORIES.map((cat) => ({
                 to: cat.directRoute || `/category/${cat.id}`,
+                id: cat.id,
                 label: language === 'hi' ? cat.shortHi : cat.shortEn,
-                icon: <CategoryIcon categoryId={cat.id} className="h-4 w-4 sm:h-5 sm:w-5" />,
+                image: cat.image,
+                cardBorder: cat.cardBorder,
+                softBg: cat.softBg,
+                textAccent: cat.textAccent,
                 badge: cat.iconBg,
+                fallbackIcon: undefined,
               })),
             ].map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
-                className="group snap-start bg-white rounded-2xl border border-slate-200/90 hover:border-emerald-400 p-2 sm:p-2.5 flex flex-col items-center justify-center gap-1.5 text-center shadow-sm hover:shadow-md transition-all active:scale-95 min-w-0"
+                className={`group snap-start bg-white rounded-2xl border-2 overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all active:scale-95 min-w-0 ${item.cardBorder}`}
               >
-                <div
-                  className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform flex-shrink-0 ${item.badge}`}
-                >
-                  {item.icon}
+                <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100 flex-shrink-0">
+                  <CategoryThumb
+                    imageSrc={item.image}
+                    alt={item.label}
+                    categoryId={item.id}
+                    iconBg={item.badge}
+                    fallbackIcon={item.fallbackIcon}
+                    imgClassName="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    iconClassName="h-6 w-6"
+                    eager
+                  />
                 </div>
-                <span className="text-[9px] sm:text-[10px] font-black text-brand-navy leading-tight line-clamp-2 break-words">
-                  {item.label}
-                </span>
+                <div
+                  className={`flex-1 flex items-center justify-center px-1.5 py-1.5 text-center border-t border-black/10 ${item.softBg}`}
+                >
+                  <span
+                    className={`text-[10px] sm:text-[11px] font-black leading-tight line-clamp-2 break-words ${item.textAccent}`}
+                  >
+                    {item.label}
+                  </span>
+                </div>
               </Link>
             ))}
 
             {/* Right-end 'View All →' Arrow Button inside the 2-row horizontal slider */}
             <Link
               to="/categories"
-              className="group row-span-2 snap-end bg-gradient-to-b from-brand-navy via-emerald-900 to-brand-green rounded-2xl border-2 border-amber-400/80 p-2.5 sm:p-3 flex flex-col items-center justify-center gap-2 text-center shadow-md hover:shadow-lg transition-all active:scale-95 min-w-0"
+              className="group row-span-2 snap-end bg-gradient-to-b from-brand-navy via-emerald-900 to-brand-green rounded-2xl border-2 border-amber-400/90 p-3 flex flex-col items-center justify-center gap-2.5 text-center shadow-md hover:shadow-lg transition-all active:scale-95 min-w-0"
             >
-              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-amber-400 group-hover:bg-amber-300 text-brand-navy flex items-center justify-center shadow group-hover:translate-x-0.5 transition-all flex-shrink-0">
+              <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-amber-400 group-hover:bg-amber-300 text-brand-navy flex items-center justify-center shadow group-hover:translate-x-0.5 transition-all flex-shrink-0">
                 <ArrowRight className="h-5 w-5 stroke-[2.75]" />
               </div>
-              <span className="text-[10px] sm:text-[11px] font-black text-white uppercase tracking-wide leading-tight break-words">
+              <span className="text-[11px] sm:text-xs font-black text-white uppercase tracking-wide leading-tight break-words">
                 {language === 'hi' ? 'सभी देखें' : 'View All'}
               </span>
-              <span className="text-[8px] font-bold text-emerald-200 uppercase tracking-wider">
+              <span className="text-[9px] font-bold text-emerald-200 uppercase tracking-wider">
                 {language === 'hi' ? 'सब श्रेणियाँ' : 'See All →'}
               </span>
             </Link>
           </div>
         </section>
 
-        {/* 3b. Offers & Weekly Quiz Scrolling Patti (moved from Bottom Nav Offers button) */}
-        <section
-          aria-label={
-            language === 'hi' ? 'ताज़ा ऑफर्स और सवाल' : 'Live Offers and Weekly Quiz'
-          }
-          className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-3 w-full overflow-hidden"
-        >
-          <div className="flex items-stretch rounded-2xl overflow-hidden border border-emerald-700/30 bg-gradient-to-r from-brand-navy via-[#062b4d] to-emerald-950 shadow-md">
-            {/* Pinned clickable Offers button */}
-            <Link
-              to="/offers"
-              className="flex-shrink-0 inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-brand-green hover:from-emerald-400 hover:to-emerald-600 text-white font-black text-[11px] sm:text-xs uppercase tracking-wider border-r border-amber-300/60 transition-colors active:scale-[0.98]"
-            >
-              <Tag className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-300 flex-shrink-0" />
-              <span className="whitespace-nowrap">
-                {language === 'hi' ? 'ऑफर्स देखें' : 'Offers'}
-              </span>
-              <ArrowRight className="h-3.5 w-3.5 text-amber-200 hidden sm:inline flex-shrink-0" />
-            </Link>
-
-            {/* Smooth Auto-Scrolling Ticker Viewport */}
-            <div className="sb-marquee-viewport flex-1 min-w-0 overflow-hidden flex items-center py-2">
-              <div className="sb-marquee-track items-center gap-6 px-4">
-                {[...tickerItems, ...tickerItems].map((item, idx) =>
-                  item.kind === 'offer' ? (
-                    <Link
-                      key={`${item.id}-${idx}`}
-                      to={item.to || '/offers'}
-                      className="inline-flex items-center gap-2 whitespace-nowrap text-xs font-bold text-white hover:text-amber-300 transition-colors flex-shrink-0"
-                    >
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400 text-brand-navy text-[9px] font-black uppercase tracking-wider">
-                        <Tag className="h-2.5 w-2.5" />
-                        {item.badge}
-                      </span>
-                      <span>{item.label}</span>
-                      <span className="text-emerald-400/70 pl-2">•</span>
-                    </Link>
-                  ) : (
-                    <button
-                      key={`${item.id}-${idx}`}
-                      type="button"
-                      onClick={scrollToWeeklyQuiz}
-                      className="inline-flex items-center gap-2 whitespace-nowrap text-xs font-bold text-emerald-100 hover:text-amber-300 transition-colors flex-shrink-0 cursor-pointer"
-                    >
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[9px] font-black uppercase tracking-wider">
-                        <Trophy className="h-2.5 w-2.5 text-amber-200" />
-                        {item.badge}
-                      </span>
-                      <span>{item.label}</span>
-                      <span className="text-emerald-400/70 pl-2">•</span>
-                    </button>
-                  )
-                )}
-              </div>
-            </div>
-          </div>
-        </section>
+        {/* 3b. 2.5x Tall Short-Video Offers & Weekly Quiz Sliding Patti */}
+        <OffersVideoReelStrip
+          items={tickerItems}
+          language={language}
+          onQuizClick={scrollToWeeklyQuiz}
+        />
 
         {/* 4. Hero Section & 4 Main Action Buttons */}
         <section className="relative bg-white pt-7 pb-10 mt-5 overflow-hidden border-y border-slate-100">
