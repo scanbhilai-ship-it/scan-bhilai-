@@ -8,6 +8,7 @@ import {
   Handshake,
   MapPin,
   Search,
+  Store,
   Tag,
   Wrench,
   X,
@@ -132,35 +133,30 @@ const Categories: React.FC = () => {
 
   return (
     <div className="flex flex-col min-h-screen bg-[#f8fafc]">
-      {/* Hero Header */}
+      {/* Compact Hero Header */}
       <header className="bg-brand-navy text-white border-b-2 border-amber-400/70">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-start gap-3 min-w-0">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => navigate(-1)}
                 aria-label={isHi ? 'वापस' : 'Back'}
-                className="mt-0.5 w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center flex-shrink-0 transition-colors"
+                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center flex-shrink-0 transition-colors"
               >
-                <ArrowLeft className="h-5 w-5" />
+                <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
               </button>
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-300">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-300 leading-tight">
                   {isHi
                     ? '14 मुख्य श्रेणियाँ · 70+ सब-कैटेगरी'
                     : '14 Main Categories · 70+ Sub-Categories'}
                 </p>
-                <h1 className="text-2xl sm:text-3xl font-black tracking-tight mt-0.5">
+                <h1 className="text-lg sm:text-2xl font-black tracking-tight truncate">
                   {isHi
                     ? 'भिलाई-दुर्ग की सभी कैटेगरी'
-                    : 'Explore All Local Categories'}
+                    : 'All Local Categories'}
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-300 font-medium mt-1 max-w-2xl">
-                  {isHi
-                    ? 'किसी भी कैटेगरी कार्ड पर टैप करें और उसकी सब-कैटेगरी व भिलाई-दुर्ग के नज़दीकी क्षेत्र तुरंत देखें।'
-                    : 'Select any category card below to browse its sub-categories and verified listings across Bhilai, Durg & Rajnandgaon.'}
-                </p>
               </div>
             </div>
 
@@ -200,7 +196,7 @@ const Categories: React.FC = () => {
               )}
             </div>
 
-            <nav className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+            <nav className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
               {QUICK_HUBS.map((hub) => (
                 <Link
                   key={hub.to}
@@ -216,72 +212,115 @@ const Categories: React.FC = () => {
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
-        {/* Visual 14-Category Grid */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
+        {/* Compact Landscape Category Grid (matches Home Browse Categories) */}
         <section aria-label={isHi ? 'मुख्य कैटेगरी ग्रिड' : 'Main categories grid'}>
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-brand-navy">
+              {isHi ? 'कैटेगरी चुनें' : 'Pick a Category'}
+            </h2>
+            <span className="text-[11px] font-bold text-slate-500">
+              {isHi ? 'टैप करें → सब-कैटेगरी देखें' : 'Tap to see sub-categories'}
+            </span>
+          </div>
+
           {filteredCategories.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5">
+              {!searchQuery.trim() && (
+                <>
+                  <Link
+                    to="/directory"
+                    className="group bg-white rounded-xl border-[3px] border-brand-navy overflow-hidden flex flex-row items-stretch h-[62px] sm:h-[64px] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all active:scale-95 min-w-0"
+                  >
+                    <div className="relative w-[56px] sm:w-[64px] h-full overflow-hidden bg-slate-100 border-r border-black/10 flex-shrink-0">
+                      <CategoryThumb
+                        imageSrc="/categories/explore_all.jpg"
+                        alt={isHi ? 'सभी देखें' : 'Explore All'}
+                        categoryId="explore_all"
+                        iconBg="bg-brand-navy text-white"
+                        fallbackIcon={<Store className="h-5 w-5" />}
+                        imgClassName="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        iconClassName="h-5 w-5"
+                        eager
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0 flex flex-col justify-center px-2 sm:px-2.5 text-left bg-slate-100/95">
+                      <span className="text-[12px] sm:text-[13px] font-black leading-tight line-clamp-2 tracking-tight text-brand-navy">
+                        {isHi ? 'सभी देखें' : 'Explore All'}
+                      </span>
+                    </div>
+                  </Link>
+
+                  <Link
+                    to="/offers"
+                    className="group bg-white rounded-xl border-[3px] border-emerald-600 hover:border-emerald-700 overflow-hidden flex flex-row items-stretch h-[62px] sm:h-[64px] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all active:scale-95 min-w-0"
+                  >
+                    <div className="relative w-[56px] sm:w-[64px] h-full overflow-hidden bg-slate-100 border-r border-black/10 flex-shrink-0">
+                      <CategoryThumb
+                        imageSrc="/categories/offers.jpg"
+                        alt={isHi ? 'ऑफर्स' : 'Offers'}
+                        categoryId="offers"
+                        iconBg="bg-emerald-600 text-white"
+                        fallbackIcon={<Tag className="h-5 w-5" />}
+                        imgClassName="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        iconClassName="h-5 w-5"
+                        eager
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0 flex flex-col justify-center px-2 sm:px-2.5 text-left bg-emerald-50">
+                      <span className="text-[12px] sm:text-[13px] font-black leading-tight line-clamp-2 tracking-tight text-emerald-900">
+                        {isHi ? 'ऑफर्स' : 'Offers'}
+                      </span>
+                    </div>
+                  </Link>
+                </>
+              )}
+
               {filteredCategories.map((cat) => {
                 const isSelected = cat.id === activeCategory.id;
                 const count = liveCounts[cat.id] || 0;
-                const title = isHi ? cat.hi : cat.en;
-                const previewSubs = cat.subcategories
-                  .slice(0, 3)
-                  .map((s) => (isHi ? s.hi : s.en))
-                  .join(' · ');
+                const title = isHi ? cat.shortHi : cat.shortEn;
 
                 return (
                   <button
                     key={cat.id}
                     type="button"
                     onClick={() => handleSelectCategory(cat.id)}
-                    className={`group text-left bg-white rounded-2xl border-[3px] overflow-hidden transition-all flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                    aria-pressed={isSelected}
+                    className={`group text-left bg-white rounded-xl border-[3px] overflow-hidden flex flex-row items-stretch h-[62px] sm:h-[64px] transition-all active:scale-95 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                       isSelected
-                        ? `${cat.cardBorder} ring-2 ring-offset-2 ring-emerald-400/70 shadow-lg -translate-y-0.5`
+                        ? `${cat.cardBorder} ring-2 ring-offset-1 ring-emerald-500 shadow-md -translate-y-0.5`
                         : `${cat.cardBorder} shadow-sm hover:shadow-md hover:-translate-y-0.5`
                     }`}
                   >
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
+                    <div className="relative w-[56px] sm:w-[64px] h-full overflow-hidden bg-slate-100 border-r border-black/10 flex-shrink-0">
                       <CategoryThumb
                         imageSrc={cat.image}
-                        alt={title}
+                        alt={isHi ? cat.hi : cat.en}
                         categoryId={cat.id}
                         iconBg={cat.iconBg}
                         imgClassName="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        iconClassName="h-9 w-9"
+                        iconClassName="h-5 w-5"
+                        eager
                       />
                     </div>
 
-                    <div className={`p-4 flex flex-col gap-2.5 flex-1 ${cat.softBg}`}>
-                      <div className="flex items-start justify-between gap-2">
-                        <h2 className={`text-[17px] sm:text-lg font-black leading-snug tracking-tight ${cat.textAccent}`}>
-                          {title}
-                        </h2>
-                        <span className="text-[11px] font-bold text-slate-600 tabular-nums whitespace-nowrap pt-0.5">
-                          {count} {isHi ? 'लिस्टिंग' : count === 1 ? 'listing' : 'listings'}
-                        </span>
-                      </div>
-
-                      <p className="text-xs font-medium text-slate-600 leading-relaxed line-clamp-2 flex-1">
-                        {previewSubs}
-                      </p>
-
-                      <div
-                        className={`flex items-center justify-between pt-2.5 border-t border-black/10 text-[11px] font-black uppercase tracking-wider ${cat.textAccent}`}
-                      >
-                        <span>
-                          {cat.subcategories.length}{' '}
-                          {isHi ? 'सब-कैटेगरी' : 'sub-categories'}
-                        </span>
-                        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-                      </div>
+                    <div className={`flex-1 min-w-0 flex flex-col justify-center px-2 sm:px-2.5 text-left ${cat.softBg}`}>
+                      <span className={`text-[12px] sm:text-[13px] font-black leading-tight line-clamp-2 break-words tracking-tight ${cat.textAccent}`}>
+                        {title}
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-600 leading-tight mt-0.5 tabular-nums truncate">
+                        {count > 0
+                          ? `${count} ${isHi ? 'लिस्टिंग' : 'live'}`
+                          : `${cat.subcategories.length} ${isHi ? 'सब-कैटेगरी' : 'sub'}`}
+                      </span>
                     </div>
                   </button>
                 );
               })}
             </div>
           ) : (
-            <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center space-y-2">
+            <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
               <p className="text-sm font-black text-brand-navy">
                 {isHi
                   ? 'इस खोज के अनुसार कोई कैटेगरी नहीं मिली।'
@@ -301,12 +340,12 @@ const Categories: React.FC = () => {
         {/* Active Category Sub-Categories & Local Areas Explorer */}
         <section
           ref={explorerRef}
-          className={`rounded-3xl border-2 ${activeCategory.cardBorder} bg-white shadow-sm overflow-hidden scroll-mt-24`}
+          className={`rounded-2xl sm:rounded-3xl border-[3px] ${activeCategory.cardBorder} bg-white shadow-sm overflow-hidden scroll-mt-20`}
         >
-          <div className={`p-6 sm:p-8 border-b border-black/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${activeCategory.softBg}`}>
-            <div className="flex items-start gap-4">
+          <div className={`p-4 sm:p-6 border-b border-black/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 ${activeCategory.softBg}`}>
+            <div className="flex items-center gap-3.5">
               <div
-                className={`w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 ${activeCategory.cardBorder} shadow-md flex-shrink-0 bg-white`}
+                className={`w-14 h-14 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl overflow-hidden border-[3px] ${activeCategory.cardBorder} shadow-md flex-shrink-0 bg-white`}
               >
                 <CategoryThumb
                   imageSrc={activeCategory.image}
