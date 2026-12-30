@@ -106,6 +106,134 @@ export function isBusinessPubliclyLive(biz: Business): boolean {
   return true;
 }
 
+export function parseBusinessDate(raw: unknown): Date | null {
+  if (!raw) return null;
+  if (raw instanceof Date) {
+    return Number.isNaN(raw.getTime()) ? null : raw;
+  }
+  if (typeof raw === 'number') {
+    const d = new Date(raw);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const normalized = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+      ? `${trimmed}T00:00:00`
+      : trimmed;
+    const d = new Date(normalized);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  if (typeof raw === 'object') {
+    const obj = raw as {
+      toDate?: () => Date;
+      seconds?: number;
+      _seconds?: number;
+    };
+    if (typeof obj.toDate === 'function') {
+      try {
+        const d = obj.toDate();
+        return Number.isNaN(d.getTime()) ? null : d;
+      } catch {
+        return null;
+      }
+    }
+    const secs =
+      typeof obj.seconds === 'number'
+        ? obj.seconds
+        : typeof obj._seconds === 'number'
+          ? obj._seconds
+          : null;
+    if (secs !== null) {
+      const d = new Date(secs * 1000);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+  }
+  return null;
+}
+
+export function formatShortAdDate(
+  date: Date | null,
+  lang: 'en' | 'hi'
+): string {
+  if (!date || Number.isNaN(date.getTime())) return '';
+  try {
+    return date.toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  } catch {
+    return date.toISOString().split('T')[0];
+  }
+}
+
+export interface BusinessDateRange {
+  startDate: Date | null;
+  endDate: Date | null;
+  startLabel: string;
+  endLabel: string;
+  rangeText: string;
+  daysLeft: number | null;
+  isExpired: boolean;
+  isPending: boolean;
+}
+
+function getCycleDaysFallback(biz: Business): number {
+  if (biz.plan === 'free' || biz.billingCycle === '30d') return 30;
+  if (biz.billingCycle === '6m') return 180;
+  if (biz.billingCycle === '12m') return 365;
+  return 90;
+}
+
+export function getBusinessDateRange(
+  biz: Business,
+  lang: 'en' | 'hi'
+): BusinessDateRange {
+  const endDate = parseBusinessDate(biz.validUntil);
+  let startDate = parseBusinessDate(biz.createdAt);
+
+  if (!startDate && endDate && !biz.isDemo) {
+    const inferred = new Date(endDate.getTime());
+    inferred.setDate(inferred.getDate() - getCycleDaysFallback(biz));
+    startDate = inferred;
+  }
+
+  const startLabel = formatShortAdDate(startDate, lang);
+  const endLabel = formatShortAdDate(endDate, lang);
+  const daysLeft = daysRemaining(biz.validUntil);
+  const expired =
+    biz.paymentStatus === 'expired' || isBusinessExpired(biz.validUntil);
+  const pending = !endLabel && !expired;
+
+  let rangeText = '';
+  if (startLabel && endLabel) {
+    rangeText =
+      lang === 'hi'
+        ? `${startLabel} से ${endLabel} तक`
+        : `${startLabel} – ${endLabel}`;
+  } else if (endLabel) {
+    rangeText =
+      lang === 'hi' ? `${endLabel} तक मान्य` : `Valid till ${endLabel}`;
+  } else if (startLabel) {
+    rangeText =
+      lang === 'hi'
+        ? `${startLabel} से • एक्टिवेशन पेंडिंग`
+        : `From ${startLabel} • Pending Activation`;
+  }
+
+  return {
+    startDate,
+    endDate,
+    startLabel,
+    endLabel,
+    rangeText,
+    daysLeft,
+    isExpired: expired,
+    isPending: pending,
+  };
+}
+
 /**
  * Automatic ranking: VIP -> Premium -> Starter -> Free, then Featured, then Rating.
  */

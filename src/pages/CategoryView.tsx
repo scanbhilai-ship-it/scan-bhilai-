@@ -26,6 +26,7 @@ import {
 } from '../data/categories';
 import { getPublicSiteOrigin } from '../utils/siteUrl';
 import {
+  getBusinessDateRange,
   getPlanCapabilities,
   isBusinessPubliclyLive,
   sortBusinessesByPlan,
@@ -44,6 +45,7 @@ import {
   Flag,
   Ban,
   Heart,
+  Calendar,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -427,6 +429,16 @@ const CategoryView: React.FC = () => {
                                 <span className="min-w-0 break-words">{getDisplayAddress(bus)}</span>
                               </p>
                             )}
+                            {(() => {
+                              const dr = getBusinessDateRange(bus, language);
+                              if (!dr.rangeText) return null;
+                              return (
+                                <p className="text-[10.5px] font-bold text-emerald-700 flex items-center gap-1.5 mb-2 break-words leading-snug">
+                                  <Calendar className="h-3 w-3 flex-shrink-0" />
+                                  <span className="min-w-0 break-words">{dr.rangeText}</span>
+                                </p>
+                              );
+                            })()}
                             <p className="text-sm text-slate-500 font-medium line-clamp-2 mb-6">
                               {language === 'hi'
                                 ? bus.descriptionHi || bus.description

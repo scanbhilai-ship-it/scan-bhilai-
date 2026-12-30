@@ -25,6 +25,7 @@ import {
   getYouTubeEmbedUrl,
   isBusinessExpired,
   parseGalleryTextarea,
+  getBusinessDateRange,
   safeExternalUrl,
 } from '../utils/planFeatures';
 import {
@@ -98,6 +99,7 @@ import {
   AlertTriangle,
   Crown,
   CheckCircle2,
+  Calendar,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -1198,6 +1200,24 @@ const BusinessProfile: React.FC = () => {
                   <span className="break-words whitespace-pre-line min-w-0">{business.timings}</span>
                 </div>
               )}
+              {(!business.isDemo || isOwner || isAdmin) && (() => {
+                const dr = getBusinessDateRange(business, language);
+                if (!dr.rangeText) return null;
+                return (
+                  <div className="flex items-center gap-1.5 bg-white/10 border border-white/20 px-2.5 py-1 rounded-full text-emerald-200 font-bold text-[11px] min-w-0 max-w-full">
+                    <Calendar className="h-3.5 w-3.5 text-emerald-300 flex-shrink-0" />
+                    <span className="break-words whitespace-normal min-w-0">
+                      {language === 'hi' ? 'विज्ञापन अवधि: ' : 'Ad Validity: '}
+                      {dr.rangeText}
+                      {!dr.isExpired && dr.daysLeft !== null && (
+                        <span className="text-amber-300 font-black ml-1.5">
+                          ({language === 'hi' ? `${dr.daysLeft} दिन शेष` : `${dr.daysLeft}d left`})
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>

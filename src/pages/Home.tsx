@@ -14,6 +14,7 @@ import { blockUgcTarget, useBlockedUgc } from '../utils/moderationStorage';
 import { useLanguage } from '../context/LanguageContext';
 import { useBusinesses } from '../context/BusinessContext';
 import {
+  getBusinessDateRange,
   getPlanCapabilities,
   isBusinessPubliclyLive,
   sortBusinessesByPlan,
@@ -75,6 +76,7 @@ import {
   Trophy,
   Flag,
   Ban,
+  Calendar,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -1025,6 +1027,16 @@ const Home: React.FC = () => {
                         <span className="min-w-0 break-words">{getDisplayAddress(bus)}</span>
                       </p>
                     )}
+                    {!bus.isDemo && (() => {
+                      const dr = getBusinessDateRange(bus, language);
+                      if (!dr.rangeText) return null;
+                      return (
+                        <p className="mt-1 flex items-center gap-1 text-[9.5px] font-bold text-emerald-700 leading-snug break-words">
+                          <Calendar className="h-3 w-3 flex-shrink-0" />
+                          <span className="min-w-0 break-words">{dr.rangeText}</span>
+                        </p>
+                      );
+                    })()}
                     <ShareCopyButtons
                       compact
                       className="mt-2"
@@ -1196,6 +1208,16 @@ const Home: React.FC = () => {
                           <span className="min-w-0 break-words">{getDisplayAddress(bus)}</span>
                         </p>
                       )}
+                      {!bus.isDemo && (() => {
+                        const dr = getBusinessDateRange(bus, language);
+                        if (!dr.rangeText) return null;
+                        return (
+                          <p className="text-[9.5px] sm:text-[10.5px] font-bold text-emerald-700 flex items-center gap-1 mb-2 break-words leading-snug min-w-0">
+                            <Calendar className="h-3 w-3 flex-shrink-0" />
+                            <span className="min-w-0 break-words">{dr.rangeText}</span>
+                          </p>
+                        );
+                      })()}
 
                       <div className="mt-auto flex items-center gap-1.5 pt-2 border-t border-slate-100">
                         {bus.hidePhone ? (

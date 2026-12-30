@@ -42,6 +42,7 @@ import {
   Inbox,
   Trophy,
   Languages,
+  Calendar,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -71,6 +72,7 @@ import {
   buildAdminWhatsAppMessage,
   buildWhatsAppLink,
   daysRemaining,
+  getBusinessDateRange,
   isBusinessExpired,
   isBusinessExpiringSoon,
   parseGalleryTextarea,
@@ -1281,11 +1283,25 @@ const AdminDashboard: React.FC = () => {
                         Permanent URL: <span className="text-brand-green">/business/{biz.id}</span> •{' '}
                         {biz.phone}
                       </p>
-                      <p className="text-[11px] text-slate-400 font-bold mt-0.5">
-                        Valid Until:{' '}
-                        <span className="text-slate-600">{biz.validUntil || 'Not activated'}</span>
-                        {daysLeft !== null && !bizExpired && ` (${daysLeft}d left)`}
-                      </p>
+                      {(() => {
+                        const dr = getBusinessDateRange(biz, isHi ? 'hi' : 'en');
+                        return (
+                          <p className="text-[11px] font-bold mt-1 flex flex-wrap items-center gap-1.5 text-slate-600">
+                            <Calendar className="h-3.5 w-3.5 text-brand-green flex-shrink-0" />
+                            <span>
+                              {isHi ? 'विज्ञापन अवधि:' : 'Ad Period:'}{' '}
+                              <span className="text-brand-navy font-black">
+                                {dr.rangeText || biz.validUntil || (isHi ? 'एक्टिव नहीं हुआ' : 'Not activated')}
+                              </span>
+                            </span>
+                            {daysLeft !== null && !bizExpired && (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-black">
+                                {isHi ? `${daysLeft} दिन शेष` : `${daysLeft}d left`}
+                              </span>
+                            )}
+                          </p>
+                        );
+                      })()}
                       {(() => {
                         const baseAmount = biz.planAmount ?? PLAN_PRICES[biz.plan] ?? 0;
                         const badgeFee = biz.verifiedBadgeRequested
